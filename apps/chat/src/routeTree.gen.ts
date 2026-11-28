@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as AuthRouteRouteImport } from './routes/auth/route'
+import { Route as LanRouteImport } from './routes/lan'
 import { Route as AppChannelsRouteImport } from './routes/_app/channels'
 import { Route as AppLocalRouteImport } from './routes/_app/local'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
@@ -30,6 +31,11 @@ const AppRouteRoute = AppRouteRouteImport.update({
 const AuthRouteRoute = AuthRouteRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LanRoute = LanRouteImport.update({
+  id: '/lan',
+  path: '/lan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppChannelsRoute = AppChannelsRouteImport.update({
@@ -61,6 +67,7 @@ const AppChannelsChannelIdRoute = AppChannelsChannelIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteRouteWithChildren
+  '/lan': typeof LanRoute
   '/channels': typeof AppChannelsRouteWithChildren
   '/local': typeof AppLocalRoute
   '/auth/login': typeof AuthLoginRoute
@@ -70,6 +77,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteRouteWithChildren
+  '/lan': typeof LanRoute
   '/local': typeof AppLocalRoute
   '/auth/login': typeof AuthLoginRoute
   '/channels/$channelId': typeof AppChannelsChannelIdRoute
@@ -80,6 +88,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteRouteWithChildren
   '/auth': typeof AuthRouteRouteWithChildren
+  '/lan': typeof LanRoute
   '/_app/channels': typeof AppChannelsRouteWithChildren
   '/_app/local': typeof AppLocalRoute
   '/auth/login': typeof AuthLoginRoute
@@ -91,6 +100,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/lan'
     | '/channels'
     | '/local'
     | '/auth/login'
@@ -100,6 +110,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/lan'
     | '/local'
     | '/auth/login'
     | '/channels/$channelId'
@@ -109,6 +120,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/auth'
+    | '/lan'
     | '/_app/channels'
     | '/_app/local'
     | '/auth/login'
@@ -120,6 +132,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRouteRoute: typeof AppRouteRouteWithChildren
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
+  LanRoute: typeof LanRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -143,6 +156,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lan': {
+      id: '/lan'
+      path: '/lan'
+      fullPath: '/lan'
+      preLoaderRoute: typeof LanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/channels': {
@@ -227,6 +247,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRouteRoute: AppRouteRouteWithChildren,
   AuthRouteRoute: AuthRouteRouteWithChildren,
+  LanRoute: LanRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

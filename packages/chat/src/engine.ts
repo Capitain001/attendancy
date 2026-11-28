@@ -2,7 +2,9 @@
 import type { Inbox } from './inbox'
 import type { Outbox } from './outbox'
 import type { Envelope, OutboxItem, SendResult } from './types'
-import { MAX_BACKDATE_MS, MAX_CONTENT_LENGTH } from './limits'
+import { MAX_BACKDATE_MS } from './limits'
+import { sanitizeEnvelope } from './envelope'
+import type { TransportTrace } from './trace'
 
 export type TransportStatus = 'idle' | 'connecting' | 'connected' | 'closed'
 
@@ -19,6 +21,8 @@ export interface ChatTransport {
   send(env: Envelope): Promise<void>
   onReceive(cb: (env: Envelope) => void): () => void
   onStatus(cb: (s: TransportStatus) => void): () => void
+  // Événements internes, pour l'inspecteur : informatifs, aucun comportement n'en dépend
+  onTrace?(cb: (t: TransportTrace) => void): () => void
 }
 
 export type ChatSyncDeps = {
@@ -45,9 +49,6 @@ export type ChatSyncDeps = {
 }
 
 export type ChatSync = ReturnType<typeof createChatSync>
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const isUuid = (x: unknown): x is string => typeof x === 'string' && UUID.test(x)
 
 // Erreurs d'un transport qui touchent la CONNEXION : la suite de la file échouerait de même,
 // inutile d'insister. `rate_limited` : le transport a déjà épuisé ses renvois.
@@ -196,29 +197,12 @@ export function createChatSync(deps: ChatSyncDeps) {
     return running
   }
 
-  async function receive(env: Envelope) {
-    if (!env || env.v !== 1) return
-    if (!isUuid(env.id) || !isUuid(env.channelId)) return
-    if (typeof env.authorId !== 'string' || !env.authorId || env.authorId.length > 64) return
-    if (env.authorId === userId) return
-    if (acceptsChannel && !acceptsChannel(env.channelId)) return
-    if (typeof env.content !== 'string' || !env.content.trim()) return
-    if (Array.from(env.content).length > MAX_CONTENT_LENGTH) return
-    if (env.parentId != null && !isUuid(env.parentId)) return
-    if (typeof env.createdAt !== 'string' || Number.isNaN(Date.parse(env.createdAt))) return
-
-    // Reconstruit l'enveloppe : aucun champ inconnu d'un pair n'entre dans IndexedDB
-    const clean: Envelope = {
-      v: 1,
-      id: env.id,
-      channelId: env.channelId,
-      authorId: env.authorId,
-      authorName: typeof env.authorName === 'string' ? env.authorName.slice(0, 100) : null,
-      content: env.content,
-      parentId: env.parentId ?? null,
-      createdAt: env.createdAt,
-      sig: typeof env.sig === 'string' ? env.sig : null,
-    }
+  async function receive(raw: Envelope) {
+    // Forme, tailles, identifiants : validation partagée avec le salon LAN (envelope.ts)
+    const clean = sanitizeEnvelope(raw)
+    if (!clean) return
+    if (clean.authorId === userId) return
+    if (acceptsChannel && !acceptsChannel(clean.channelId)) return
     if (await inbox.put(clean)) onChange?.()
   }
 

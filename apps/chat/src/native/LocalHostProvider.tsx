@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, typ
 import { isTauri } from '@tauri-apps/api/core'
 import { createLocalHostTransport } from '@attendancy/chat'
 import { useChatSync } from '@/modules/chat'
+import { ROOM_SESSION_ID } from '../lan/constants'
 import { tauriHostBridge, tauriHub } from './host'
 
 // Le transport local de l'hôte vit aussi longtemps que le RELAIS, pas que la page /local :
@@ -37,7 +38,8 @@ export function LocalHostProvider({ userId, children }: { userId: string; childr
   }, [engine, userId])
 
   // Au démarrage : un relais déjà ouvert (rechargement) reçoit son transport sans repasser par
-  // /local. Au démontage (déconnexion, autre utilisateur) : détaché. Le moteur ou l'utilisateur
+  // /local. Le relais du salon public (/lan) est exclu : il n'appartient pas au chat en ligne.
+  // Au démontage (déconnexion, autre utilisateur) : détaché. Le moteur ou l'utilisateur
   // qui change recrée ce transport avec la nouvelle identité.
   useEffect(() => {
     if (!engine || !isTauri()) return
@@ -45,7 +47,7 @@ export function LocalHostProvider({ userId, children }: { userId: string; childr
     void tauriHub
       .current()
       .then((current) => {
-        if (!cancelled && current) attach()
+        if (!cancelled && current && current.sessionId !== ROOM_SESSION_ID) attach()
       })
       .catch(() => {})
     return () => {

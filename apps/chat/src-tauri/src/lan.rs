@@ -244,6 +244,13 @@ pub fn lan_host_snapshot(state: State<'_, LanState>) -> Result<Vec<Envelope>, La
     Ok(state.service.snapshot()?)
 }
 
+/// Appareils connectés au relais (l'hôte lui-même n'est pas un client). Lecture ponctuelle :
+/// le relais ne diffuse pas ce nombre.
+#[tauri::command]
+pub fn lan_host_peers(state: State<'_, LanState>) -> Result<usize, LanError> {
+    Ok(state.service.peer_count()?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

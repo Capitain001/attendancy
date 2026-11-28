@@ -1,6 +1,7 @@
 //packages\chat\src\lan-transport.ts
 import type { ChatTransport, TransportStatus } from './engine'
 import type { Envelope } from './types'
+import type { TransportTrace } from './trace'
 
 type WebSocketLike = {
   send(data: string): void
@@ -74,6 +75,7 @@ export function createLanTransport(opts: LanOptions): ChatTransport {
 
   const recvCbs = new Set<(e: Envelope) => void>()
   const statusCbs = new Set<(s: TransportStatus) => void>()
+  const traceCbs = new Set<(t: TransportTrace) => void>()
   const acks = new Map<string, Pending>()
 
   const setState = (s: TransportStatus) => {
@@ -81,6 +83,9 @@ export function createLanTransport(opts: LanOptions): ChatTransport {
     state = s
     statusCbs.forEach((cb) => cb(s))
   }
+
+  // Informatif : l'inspecteur du salon LAN l'écoute, aucun comportement n'en dépend
+  const trace = (t: TransportTrace) => traceCbs.forEach((cb) => cb(t))
 
   function settle(id: string, err?: Error) {
     const a = acks.get(id)
@@ -123,14 +128,16 @@ export function createLanTransport(opts: LanOptions): ChatTransport {
 
   // Fermeture traitée UNE fois, qu'elle vienne de onclose ou de la détection de silence.
   // Une socket remplacée ou arrêtée par stop() (ws !== sock) est ignorée.
-  function dropped(sock: WebSocketLike, gen: number) {
+  function dropped(sock: WebSocketLike, gen: number, cause: 'closed' | 'silence') {
     if (ws !== sock) return
     ws = null
     stopPing()
     failAll(new Error('closed'))
+    trace({ kind: 'dropped', cause })
     if (stopped || fatal) return setState('closed')
     setState('connecting')
     const delay = Math.min(backoff.maxMs, backoff.minMs * 2 ** attempt++)
+    trace({ kind: 'reconnect', attempt, delay })
     retryTimer = setTimeout(() => void connect(gen), delay)
   }
 
@@ -147,7 +154,7 @@ export function createLanTransport(opts: LanOptions): ChatTransport {
         } catch {
           /* déjà morte */
         }
-        return dropped(sock, gen)
+        return dropped(sock, gen, 'silence')
       }
       try {
         sock.send('{"t":"ping"}')
@@ -162,9 +169,11 @@ export function createLanTransport(opts: LanOptions): ChatTransport {
     if (!Impl) {
       failure = 'unsupported'
       fatal = true
+      trace({ kind: 'fatal', reason: failure })
       return setState('closed')
     }
     setState('connecting')
+    trace({ kind: 'connecting', attempt })
     const known = (opts.known ? await opts.known().catch(() => []) : []).slice(-MAX_KNOWN_IDS)
     // Après chaque attente : la génération, pas seulement `stopped`
     if (stopped || gen !== generation) return
@@ -176,6 +185,7 @@ export function createLanTransport(opts: LanOptions): ChatTransport {
       // Page https qui ouvre ws:// : le navigateur refuse tout de suite
       failure = 'insecure_context'
       fatal = true
+      trace({ kind: 'fatal', reason: failure })
       return setState('closed')
     }
     ws = sock
@@ -203,14 +213,27 @@ export function createLanTransport(opts: LanOptions): ChatTransport {
       if (f.t === 'welcome') {
         attempt = 0
         omitted = typeof f.omitted === 'number' && f.omitted > 0 ? f.omitted : 0
+        const backlog = (f.backlog as Envelope[] | undefined) ?? []
+        trace({
+          kind: 'welcome',
+          backlog: backlog.length,
+          omitted,
+          peers: typeof f.peers === 'number' ? f.peers : null,
+        })
         startPing(sock, gen)
-        for (const env of (f.backlog as Envelope[] | undefined) ?? []) recvCbs.forEach((cb) => cb(env))
+        for (const env of backlog) recvCbs.forEach((cb) => cb(env))
         setState('connected')
       } else if (f.t === 'msg') {
         recvCbs.forEach((cb) => cb(f.env as Envelope))
       } else if (f.t === 'ack') {
         settle(String(f.id))
       } else if (f.t === 'reject') {
+        trace({
+          kind: 'reject',
+          reason: String(f.reason),
+          id: f.id ? String(f.id) : null,
+          retryAfter: typeof f.retryAfterMs === 'number' ? f.retryAfterMs : null,
+        })
         if (f.id) {
           const id = String(f.id)
           if (f.reason === 'rate_limited' && retryLater(id, f.retryAfterMs)) return
@@ -220,13 +243,14 @@ export function createLanTransport(opts: LanOptions): ChatTransport {
           // provoquer une boucle de reconnexion
           fatal = true
           failure = String(f.reason)
+          trace({ kind: 'fatal', reason: failure })
           sock.close()
         }
       }
     }
 
     sock.onerror = () => {}
-    sock.onclose = () => dropped(sock, gen)
+    sock.onclose = () => dropped(sock, gen, 'closed')
   }
 
   return {
@@ -273,6 +297,10 @@ export function createLanTransport(opts: LanOptions): ChatTransport {
     onStatus(cb) {
       statusCbs.add(cb)
       return () => void statusCbs.delete(cb)
+    },
+    onTrace(cb) {
+      traceCbs.add(cb)
+      return () => void traceCbs.delete(cb)
     },
   }
 }

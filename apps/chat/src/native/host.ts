@@ -43,3 +43,7 @@ export const tauriHostBridge: HostBridge = {
     return invoke<Envelope[]>('lan_host_snapshot')
   },
 }
+
+// Nombre d'appareils connectés au relais (l'hôte n'est pas un client). Lecture ponctuelle :
+// le relais ne diffuse pas ce nombre.
+export const tauriHostPeers = () => invoke<number>('lan_host_peers')

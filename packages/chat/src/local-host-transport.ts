@@ -1,10 +1,11 @@
 //packages\chat\src\local-host-transport.ts
 import type { ChatTransport, TransportStatus } from './engine'
 import type { Envelope } from './types'
+import type { TransportTrace } from './trace'
 
 // Transport de l'utilisateur qui HÉBERGE le relais (même processus) : ses messages passent par
 // le pont natif (post_as_host) au lieu d'une socket, et il reçoit ce que disent les autres.
-// Le pont est une petite interface : Tauri l'implémente en livraison 3, un faux dans les tests.
+// Le pont est une petite interface : Tauri l'implémente, un faux dans les tests.
 
 export interface HostBridge {
   /** Publie un message de l'hôte. true = nouveau, false = déjà connu. Rejette avec la raison du refus. */
@@ -43,12 +44,16 @@ export function createLocalHostTransport(bridge: HostBridge, opts: LocalHostOpti
 
   const recvCbs = new Set<(e: Envelope) => void>()
   const statusCbs = new Set<(s: TransportStatus) => void>()
+  const traceCbs = new Set<(t: TransportTrace) => void>()
 
   const setState = (s: TransportStatus) => {
     if (state === s) return
     state = s
     statusCbs.forEach((cb) => cb(s))
   }
+
+  // Informatif : l'inspecteur du salon LAN l'écoute, aucun comportement n'en dépend
+  const trace = (t: TransportTrace) => traceCbs.forEach((cb) => cb(t))
 
   // Les messages de l'hôte sont les siens : inutile de les lui renvoyer
   const deliver = (env: Envelope) => {
@@ -61,10 +66,12 @@ export function createLocalHostTransport(bridge: HostBridge, opts: LocalHostOpti
     const all = await bridge.snapshot()
     if (gen !== generation) return
     all.forEach(deliver)
+    trace({ kind: 'snapshot', count: all.length })
   }
 
   // Plusieurs `Lagged` d'affilée : une seule relecture en cours, une de plus au plus
   async function resync(gen: number) {
+    trace({ kind: 'resync' })
     if (syncing) {
       resyncQueued = true
       return
@@ -92,6 +99,7 @@ export function createLocalHostTransport(bridge: HostBridge, opts: LocalHostOpti
       generation++
       const gen = generation
       setState('connecting')
+      trace({ kind: 'connecting', attempt: 0 })
 
       // Abonnement AVANT la lecture de l'instantané : un message arrivé entre les deux
       // serait sinon perdu.
@@ -106,6 +114,7 @@ export function createLocalHostTransport(bridge: HostBridge, opts: LocalHostOpti
         .catch((e) => {
           if (gen !== generation) return
           failure = reasonOf(e) || 'snapshot_failed'
+          trace({ kind: 'fatal', reason: failure })
           stopped = true
           offs.splice(0).forEach((off) => off())
           setState('closed')
@@ -142,6 +151,10 @@ export function createLocalHostTransport(bridge: HostBridge, opts: LocalHostOpti
     onStatus(cb) {
       statusCbs.add(cb)
       return () => void statusCbs.delete(cb)
+    },
+    onTrace(cb) {
+      traceCbs.add(cb)
+      return () => void traceCbs.delete(cb)
     },
   }
 }

@@ -32,16 +32,28 @@ export function ChannelList({
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <h2 className={typography.h6}>Canaux</h2>
-        <Link
-          to="/local"
-          className={cn(
-            typography.xsmall,
-            "rounded-md px-2.5 py-1 font-medium text-foreground/80 transition-colors hover:bg-secondary hover:text-foreground",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          )}
-        >
-          Réseau local
-        </Link>
+        <div className="flex items-center gap-1">
+          <Link
+            to="/lan"
+            className={cn(
+              typography.xsmall,
+              "rounded-md px-2.5 py-1 font-medium text-foreground/80 transition-colors hover:bg-secondary hover:text-foreground",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            )}
+          >
+            Salon LAN
+          </Link>
+          <Link
+            to="/local"
+            className={cn(
+              typography.xsmall,
+              "rounded-md px-2.5 py-1 font-medium text-foreground/80 transition-colors hover:bg-secondary hover:text-foreground",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            )}
+          >
+            Réseau local
+          </Link>
+        </div>
       </div>
 
       {loading && channels.length === 0 ? (

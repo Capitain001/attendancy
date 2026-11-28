@@ -14,3 +14,4 @@ export { login, logout, signupPersonal } from "./actions";
 
 export { useIsOffline } from "./hooks";
 export { AUTH_CACHE_KEYS } from "./cache";
+export { getDeviceId } from "./device-id";

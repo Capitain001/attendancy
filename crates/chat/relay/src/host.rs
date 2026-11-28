@@ -208,6 +208,12 @@ impl HostService {
         self.with(|h| h.snapshot())
     }
 
+    /// Nombre d'appareils connectés au relais. L'hôte n'est pas un client : il passe par
+    /// l'API locale et n'est pas compté.
+    pub fn peer_count(&self) -> Result<usize, HostError> {
+        self.with(|h| h.peer_count())
+    }
+
     /// Messages acceptés depuis le réseau (jamais ceux de l'hôte). Se ferme (`Closed`) à l'arrêt.
     pub fn subscribe(&self) -> Result<broadcast::Receiver<Envelope>, HostError> {
         self.with(|h| h.subscribe())

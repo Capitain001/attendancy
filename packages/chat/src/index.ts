@@ -13,3 +13,15 @@ export type { TauriConnection, TauriMessage, TauriWebSocketPlugin } from './taur
 export { createLocalHostTransport } from './local-host-transport'
 export type { HostBridge, LocalHostOptions } from './local-host-transport'
 export type { WebSocketCtor } from './lan-transport'
+export { sanitizeEnvelope } from './envelope'
+export type { TransportTrace } from './trace'
+export { parseLanAddress, type LanAddress } from './lan-address'
+export {
+  createLanRoom,
+  type JournalEntry,
+  type LanRoom,
+  type LanRoomState,
+  type RoomEvent,
+  type RoomMessage,
+  type RoomStats,
+} from './lan-room'

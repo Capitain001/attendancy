@@ -265,3 +265,26 @@ async fn members_est_applique_aux_clients() {
     assert_eq!((r["t"].as_str(), r["reason"].as_str()), (Some("reject"), Some("not_member")));
     host.stop().await;
 }
+
+#[tokio::test]
+async fn peer_count_compte_les_clients_connectes() {
+    let host = HostService::new();
+    assert_eq!(host.peer_count().unwrap_err().code(), "NotRunning");
+
+    let run = host.start(opts()).await.unwrap();
+    assert_eq!(host.peer_count().unwrap(), 0);
+
+    let a = join(&run, "a", &["c1"]).await;
+    assert_eq!(host.peer_count().unwrap(), 1);
+
+    // La place est rendue quand le relais voit la fermeture
+    drop(a);
+    for _ in 0..40 {
+        if host.peer_count().unwrap() == 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(host.peer_count().unwrap(), 0);
+    host.stop().await;
+}
