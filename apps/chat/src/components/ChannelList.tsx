@@ -30,9 +30,19 @@ export function ChannelList({
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <h2 className={cn(typography.h6, "border-b border-border px-4 py-3")}>
-        Canaux
-      </h2>
+      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <h2 className={typography.h6}>Canaux</h2>
+        <Link
+          to="/local"
+          className={cn(
+            typography.xsmall,
+            "rounded-md px-2.5 py-1 font-medium text-foreground/80 transition-colors hover:bg-secondary hover:text-foreground",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          )}
+        >
+          Réseau local
+        </Link>
+      </div>
 
       {loading && channels.length === 0 ? (
         <p role="status" className={cn(typography.small, "p-4 text-foreground/70")}>

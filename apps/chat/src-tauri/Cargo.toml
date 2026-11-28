@@ -14,4 +14,16 @@ tauri-build = { workspace = true }
 
 [dependencies]
 tauri = { workspace = true }
+# WebSocket natif : le client LAN des appareils (ws:// vers l'hôte), sans passer par le navigateur
 tauri-plugin-websocket = "2"
+# Le relais et le service d'hébergement (HostService, pick_addresses)
+chat-relay = { path = "../../../crates/chat/relay" }
+# Liste des interfaces réseau ; `link-local` : sans elle, les 169.254.x.x sont filtrées et le
+# repli de pick_addresses (réseau sans DHCP) ne servirait jamais
+if-addrs = { version = "0.13", features = ["link-local"] }
+serde = { version = "1", features = ["derive"] }
+# Seulement `broadcast::error::RecvError`, pour distinguer « en retard » de « fermé »
+tokio = { version = "1", features = ["sync"] }
+
+[dev-dependencies]
+serde_json = "1"

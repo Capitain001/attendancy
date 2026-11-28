@@ -63,3 +63,5 @@ bun --filter @attendancy/types build:types
 
 ##path depuis un package ex: ui
 bunx tsx apps/web/scripts/generate/path/comment.ts packages/ui/src
+
+bun run "C:\Users\ch\ios-luser\.gemini\antigravity\brain\42b12012-6dcc-436b-bc77-224cd46813f1\scratch\ios-lan-test.ts"

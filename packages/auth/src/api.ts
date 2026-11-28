@@ -4,6 +4,7 @@ import { NetworkError } from "@attendancy/rpc/error";
 import { getToken } from "./session";
 import { supabase } from "./supabase";
 import { API_URL } from "./url";
+import { reportReachable, reportUnreachable } from "./reachability";
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const reviver = (_: string, v: unknown) =>
@@ -19,9 +20,18 @@ function send(action: string, input: unknown, token?: string) {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: input === undefined ? undefined : JSON.stringify(input),
-  }).catch(() => {
-    throw new NetworkError("Réseau indisponible");
-  });
+  }).then(
+    (res) => {
+      // Une réponse HTTP, quel que soit son statut, prouve que le backend est joignable
+      reportReachable();
+      return res;
+    },
+    () => {
+      // Échec réseau : alimente l'indicateur hors ligne (reachability.ts)
+      reportUnreachable();
+      throw new NetworkError("Réseau indisponible");
+    },
+  );
 }
 
 export const api = new Proxy(

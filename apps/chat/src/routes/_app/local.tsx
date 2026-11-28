@@ -1,13 +1,13 @@
 //apps\chat\src\routes\_app\local.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { isTauri } from '@tauri-apps/api/core'
 import { useAuthUser } from '@attendancy/auth'
 import { createLocalHostTransport } from '@attendancy/chat'
 import { LanPanel } from '@/modules/chat/lan/LanPanel'
 import { useChatSync } from '@/modules/chat'
 // Couche native (livraison 3) : le relais et le pont de l'hôte
-import { tauriHostBridge, tauriHub } from '@/native/host'
+import { tauriHostBridge, tauriHub } from '../../native/host'
 
 export const Route = createFileRoute('/_app/local')({
   component: LocalPage,
@@ -51,6 +51,14 @@ function LocalPage() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto w-full max-w-xl px-6 pt-4">
+        <Link
+          to="/channels"
+          className="inline-flex items-center text-sm text-foreground/70 hover:text-foreground"
+        >
+          ← Canaux
+        </Link>
+      </div>
       <LanPanel
         hub={hub}
         sessionId={sessionId}

@@ -3,7 +3,7 @@
 
 import type { ReactNode } from "react";
 import type { PublicUserInfo } from "@attendancy/types";
-import { WifiOff } from "lucide-react";
+import { Wifi, WifiOff } from "lucide-react";
 import { ModeToggle } from "./components/layout/Header/ModeToggle";
 import { AuthButtonPopover } from "./components/layout/Header/AuthButtonPopover";
 import { Link } from "./components/ui/link";
@@ -32,6 +32,10 @@ export function Header({
   const orgHref = brandHref ?? (org?.slug ? `/${org.slug}` : "/");
   const orgLabel = org?.name ?? DEFAULT_BRAND;
 
+  // Libellé et icône de l'état réseau (en ligne / hors ligne)
+  const connectionLabel = isOffline ? "Session hors ligne" : "Session en ligne";
+  const ConnectionIcon = isOffline ? WifiOff : Wifi;
+
   return (
     <header
       className={cn(
@@ -53,16 +57,15 @@ export function Header({
 
         {/* Actions à droite */}
         <div className="flex items-center gap-1">
-          {isOffline && (
-            <span
-              role="status"
-              aria-label="Session hors ligne"
-              title="Session hors ligne"
-              className="grid size-9 place-items-center text-muted-foreground"
-            >
-              <WifiOff className="size-4" aria-hidden="true" />
-            </span>
-          )}
+          {/* Indicateur de connexion : Wifi en ligne, WifiOff hors ligne */}
+          <span
+            role="status"
+            aria-label={connectionLabel}
+            title={connectionLabel}
+            className="grid size-9 place-items-center text-muted-foreground"
+          >
+            <ConnectionIcon className="size-4" aria-hidden="true" />
+          </span>
           <ModeToggle />
           {notifications}
           {user && <AuthButtonPopover user={user} onSignOut={onSignOut} />}

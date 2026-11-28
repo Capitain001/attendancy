@@ -26,13 +26,16 @@ export function encodePairing(p: Omit<Pairing, 'url'>) {
 }
 
 export function decodePairing(raw: string): Pairing | null {
+  if (!/^attendancy:\/\//i.test(raw)) return null
   let u: URL
   try {
-    u = new URL(raw)
+    // Schéma personnalisé : certains anciens navigateurs Android ne renseignent pas hostname/searchParams
+    // sur les schémas non spéciaux ; on vérifie le préfixe puis on parse en HTTP pour la compatibilité.
+    u = new URL(raw.replace(/^attendancy:\/\//i, 'http://'))
   } catch {
     return null
   }
-  if (u.protocol !== 'attendancy:' || u.hostname !== 'chat') return null
+  if (u.hostname !== 'chat') return null
   const host = u.searchParams.get('h')
   const port = Number(u.searchParams.get('p'))
   const token = u.searchParams.get('t')

@@ -1,0 +1,44 @@
+//apps\chat\src\native\host.ts
+import { invoke } from '@tauri-apps/api/core'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import type { Envelope, HostBridge } from '@attendancy/chat'
+import type { HubController, HubInfo } from '@attendancy/ui'
+
+// Couche native de l'hôte : le relais (commandes lan_host_*) vu par l'interface sous la forme
+// de HubController (HostLan) et de HostBridge (transport local de l'hôte).
+// Noms d'événements : identiques côté Rust (src-tauri/src/lan.rs).
+const EVENT_MESSAGE = 'lan-host-message'
+const EVENT_RESYNC = 'lan-host-resync'
+
+export const tauriHub: HubController = {
+  start: (options) => invoke<HubInfo>('lan_host_start', { options }),
+  stop: () => invoke<void>('lan_host_stop'),
+  current: () => invoke<(HubInfo & { token: string }) | null>('lan_host_current'),
+}
+
+// `listen` est asynchrone : l'abonnement n'est effectif qu'une fois sa promesse résolue.
+// Or le transport local s'abonne PUIS lit l'instantané, et la garantie « rien ne se perd entre
+// les deux » ne tient que si l'abonnement est réellement posé avant la lecture. snapshot() attend
+// donc les abonnements en cours.
+const registrations = new Set<Promise<UnlistenFn>>()
+
+function subscribe<T>(event: string, cb: (payload: T) => void): () => void {
+  const registration = listen<T>(event, (e) => cb(e.payload))
+  registrations.add(registration)
+  const settled = () => void registrations.delete(registration)
+  registration.then(settled, settled)
+  // Se désabonner avant la fin de l'abonnement est permis : on le retire dès qu'il est posé
+  return () => void registration.then((off) => off()).catch(() => {})
+}
+
+// Refus du relais : l'erreur transmise est { code, message } (voir LanError côté Rust), que
+// le transport local lit pour distinguer un refus de message d'une panne du relais.
+export const tauriHostBridge: HostBridge = {
+  post: (env) => invoke<boolean>('lan_host_post', { env }),
+  onMessage: (cb) => subscribe<Envelope>(EVENT_MESSAGE, cb),
+  onResync: (cb) => subscribe<null>(EVENT_RESYNC, () => cb()),
+  snapshot: async () => {
+    await Promise.allSettled([...registrations])
+    return invoke<Envelope[]>('lan_host_snapshot')
+  },
+}
