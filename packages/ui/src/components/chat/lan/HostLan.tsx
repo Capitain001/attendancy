@@ -1,4 +1,5 @@
 // packages/ui/src/components/chat/lan/HostLan.tsx
+//(contient HubController, les options de start et le composant HostLan)
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -13,6 +14,10 @@ import { randomToken } from './lan-status'
 // les adresses locales de l'appareil, que le navigateur ne peut pas obtenir.
 export type HubStartOptions = {
   token: string
+  // Identifiant de la séance : naît à l'ouverture du relais, avec le jeton, et vit aussi
+  // longtemps que lui (la couche native le garde). Le lien et le QR restent donc identiques
+  // quand on quitte la page puis qu'on y revient.
+  sessionId: string
   port?: number
   // Réglages du profil métier (buildHostOptions), transmis tels quels au relais
   hostUserId?: string
@@ -28,17 +33,18 @@ export type HubInfo = { host: string; port: number; addresses?: string[] }
 export interface HubController {
   start(options: HubStartOptions): Promise<HubInfo>
   stop(): Promise<void>
-  // Relais déjà lancé (retour sur la page) : on retrouve son code au lieu d'en relancer un
-  current(): Promise<(HubInfo & { token: string }) | null>
+  // Relais déjà lancé (retour sur la page) : on retrouve son code, son jeton et son identifiant
+  // de séance au lieu d'en relancer un
+  current(): Promise<(HubInfo & { token: string; sessionId: string }) | null>
 }
 
-type Running = HubInfo & { token: string }
+type Running = HubInfo & { token: string; sessionId: string }
 
 interface HostLanProps {
   hub: HubController
-  sessionId: string
-  // Réglages du relais calculés par l'app (profil métier) ; le jeton est ajouté ici
-  startOptions?: Omit<HubStartOptions, 'token'>
+  // Réglages du relais calculés par l'app (profil métier) ; le jeton et l'identifiant de
+  // séance sont ajoutés ici
+  startOptions?: Omit<HubStartOptions, 'token' | 'sessionId'>
   // Prévenu quand le relais est ouvert OU retrouvé en revenant sur la page : l'appelant doit
   // être idempotent. L'hôte n'y rejoint PAS son propre relais comme client (son identité y est
   // réservée) : il passe par le transport local.
@@ -46,7 +52,7 @@ interface HostLanProps {
   onStopped: () => void
 }
 
-export function HostLan({ hub, sessionId, startOptions, onStarted, onStopped }: HostLanProps) {
+export function HostLan({ hub, startOptions, onStarted, onStopped }: HostLanProps) {
   const [running, setRunning] = useState<Running | null>(null)
   // Adresse choisie pour le QR ; null = la meilleure (running.host)
   const [chosen, setChosen] = useState<string | null>(null)
@@ -73,8 +79,9 @@ export function HostLan({ hub, sessionId, startOptions, onStarted, onStopped }: 
     setError(null)
     try {
       const token = randomToken()
-      const info = await hub.start({ ...startOptions, token })
-      setRunning({ ...info, token })
+      const sessionId = crypto.randomUUID()
+      const info = await hub.start({ ...startOptions, token, sessionId })
+      setRunning({ ...info, token, sessionId })
       setChosen(null)
       onStarted?.({ host: info.host, port: info.port })
     } catch (e) {
@@ -100,7 +107,7 @@ export function HostLan({ hub, sessionId, startOptions, onStarted, onStopped }: 
   // L'adresse choisie doit faire partie des adresses proposées, sinon on retombe sur la meilleure
   const address = running ? (chosen && running.addresses?.includes(chosen) ? chosen : running.host) : ''
   const link = running
-    ? encodePairing({ host: address, port: running.port, token: running.token, sessionId })
+    ? encodePairing({ host: address, port: running.port, token: running.token, sessionId: running.sessionId })
     : ''
 
   async function copy() {
@@ -192,4 +199,3 @@ export function HostLan({ hub, sessionId, startOptions, onStarted, onStopped }: 
     </div>
   )
 }
-

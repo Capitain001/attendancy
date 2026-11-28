@@ -17,11 +17,11 @@ import { useChatSync } from '@/modules/chat'
 import { useSyncCounts } from './useSyncCounts'
 
 interface LanPanelProps {
-  // Présent seulement sur l'appareil de l'hôte (couche native disponible)
+  // Présent seulement sur l'appareil de l'hôte (couche native disponible). L'identifiant de
+  // séance n'est plus une prop : HostLan le crée à l'ouverture et la couche native le garde.
   hub?: HubController
-  sessionId?: string
   // Réglages du relais calculés par l'app (profil métier) : transmis tels quels à HostLan
-  hostStartOptions?: Omit<HubStartOptions, 'token'>
+  hostStartOptions?: Omit<HubStartOptions, 'token' | 'sessionId'>
   // Relais ouvert (ou retrouvé au retour sur la page) / fermé : l'app attache et détache le
   // transport local de l'hôte. onHostStarted doit être idempotent.
   onHostStarted?: (info: { host: string; port: number }) => void
@@ -32,14 +32,7 @@ interface LanPanelProps {
 
 const chat_dot = 'inline-block size-2.5 shrink-0 rounded-full border-2'
 
-export function LanPanel({
-  hub,
-  sessionId,
-  hostStartOptions,
-  onHostStarted,
-  onHostStopped,
-  channels,
-}: LanPanelProps) {
+export function LanPanel({ hub, hostStartOptions, onHostStarted, onHostStopped, channels }: LanPanelProps) {
   const sync = useChatSync()
   const counts = useSyncCounts()
   const connecting = sync?.lan.status === 'connecting' && !sync.lan.failure
@@ -137,14 +130,13 @@ export function LanPanel({
         </section>
       )}
 
-      {hub && sessionId && (
+      {hub && (
         <section aria-labelledby="lan-host" className="flex flex-col gap-3">
           <h2 id="lan-host" className={typography.h6}>
             Ouvrir une séance
           </h2>
           <HostLan
             hub={hub}
-            sessionId={sessionId}
             startOptions={hostStartOptions}
             onStarted={onHostStarted}
             // Le transport local est détaché d'abord, puis la connexion LAN cliente est coupée

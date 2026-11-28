@@ -13,7 +13,8 @@ const EVENT_RESYNC = 'lan-host-resync'
 export const tauriHub: HubController = {
   start: (options) => invoke<HubInfo>('lan_host_start', { options }),
   stop: () => invoke<void>('lan_host_stop'),
-  current: () => invoke<(HubInfo & { token: string }) | null>('lan_host_current'),
+  // Même type que HubController.current : il porte aussi le jeton et l'identifiant de séance
+  current: () => invoke<Awaited<ReturnType<HubController['current']>>>('lan_host_current'),
 }
 
 // `listen` est asynchrone : l'abonnement n'est effectif qu'une fois sa promesse résolue.

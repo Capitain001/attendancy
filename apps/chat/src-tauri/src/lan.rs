@@ -12,10 +12,12 @@ use tokio::sync::broadcast::{self, error::RecvError};
 const EVENT_MESSAGE: &str = "lan-host-message";
 const EVENT_RESYNC: &str = "lan-host-resync";
 
-/// Session en cours : le jeton (pour `lan_host_current`) et la tâche qui relaie les messages
-/// du réseau vers l'interface.
+/// Session en cours : le jeton et l'identifiant de séance (pour `lan_host_current`, afin que le
+/// lien et le QR restent identiques tant que le relais reste ouvert), et la tâche qui relaie
+/// les messages du réseau vers l'interface.
 struct Session {
     token: String,
+    session_id: String,
     pump: JoinHandle<()>,
 }
 
@@ -76,10 +78,13 @@ impl Serialize for LanError {
 
 /// Options reçues de l'interface (HubStartOptions). `bind` n'y figure pas : toujours 0.0.0.0,
 /// les autres appareils doivent pouvoir joindre l'hôte.
+/// `session_id` naît à l'ouverture avec le jeton ; le relais n'en a pas besoin, il est seulement
+/// gardé pour être rendu par `lan_host_current`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartArgs {
     token: String,
+    session_id: String,
     port: Option<u16>,
     host_user_id: Option<String>,
     members: Option<HashMap<String, Vec<String>>>,
@@ -103,6 +108,7 @@ impl From<StartArgs> for HostOptions {
 
 /// `host` = la meilleure adresse ; `addresses` = tous les choix, la meilleure en premier.
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StartInfo {
     host: String,
     port: u16,
@@ -110,10 +116,12 @@ pub struct StartInfo {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CurrentInfo {
     host: String,
     port: u16,
     token: String,
+    session_id: String,
     addresses: Vec<String>,
 }
 
@@ -167,17 +175,18 @@ pub async fn lan_host_start(
     };
 
     let token = options.token.clone();
+    let session_id = options.session_id.clone();
     let running = state.service.start(options.into()).await?;
 
     // S'abonne tout de suite : un `stop` concurrent rendrait NotRunning ici, et l'erreur remonte
     let rx = state.service.subscribe()?;
     let pump = tauri::async_runtime::spawn(pump_events(app, rx));
 
-    let old = state
-        .session
-        .lock()
-        .unwrap()
-        .replace(Session { token, pump });
+    let old = state.session.lock().unwrap().replace(Session {
+        token,
+        session_id,
+        pump,
+    });
     if let Some(old) = old {
         old.pump.abort();
     }
@@ -199,11 +208,16 @@ pub async fn lan_host_stop(state: State<'_, LanState>) -> Result<(), LanError> {
     Ok(())
 }
 
-/// Relais déjà ouvert (retour sur la page) : on retrouve son code au lieu d'en relancer un.
+/// Relais déjà ouvert (retour sur la page, rechargement) : on retrouve son code, son jeton et
+/// son identifiant de séance au lieu d'en relancer un.
 #[tauri::command]
 pub fn lan_host_current(state: State<'_, LanState>) -> Option<CurrentInfo> {
     let running = state.service.current()?;
-    let token = state.session.lock().unwrap().as_ref()?.token.clone();
+    let (token, session_id) = {
+        let guard = state.session.lock().unwrap();
+        let session = guard.as_ref()?;
+        (session.token.clone(), session.session_id.clone())
+    };
     let addresses = local_addresses();
     let host = addresses
         .first()
@@ -213,6 +227,7 @@ pub fn lan_host_current(state: State<'_, LanState>) -> Option<CurrentInfo> {
         host,
         port: running.port,
         token,
+        session_id,
         addresses,
     })
 }
@@ -248,5 +263,42 @@ mod tests {
         // Le transport local de l'hôte lit ce code pour distinguer un refus de message d'une panne
         let v = serde_json::to_value(LanError::from(HostError::Rejected("not_member"))).unwrap();
         assert_eq!(v["code"], "not_member");
+    }
+
+    #[test]
+    fn start_args_lit_les_cles_en_camel_case() {
+        let a: StartArgs = serde_json::from_str(
+            r#"{"token":"t","sessionId":"s","hostUserId":"prof","maxPendingHello":8}"#,
+        )
+        .unwrap();
+        assert_eq!(a.session_id, "s");
+        assert_eq!(a.host_user_id.as_deref(), Some("prof"));
+        assert_eq!(a.max_pending_hello, Some(8));
+    }
+
+    #[test]
+    fn current_info_ecrit_session_id_en_camel_case() {
+        let v = serde_json::to_value(CurrentInfo {
+            host: "192.168.1.20".into(),
+            port: 4000,
+            token: "t".into(),
+            session_id: "s".into(),
+            addresses: vec!["192.168.1.20".into()],
+        })
+        .unwrap();
+        assert_eq!(v["sessionId"], "s");
+        assert!(v.get("session_id").is_none(), "pas de clé en snake_case");
+    }
+
+    #[test]
+    fn start_info_ecrit_ses_cles_en_camel_case() {
+        let v = serde_json::to_value(StartInfo {
+            host: "192.168.1.20".into(),
+            port: 4000,
+            addresses: vec![],
+        })
+        .unwrap();
+        assert_eq!(v["port"], 4000);
+        assert!(v["addresses"].is_array());
     }
 }
