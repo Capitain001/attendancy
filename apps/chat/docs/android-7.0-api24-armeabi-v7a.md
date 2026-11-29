@@ -13,6 +13,9 @@ Note technique pour compiler et installer `apps/chat` sur un ancien appareil **A
    ```
    - `tauri-android` résout `com.fasterxml.jackson.core:jackson-databind:2.15.3`.
    - Cette version référence `java.lang.BootstrapMethodError`, introduit uniquement dans **Android 8.0 (API 26)**.
+3. **Barres système superposées à l'interface sur Android 7.0 (API 24)** :
+   - `MainActivity.kt` appelle `enableEdgeToEdge()`, qui étend la WebView sous la barre de statut et la barre de navigation.
+   - Le WebView Chromium d'Android 7.0 est trop ancien pour supporter `env(safe-area-inset-*)` (utilisé dans `apps/chat/src/index.css`), donc le padding reste à `0`.
 
 ## Procédure temporaire
 
@@ -33,7 +36,26 @@ configurations.all {
 }
 ```
 
-### 2. Compiler l'APK debug ciblé `armv7`
+### 2. Conditionner `enableEdgeToEdge()` dans `MainActivity.kt`
+
+Dans `apps/chat/src-tauri/gen/android/app/src/main/java/io/attendancy/chat/MainActivity.kt`, n'activer `enableEdgeToEdge()` qu'à partir d'Android 8.0 (API 26) :
+
+```kotlin
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
+
+class MainActivity : TauriActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      enableEdgeToEdge()
+    }
+    super.onCreate(savedInstanceState)
+  }
+}
+```
+
+### 3. Compiler l'APK debug ciblé `armv7`
 
 Le mode `--debug` désactive R8/minification, active `usesCleartextTraffic = "true"` (utile pour `ws://` en LAN) et signe automatiquement l'APK avec la clé debug :
 
@@ -45,7 +67,7 @@ bun --cwd apps/chat tauri android build --apk --debug --target armv7
 APK généré :
 `apps/chat/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`
 
-### 3. Installer et vérifier via `adb`
+### 4. Installer et vérifier via `adb`
 
 ```powershell
 D:\ANDROID\platform-tools\adb.exe install -r C:\PROJECTS\PROJECT\PRODUCTIONS\attendancy\apps\chat\src-tauri\gen\android\app\build\outputs\apk\universal\debug\app-universal-debug.apk
@@ -60,9 +82,12 @@ D:\ANDROID\platform-tools\adb.exe shell ps | Select-String "attendancy"
 D:\ANDROID\platform-tools\adb.exe logcat -d -v time | Select-String -Pattern "attendancy|FATAL|AndroidRuntime"
 ```
 
-### 4. Conserver le fix dans `build.gradle.kts` (permanent)
+### 5. Conserver les fixes dans `gen/android` (permanents, à réappliquer après `tauri android init`)
 
-Le bloc `configurations.all { ... }` doit **rester** dans `apps/chat/src-tauri/gen/android/app/build.gradle.kts`. Jackson `2.13.5` est compatible avec Android 8.0+ — ce fix ne casse pas les builds sur appareils récents.
+- Le bloc `configurations.all { ... }` dans `apps/chat/src-tauri/gen/android/app/build.gradle.kts` (Jackson `2.13.5` est compatible avec Android 8.0+).
+- La condition `Build.VERSION.SDK_INT >= Build.VERSION_CODES.O` dans `MainActivity.kt` (comportement inchangé sur Android 8.0+).
+
+*(Note : `apps/*/src-tauri/gen/` étant ignoré par `.gitignore`, ces deux fichiers doivent être réappliqués si `gen/android` est régénéré via `tauri android init`.)*
 
 ## Rappel (si build `release` signé manuellement)
 

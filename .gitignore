@@ -7,6 +7,8 @@ node_modules
 # dist (desktop Vite build)
 apps/desktop/dist
 apps/desktop/artifacts/
+apps/chat/dist
+apps/chat/artifacts/
 apps/teacher/artifacts/
 apps/teacher/src-tauri/icons/
 
