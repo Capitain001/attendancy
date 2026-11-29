@@ -2,7 +2,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { Envelope, HostBridge } from '@attendancy/chat'
-import type { HubController, HubInfo } from '@attendancy/ui'
+import type { HubController, HubInfo, HubStartOptions } from '@attendancy/ui'
 
 // Couche native de l'hôte : le relais (commandes lan_host_*) vu par l'interface sous la forme
 // de HubController (HostLan) et de HostBridge (transport local de l'hôte).
@@ -10,8 +10,17 @@ import type { HubController, HubInfo } from '@attendancy/ui'
 const EVENT_MESSAGE = 'lan-host-message'
 const EVENT_RESYNC = 'lan-host-resync'
 
+// Annonce du salon sur le réseau (balise UDP) : tant que le relais est ouvert, la couche native
+// diffuse `name` et le port toutes les 2 s, pour que les invités le trouvent sans saisir d'adresse.
+export type HostAnnounce = { name: string; room: string }
+
+// Ouvre le relais, avec ou sans annonce. HubController.start n'a pas d'annonce : la séance de la
+// page /local passe par le QR, pas par la découverte.
+export const tauriHostStart = (options: HubStartOptions & { announce?: HostAnnounce }) =>
+  invoke<HubInfo>('lan_host_start', { options })
+
 export const tauriHub: HubController = {
-  start: (options) => invoke<HubInfo>('lan_host_start', { options }),
+  start: tauriHostStart,
   stop: () => invoke<void>('lan_host_stop'),
   // Même type que HubController.current : il porte aussi le jeton et l'identifiant de séance
   current: () => invoke<Awaited<ReturnType<HubController['current']>>>('lan_host_current'),

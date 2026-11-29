@@ -10,6 +10,10 @@ import { ANONYMOUS_NAME, TYPING_EXPIRE_MS, TYPING_THROTTLE_MS } from './constant
 interface UseRealtimeChatProps {
   channelId: string
   user?: PresenceUser
+  // Faux = aucune connexion temps réel (hors ligne, ou Internet coupé par l'utilisateur) :
+  // le canal est retiré, et Supabase ferme sa socket quand il n'en reste aucun.
+  // Vrai = comportement habituel.
+  enabled?: boolean
 }
 
 type PersistedMessage = GetMessagesDto[number]
@@ -79,7 +83,7 @@ const withPatch = (
 const withDeleted = (current: ReadonlySet<string>, id: string): ReadonlySet<string> =>
   current.has(id) ? current : new Set(current).add(id)
 
-export function useRealtimeChat({ channelId, user }: UseRealtimeChatProps) {
+export function useRealtimeChat({ channelId, user, enabled = true }: UseRealtimeChatProps) {
   // Instance stable : supabase figure dans les deps de l'effet d'abonnement
   const [supabase] = useState(() => createClient())
   const [messages, setMessages] = useState<RealtimeMessage[]>([])
@@ -111,7 +115,9 @@ export function useRealtimeChat({ channelId, user }: UseRealtimeChatProps) {
   }, [user])
 
   useEffect(() => {
-    if (!presenceKey) return
+    // `enabled` faux : pas d'abonnement. Le nettoyage de l'exécution précédente a déjà retiré
+    // le canal et vidé l'état ; la réactivation relance un abonnement complet.
+    if (!presenceKey || !enabled) return
 
     let wasSubscribed = false
 
@@ -246,7 +252,7 @@ export function useRealtimeChat({ channelId, user }: UseRealtimeChatProps) {
       setTypingIds(new Set())
       setConnectedUsers({})
     }
-  }, [channelId, presenceKey, supabase])
+  }, [channelId, presenceKey, supabase, enabled])
 
   const sendMessage = useCallback(
     async ({ content, id, createdAt, parentId }: SendRealtimeMessageInput) => {

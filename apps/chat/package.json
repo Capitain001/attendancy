@@ -15,6 +15,7 @@
   "dependencies": {
     "@attendancy/app": "workspace:*",
     "@attendancy/auth": "workspace:*",
+    "@attendancy/cache": "workspace:*",
     "@attendancy/chat": "workspace:*",
     "@attendancy/rpc": "workspace:*",
     "@attendancy/types": "workspace:*",

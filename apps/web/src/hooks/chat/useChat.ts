@@ -1,9 +1,10 @@
 // src/hooks/chat/useChat.ts
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useRealtimeChat, type RealtimeMessage } from '@/hooks/chat/use-realtime-chat'
+import { useOnline } from '@/hooks/chat/useOnline'
 import { ANONYMOUS_NAME } from '@/hooks/chat/constants'
 import { useChannelMute } from '@/hooks/chat/useChannelMute'
 import type { ChatMessage, MessageStatus, ReplyPreview } from '@/hooks/chat/types'
@@ -54,7 +55,10 @@ export const useChat = ({
     staleTime: 30_000,
   })
 
-  // Communication en temps réel
+  // « En ligne » : réseau présent ET Internet non coupé par l'utilisateur
+  const online = useOnline()
+
+  // Communication en temps réel : coupée hors ligne (aucune connexion à tenter)
   const {
     messages: realtimeMessages,
     patches,
@@ -67,7 +71,7 @@ export const useChat = ({
     connectedUsers,
     typingIds,
     notifyTyping,
-  } = useRealtimeChat({ channelId, user })
+  } = useRealtimeChat({ channelId, user, enabled: online })
 
   // Le moteur (hors React) diffuse via le hook temps réel de CE canal
   useEffect(() => registerRealtimeSender(channelId, sendRealtimeMessage), [channelId, sendRealtimeMessage])
@@ -85,6 +89,16 @@ export const useChat = ({
   useEffect(() => {
     if (reconnectCount > 0) void refetchMessages()
   }, [reconnectCount, refetchMessages])
+
+  // Retour en ligne (réseau revenu ou Internet réactivé) : le canal temps réel repart de zéro
+  // (reconnectCount aussi), donc la reconnexion ci-dessus ne se déclenche pas. On resynchronise
+  // ici : sans cela, une édition ou suppression faite pendant la coupure n'apparaîtrait qu'à
+  // l'expiration du staleTime des messages.
+  const wasOnline = useRef(online)
+  useEffect(() => {
+    if (online && !wasOnline.current) void refetchMessages()
+    wasOnline.current = online
+  }, [online, refetchMessages])
 
   // Fusion : persisté > temps réel > pair non vérifié > envoi local (le premier rencontré gagne, par id).
   // Les pierres tombales et les éditions s'appliquent ensuite à toutes les sources.

@@ -1,6 +1,7 @@
 //packages\auth\src\api.ts
 import type { ApiClient } from "@attendancy/types";
 import { NetworkError } from "@attendancy/rpc/error";
+import { isInternetEnabled } from "@attendancy/cache";
 import { getToken } from "./session";
 import { supabase } from "./supabase";
 import { API_URL } from "./url";
@@ -12,7 +13,14 @@ const reviver = (_: string, v: unknown) =>
 // L'inscription est le seul appel RPC desktop accessible sans session.
 const PUBLIC_ACTIONS = new Set(["signupPersonalDesktopAction"]);
 
+// Interrupteur Internet coupé : aucun trafic. Ce n'est pas une panne du backend (donc pas de
+// reportUnreachable), mais l'appelant voit la même erreur réseau : le moteur du chat laisse
+// alors les messages en attente.
+const internetOff = () => new NetworkError("Internet désactivé");
+
 function send(action: string, input: unknown, token?: string) {
+  // Vérifié aussi ici : l'interrupteur peut être coupé entre la lecture du jeton et l'envoi
+  if (!isInternetEnabled()) return Promise.reject(internetOff());
   return fetch(`${API_URL}/api/rpc/${action}`, {
     method: "POST",
     headers: {
@@ -38,6 +46,9 @@ export const api = new Proxy(
   {},
   {
     get: (_, action: string) => async (input?: unknown) => {
+      // Avant même de lire le jeton : getToken peut déclencher un renouvellement de session
+      if (!isInternetEnabled()) throw internetOff();
+
       const token = await getToken();
       if (!token && !PUBLIC_ACTIONS.has(action))
         return { error: "Not authenticated" };

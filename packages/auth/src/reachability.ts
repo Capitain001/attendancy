@@ -9,8 +9,11 @@
 // Elle vise la racine du projet Supabase : une réponse, quel que soit son statut, prouve que
 // le réseau sort. Le chemin évite les endpoints d'auth limités par IP (/auth/v1/token...),
 // dont le budget sert au renouvellement de session.
+// Internet coupé par l'utilisateur (connectivity.ts) : aucune sonde, jamais. À la réactivation,
+// elle repart tout de suite.
 // Unités : toutes les durées ci-dessous sont en millisecondes.
 import { useSyncExternalStore } from "react";
+import { isInternetEnabled, subscribeInternet } from "@attendancy/cache";
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string) || "";
 
@@ -27,6 +30,7 @@ let probing = false;
 // Nombre de sondes de reprise déjà tentées : pilote l'espacement croissant.
 let attempt = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let offInternet: (() => void) | undefined;
 const listeners = new Set<() => void>();
 
 function nextDelay() {
@@ -56,10 +60,11 @@ async function probe() {
   }
 }
 
-// Conditions d'une sonde : on se croit injoignable, l'interface réseau est présente
-// (sinon la réponse est connue d'avance) et l'onglet est visible (batterie, réseau).
+// Conditions d'une sonde : on se croit injoignable, Internet n'est pas coupé par l'utilisateur,
+// l'interface réseau est présente (sinon la réponse est connue d'avance) et l'onglet est
+// visible (batterie, réseau).
 async function recover() {
-  if (!lost || probing || !navigator.onLine || document.hidden) return;
+  if (!lost || probing || !isInternetEnabled() || !navigator.onLine || document.hidden) return;
   await probe();
 }
 
@@ -88,7 +93,8 @@ function setLost(value: boolean) {
 export const reportReachable = () => setLost(false);
 export const reportUnreachable = () => setLost(true);
 
-// Retour du réseau ou de l'onglet : sonde immédiate, espacement remis à zéro.
+// Retour du réseau, de l'onglet ou de l'interrupteur Internet : sonde immédiate, espacement
+// remis à zéro. Internet coupé : recover() ne fait rien.
 const onWake = () => {
   attempt = 0;
   void recover().finally(schedule);
@@ -100,6 +106,7 @@ function subscribe(onChange: () => void) {
   if (listeners.size === 1) {
     window.addEventListener("online", onWake);
     document.addEventListener("visibilitychange", onWake);
+    offInternet = subscribeInternet(onWake);
     schedule();
   }
   return () => {
@@ -107,6 +114,8 @@ function subscribe(onChange: () => void) {
     if (listeners.size === 0) {
       window.removeEventListener("online", onWake);
       document.removeEventListener("visibilitychange", onWake);
+      offInternet?.();
+      offInternet = undefined;
       clearTimeout(timer);
       timer = undefined;
     }

@@ -128,6 +128,11 @@
   - `docs/techs/stack.md` — stack actuelle et cible de migration (Bun, Tauri, Expo)
   - `docs/techs/migration-monorepo.md` — plan de migration monorepo, phases et décisions
 
+  ## Méthodologie de réflexion (faits vérifiés)
+
+  - Toujours raisonner et répondre à partir de **faits directement vérifiés** (artefacts compilés comme `dist/`, logs `adb logcat`, captures d'écran, état réel du process, code source lu), jamais par supposition ou déduction théorique depuis un fichier de config (`.env`, etc.).
+  - Avant d'affirmer qu'un build, un APK ou un correctif fonctionne, le **tester concrètement** jusqu'au bout (lancement via `adb`, vérification des logs et du rendu) et rapporter uniquement ce qui a été observé.
+
   <!-- ⚠ À ÉTENDRE PAR PROJET — référencer ici les fichiers docs/context/ du
       domaine métier, à lire avant d'écrire de la logique métier. Exemple :
   - `docs/context/01_overview.yaml` — vision produit

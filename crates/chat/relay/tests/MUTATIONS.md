@@ -41,3 +41,18 @@ Ce document recense les mutations (casses volontaires) permettant de vérifier q
 | C4 | `src/hub.rs` | Supprimer la boucle `for id in evicted { s.clients.remove(&id); }` dans `store_and_fan_out()` | `lecteur_lent_est_evince` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test hub_integration_test lecteur_lent_est_evince` |
 | C5 | `src/hub.rs` | Supprimer `close_with(&mut sink, CloseCode::Again, "slow_consumer", cfg.write_timeout).await;` dans l'arm `evict` | `lecteur_evince_recoit_close_puis_rattrape` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test hub_integration_test lecteur_evince_recoit_close_puis_rattrape` |
 | C6 | `src/hub.rs` | Dans `send_within`, remplacer `tokio::time::timeout(limit, sink.send(msg))` par `sink.send(msg)` | `ecriture_bloquee_ne_retient_pas_l_arret` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test hub_integration_test ecriture_bloquee_ne_retient_pas_l_arret` |
+
+---
+
+## 4. `src/beacon.rs` (Étape 4 — Balise UDP)
+
+*(Les mutations côté contrôleur TypeScript sont recensées dans `apps/chat/src/lan/MUTATIONS.md`.)*
+
+| # | Fichier | Mutation (casse volontaire) | Test qui doit échouer | Commande de vérification |
+|---|---|---|---|---|
+| D1 | `src/beacon.rs` | Retirer `.filter(\|c\| !c.is_control())` dans `clean_name` | `beacon::tests::le_nom_est_nettoye_et_borne_a_l_envoi_comme_a_la_reception` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::le_nom_est_nettoye` |
+| D2 | `src/beacon.rs` | Retirer `\|\| b.port == 0` dans `decode` | `beacon::tests::refuse_ce_qui_n_est_pas_une_balise_valide` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::refuse_ce_qui_n_est_pas_une_balise_valide` |
+| D3 | `src/beacon.rs` | Remplacer `self.rooms.len() >= MAX_ROOMS` par `false` dans `RoomTable::observe` | `beacon::tests::table_bornee` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::table_bornee` |
+| D4 | `src/beacon.rs` | Remplacer le `retain` de `RoomTable::expire` par `retain(\|_, _\| true)` | `beacon::tests::table_expiration_et_prolongation`, `beacon::tests::l_invite_voit_le_salon_puis_le_perd_quand_l_hote_se_tait` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::table_expiration_et_prolongation` |
+| D5 | `src/beacon.rs` | Accepter le masque `/32` (`mask == u32::MAX`) dans `broadcast_of` | `beacon::tests::diffusion_du_sous_reseau`, `beacon::tests::une_interface_sans_diffusion_possible_est_ignoree` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::diffusion_du_sous_reseau` |
+| D6 | `src/beacon.rs` | Remplacer `if !accept(*from.ip())` par `if false` dans `run_listener` | `beacon::tests::source_refusee_et_datagrammes_invalides_ignores` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::source_refusee_et_datagrammes_invalides_ignores` |

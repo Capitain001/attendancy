@@ -5,10 +5,12 @@ import { describeLan } from '@attendancy/ui'
 import { button, card, typography } from '@attendancy/ui/styles'
 import { cn } from '@/lib/utils'
 import { ROOM_PORT } from './constants'
+import type { DiscoveryState } from './discovery-controller'
+import { InternetSwitch } from './InternetSwitch'
 import { LanInspector } from './LanInspector'
 import { LanTimeline } from './LanTimeline'
 import { initialName, readLastAddress, resolveIdentity } from './local-prefs'
-import { canHost, lanSession, type LanSessionState } from './session'
+import { canDiscover, canHost, lanSession, type LanSessionState } from './session'
 import { useLanSession, useRoomState } from './useLan'
 
 // Page /lan : le salon LAN seul, sans le chat en ligne. Hors du layout `_app` : ni
@@ -33,6 +35,15 @@ export function LanPage() {
     // une seule fois à l'ouverture de la page : le nom choisi ensuite ne relance rien
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Recherche des salons : seulement quand rien n'est ouvert, et jamais en arrière-plan. Elle
+  // s'arrête à l'ouverture ou à l'adhésion d'un salon, et à la sortie de la page.
+  const phase = session.phase
+  useEffect(() => {
+    if (phase !== 'idle') return
+    lanSession.discover()
+    return () => lanSession.stopDiscovery()
+  }, [phase])
 
   const view = describeLan(room?.status ?? 'idle', room?.failure ?? null)
 
@@ -60,6 +71,8 @@ export function LanPage() {
             {view.detail}
           </p>
         )}
+
+        <InternetSwitch />
 
         <Controls
           session={session}
@@ -115,7 +128,8 @@ function Controls({
           className={FIELD}
         />
         <span className={cn(typography.xsmall, 'text-foreground/60')}>
-          Déclaré par cet appareil : les autres ne peuvent pas le vérifier.
+          Déclaré par cet appareil : les autres ne peuvent pas le vérifier. Les appareils du réseau le voient
+          aussi dans l&apos;annonce du salon.
         </span>
       </label>
 
@@ -151,8 +165,16 @@ function Controls({
             </div>
           )}
 
+          {canDiscover && (
+            <FoundRooms
+              discovery={session.discovery}
+              disabled={busy}
+              onJoin={(host, port) => lanSession.join(resolveIdentity(name), `${host}:${port}`)}
+            />
+          )}
+
           <form onSubmit={join} className="flex flex-col gap-2">
-            <h3 className={cn(typography.small, 'font-medium')}>Rejoindre un salon</h3>
+            <h3 className={cn(typography.small, 'font-medium')}>Rejoindre par adresse</h3>
             <label className="flex flex-col gap-1">
               <span className={cn(typography.xsmall, 'text-foreground/60')}>
                 Adresse de l&apos;hôte (affichée sur son écran)
@@ -178,7 +200,8 @@ function Controls({
           {session.role === 'host' && session.hosting ? (
             <>
               <p className={cn(typography.small, 'text-foreground/70')}>
-                Salon ouvert. Les autres appareils, sur le même réseau, saisissent l&apos;une de ces adresses :
+                Salon ouvert et annoncé sur le réseau : les autres appareils le voient dans leur liste. Sinon, ils
+                saisissent l&apos;une de ces adresses :
               </p>
               <ul className={cn(typography.small, 'flex flex-col gap-1 font-mono')}>
                 {session.hosting.addresses.map((a) => (
@@ -207,6 +230,64 @@ function Controls({
         </p>
       )}
     </section>
+  )
+}
+
+// Salons annoncés sur le réseau. Le repli (saisie d'une adresse) est toujours juste en dessous :
+// certains réseaux bloquent la recherche automatique (Wi-Fi qui isole les appareils entre eux).
+function FoundRooms({
+  discovery,
+  disabled,
+  onJoin,
+}: {
+  discovery: DiscoveryState
+  disabled: boolean
+  onJoin: (host: string, port: number) => void
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className={cn(typography.small, 'font-medium')}>Salons trouvés sur le réseau</h3>
+
+      {discovery.problem && (
+        <p role="alert" className={cn(typography.small, 'text-destructive')}>
+          {discovery.problem.message} Saisissez l&apos;adresse de l&apos;hôte ci-dessous.
+        </p>
+      )}
+
+      {!discovery.problem && discovery.rooms.length === 0 && (
+        <p role="status" className={cn(typography.xsmall, 'text-foreground/60')}>
+          {discovery.running
+            ? "Aucun salon trouvé pour l'instant. Si l'hôte a bien ouvert le sien, votre réseau bloque peut-être la recherche automatique : saisissez son adresse ci-dessous."
+            : 'Recherche en cours…'}
+        </p>
+      )}
+
+      {discovery.rooms.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {discovery.rooms.map((r) => (
+            <li
+              key={`${r.host}:${r.port}`}
+              className="flex items-center justify-between gap-3 rounded-md border border-foreground/10 px-3 py-2"
+            >
+              <span className={cn(typography.small, 'flex min-w-0 flex-col')}>
+                <span className="truncate font-medium">{r.name}</span>
+                <span className="font-mono text-xs text-foreground/60">
+                  {r.host}:{r.port}
+                </span>
+              </span>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => onJoin(r.host, r.port)}
+                className={cn(button.primary, 'shrink-0')}
+              >
+                Rejoindre
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

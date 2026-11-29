@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import {
   createChatSync,
   createInbox,
@@ -275,8 +275,12 @@ export function ChatSyncProvider({
     }
 
     const offOutbox = outbox.subscribe(bump)
-    const onOnline = () => void engine.flush()
-    window.addEventListener('online', onOnline)
+    // Retour en ligne (réseau revenu OU Internet réactivé par l'utilisateur) : envoi immédiat de
+    // l'outbox, sans attendre le minuteur du moteur. onlineManager remplace l'écouteur `online`
+    // du navigateur : il intègre l'interrupteur Internet.
+    const offOnline = onlineManager.subscribe((online) => {
+      if (online) void engine.flush()
+    })
     engine.start() // envoie aussi ce qui attendait avant la fermeture de l'app
 
     // Reprise après rechargement. Sans aucun canal (démarrage à froid, liste pas encore chargée),
@@ -303,7 +307,7 @@ export function ChatSyncProvider({
     })
     return () => {
       resumeRef.current = null
-      window.removeEventListener('online', onOnline)
+      offOnline()
       offOutbox()
       detachLan?.()
       engine.stop()

@@ -1,6 +1,6 @@
-//apps\chat\src\lan\format.test.ts
+//apps\chat\src\lan\__tests__\format.test.ts
 import { describe, expect, it } from 'vitest'
-import { describeEvent, formatLatency, reasonLabel } from './format'
+import { describeEvent, formatLatency, reasonLabel } from '../format'
 
 describe('inspecteur : textes', () => {
   it('traduit les codes connus et affiche les autres tels quels', () => {

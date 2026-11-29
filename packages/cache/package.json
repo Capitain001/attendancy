@@ -15,7 +15,11 @@
     "@tanstack/react-query-persist-client": "^5.104.1",
     "idb-keyval": "^6.3.0"
   },
+  "peerDependencies": {
+    "react": "^18 || ^19"
+  },
   "devDependencies": {
+    "@types/react": "^19",
     "typescript": "^6"
   }
 }

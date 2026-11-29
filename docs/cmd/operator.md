@@ -48,6 +48,8 @@ bun run build:desktop
 # → génère apps/chat/artifacts/Attendancy-Chat-dev.exe
 bun run build:desktop dev
 
+bun --cwd apps/chat run build:desktop dev
+
 # Avec URL API personnalisée ou installeur NSIS :
 bun run build:desktop dev -api:http://192.168.1.20:3000
 bun run build:desktop --installer

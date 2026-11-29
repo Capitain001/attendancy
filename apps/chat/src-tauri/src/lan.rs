@@ -2,30 +2,46 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use chat_relay::{pick_addresses, Envelope, HostError, HostOptions, HostService, Iface};
+use chat_relay::{
+    beacon_targets, bind_listener, is_pairable, pick_addresses, run_announcer, run_listener, Beacon,
+    Envelope, HostError, HostOptions, HostService, Iface, NetIface, ANNOUNCE_INTERVAL, BEACON_PORT, ROOM_TTL,
+};
 use serde::{Deserialize, Serialize, Serializer};
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::broadcast::{self, error::RecvError};
 
-// Noms d'événements : identiques côté interface (src/native/host.ts)
+// Noms d'événements : identiques côté interface (src/native/host.ts et discovery.ts)
 const EVENT_MESSAGE: &str = "lan-host-message";
 const EVENT_RESYNC: &str = "lan-host-resync";
+const EVENT_ROOMS: &str = "lan-rooms";
 
 /// Session en cours : le jeton et l'identifiant de séance (pour `lan_host_current`, afin que le
-/// lien et le QR restent identiques tant que le relais reste ouvert), et la tâche qui relaie
-/// les messages du réseau vers l'interface.
+/// lien et le QR restent identiques tant que le relais reste ouvert), la tâche qui relaie les
+/// messages du réseau vers l'interface, et celle qui annonce le salon sur le réseau (balise UDP).
 struct Session {
     token: String,
     session_id: String,
     pump: JoinHandle<()>,
+    beacon: Option<JoinHandle<()>>,
 }
 
-/// État géré par Tauri : le service d'hébergement (un seul relais à la fois) et sa session.
+impl Session {
+    fn stop_tasks(&self) {
+        self.pump.abort();
+        if let Some(beacon) = &self.beacon {
+            beacon.abort();
+        }
+    }
+}
+
+/// État géré par Tauri : le service d'hébergement (un seul relais à la fois), sa session, et
+/// l'écoute des salons annoncés par les autres appareils (côté invité, une seule à la fois).
 #[derive(Default)]
 pub struct LanState {
     service: HostService,
     session: Mutex<Option<Session>>,
+    discover: Mutex<Option<JoinHandle<()>>>,
 }
 
 /// Erreur transmise à l'interface sous la forme `{ code, message }`.
@@ -34,6 +50,8 @@ pub enum LanError {
     Host(HostError),
     /// Aucune adresse joignable par les autres appareils : le code d'appairage serait inutilisable
     NoAddress,
+    /// Écoute des salons impossible (port UDP déjà pris, réseau indisponible...)
+    Discover(String),
 }
 
 impl From<HostError> for LanError {
@@ -47,6 +65,7 @@ impl LanError {
         match self {
             Self::Host(e) => e.code(),
             Self::NoAddress => "NoAddress",
+            Self::Discover(_) => "DiscoverUnavailable",
         }
     }
 
@@ -57,6 +76,7 @@ impl LanError {
                 "Aucune adresse réseau locale : connectez l'appareil à un réseau Wi-Fi ou activez le partage de connexion."
                     .into()
             }
+            Self::Discover(e) => format!("L'écoute des salons du réseau est indisponible : {e}"),
         }
     }
 }
@@ -76,6 +96,15 @@ impl Serialize for LanError {
     }
 }
 
+/// Annonce du salon sur le réseau : le nom affiché et l'identifiant du salon. Absente = aucune
+/// balise (séance ouverte depuis /local : on y passe par le QR, pas par la découverte).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnnounceArgs {
+    name: String,
+    room: String,
+}
+
 /// Options reçues de l'interface (HubStartOptions). `bind` n'y figure pas : toujours 0.0.0.0,
 /// les autres appareils doivent pouvoir joindre l'hôte.
 /// `session_id` naît à l'ouverture avec le jeton ; le relais n'en a pas besoin, il est seulement
@@ -90,6 +119,7 @@ pub struct StartArgs {
     members: Option<HashMap<String, Vec<String>>>,
     max_connections: Option<usize>,
     max_pending_hello: Option<usize>,
+    announce: Option<AnnounceArgs>,
 }
 
 impl From<StartArgs> for HostOptions {
@@ -125,18 +155,30 @@ pub struct CurrentInfo {
     addresses: Vec<String>,
 }
 
-/// Adresses à publier, relues à chaque appel : le réseau peut changer entre deux (Wi-Fi perdu,
-/// partage de connexion activé).
-fn local_addresses() -> Vec<String> {
-    let ifaces: Vec<Iface> = if_addrs::get_if_addrs()
+/// Interfaces IPv4 de l'appareil, relues à chaque appel : le réseau peut changer entre deux
+/// (Wi-Fi perdu, partage de connexion activé).
+fn local_ifaces() -> Vec<NetIface> {
+    if_addrs::get_if_addrs()
         .unwrap_or_default()
         .into_iter()
         .filter_map(|i| match i.addr {
-            if_addrs::IfAddr::V4(v4) => Some(Iface {
+            if_addrs::IfAddr::V4(v4) => Some(NetIface {
                 name: i.name,
                 ip: v4.ip,
+                netmask: v4.netmask,
             }),
             if_addrs::IfAddr::V6(_) => None,
+        })
+        .collect()
+}
+
+/// Adresses à publier (lien, QR, saisie manuelle), la meilleure d'abord
+fn local_addresses() -> Vec<String> {
+    let ifaces: Vec<Iface> = local_ifaces()
+        .into_iter()
+        .map(|i| Iface {
+            name: i.name,
+            ip: i.ip,
         })
         .collect();
     pick_addresses(&ifaces)
@@ -166,7 +208,7 @@ async fn pump_events(app: AppHandle, mut rx: broadcast::Receiver<Envelope>) {
 pub async fn lan_host_start(
     app: AppHandle,
     state: State<'_, LanState>,
-    options: StartArgs,
+    mut options: StartArgs,
 ) -> Result<StartInfo, LanError> {
     // Vérifié AVANT d'ouvrir le port : sans adresse joignable, rien à publier
     let addresses = local_addresses();
@@ -176,19 +218,32 @@ pub async fn lan_host_start(
 
     let token = options.token.clone();
     let session_id = options.session_id.clone();
+    let announce = options.announce.take();
     let running = state.service.start(options.into()).await?;
 
     // S'abonne tout de suite : un `stop` concurrent rendrait NotRunning ici, et l'erreur remonte
     let rx = state.service.subscribe()?;
     let pump = tauri::async_runtime::spawn(pump_events(app, rx));
 
+    // Balise UDP : les invités trouvent le salon sans lien ni QR. Les réseaux sont relus à chaque
+    // envoi (partage de connexion activé en cours de séance). Fermée avec le relais.
+    let beacon = announce.map(|a| {
+        let beacon = Beacon::new(a.room, a.name, running.port);
+        tauri::async_runtime::spawn(run_announcer(
+            || beacon_targets(&local_ifaces(), BEACON_PORT),
+            beacon,
+            ANNOUNCE_INTERVAL,
+        ))
+    });
+
     let old = state.session.lock().unwrap().replace(Session {
         token,
         session_id,
         pump,
+        beacon,
     });
     if let Some(old) = old {
-        old.pump.abort();
+        old.stop_tasks();
     }
 
     Ok(StartInfo {
@@ -203,7 +258,7 @@ pub async fn lan_host_start(
 pub async fn lan_host_stop(state: State<'_, LanState>) -> Result<(), LanError> {
     state.service.stop().await;
     if let Some(session) = state.session.lock().unwrap().take() {
-        session.pump.abort();
+        session.stop_tasks();
     }
     Ok(())
 }
@@ -251,6 +306,37 @@ pub fn lan_host_peers(state: State<'_, LanState>) -> Result<usize, LanError> {
     Ok(state.service.peer_count()?)
 }
 
+/// Écoute les salons annoncés sur le réseau : à chaque changement de la liste, l'événement
+/// `lan-rooms` porte la liste complète. Idempotent. Seules les adresses locales sont acceptées
+/// (même ensemble que le lien d'appairage).
+#[tauri::command]
+pub async fn lan_discover_start(app: AppHandle, state: State<'_, LanState>) -> Result<(), LanError> {
+    if state.discover.lock().unwrap().is_some() {
+        return Ok(());
+    }
+    let socket = match bind_listener(BEACON_PORT).await {
+        Ok(socket) => socket,
+        // Un appel concurrent a démarré l'écoute entre-temps : elle tient déjà le port
+        Err(_) if state.discover.lock().unwrap().is_some() => return Ok(()),
+        Err(e) => return Err(LanError::Discover(e.to_string())),
+    };
+    let task = tauri::async_runtime::spawn(run_listener(socket, is_pairable, ROOM_TTL, move |rooms| {
+        let _ = app.emit(EVENT_ROOMS, rooms);
+    }));
+    if let Some(old) = state.discover.lock().unwrap().replace(task) {
+        old.abort();
+    }
+    Ok(())
+}
+
+/// Idempotent. Abandonner la tâche rend le port UDP.
+#[tauri::command]
+pub fn lan_discover_stop(state: State<'_, LanState>) {
+    if let Some(task) = state.discover.lock().unwrap().take() {
+        task.abort();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,6 +349,10 @@ mod tests {
 
         let v = serde_json::to_value(LanError::NoAddress).unwrap();
         assert_eq!(v["code"], "NoAddress");
+
+        let v = serde_json::to_value(LanError::Discover("port pris".into())).unwrap();
+        assert_eq!(v["code"], "DiscoverUnavailable");
+        assert!(v["message"].as_str().unwrap().contains("port pris"));
     }
 
     #[test]
@@ -281,6 +371,17 @@ mod tests {
         assert_eq!(a.session_id, "s");
         assert_eq!(a.host_user_id.as_deref(), Some("prof"));
         assert_eq!(a.max_pending_hello, Some(8));
+        assert!(a.announce.is_none(), "sans annonce : aucune balise");
+    }
+
+    #[test]
+    fn start_args_lit_l_annonce() {
+        let a: StartArgs = serde_json::from_str(
+            r#"{"token":"t","sessionId":"s","announce":{"name":"Prof","room":"salon-1"}}"#,
+        )
+        .unwrap();
+        let announce = a.announce.unwrap();
+        assert_eq!((announce.name.as_str(), announce.room.as_str()), ("Prof", "salon-1"));
     }
 
     #[test]

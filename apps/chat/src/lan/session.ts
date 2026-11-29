@@ -9,8 +9,10 @@ import {
   parseLanAddress,
   type LanRoom,
 } from '@attendancy/chat'
-import { tauriHostBridge, tauriHostPeers, tauriHub } from '../native/host'
+import { startDiscovery } from '../native/discovery'
+import { tauriHostBridge, tauriHostPeers, tauriHostStart, tauriHub } from '../native/host'
 import { ROOM_ID, ROOM_PORT, ROOM_SESSION_ID, ROOM_TOKEN } from './constants'
+import { createDiscoveryController, DISCOVERY_IDLE, type DiscoveryState } from './discovery-controller'
 import { storeLastAddress, type LanIdentity } from './local-prefs'
 
 // Session LAN de l'app : un store hors React, de la durée de l'application. Quitter la page
@@ -32,6 +34,8 @@ export type LanSessionState = {
   target: string | null
   // Un relais ouvert depuis /local occupe le seul relais de l'app
   foreignRelay: boolean
+  // Salons trouvés sur le réseau (balise UDP) : seulement quand rien n'est ouvert
+  discovery: DiscoveryState
 }
 
 const IDLE: LanSessionState = {
@@ -42,11 +46,15 @@ const IDLE: LanSessionState = {
   hosting: null,
   target: null,
   foreignRelay: false,
+  discovery: DISCOVERY_IDLE,
 }
 
 // Héberger demande le relais natif, et un appareil mobile ne peut pas le garder ouvert en
 // arrière-plan (hors périmètre) : seul « Rejoindre » y est proposé.
 export const canHost = isTauri() && !/Android|iPhone|iPad/i.test(navigator.userAgent)
+
+// La recherche automatique passe par la couche native (UDP) : indisponible dans un navigateur
+export const canDiscover = isTauri()
 
 // Rafraîchissement du nombre de pairs côté hôte, en millisecondes
 const PEERS_REFRESH = 2000
@@ -73,6 +81,15 @@ function describeProblem(e: unknown): LanProblem {
   }
   return { code: 'error', message: e instanceof Error ? e.message : String(e) }
 }
+
+// Recherche des salons du réseau : démarrée par la page quand rien n'est ouvert, arrêtée dès
+// qu'un salon l'est ou que la page est quittée (aucune écoute en arrière-plan)
+const discovery = createDiscoveryController({
+  start: startDiscovery,
+  roomId: ROOM_ID,
+  describe: describeProblem,
+  onChange: (next) => set({ discovery: next }),
+})
 
 let peersTimer: ReturnType<typeof setInterval> | undefined
 
@@ -108,14 +125,17 @@ async function startHosting(identity: LanIdentity) {
       set({ phase: 'idle', foreignRelay: true })
       return
     }
-    // Relais du salon déjà ouvert (rechargement de l'interface) : on le reprend sans le relancer
+    // Relais du salon déjà ouvert (rechargement de l'interface) : on le reprend sans le relancer,
+    // et son annonce réseau continue côté natif
     const info =
       current ??
-      (await tauriHub.start({
+      (await tauriHostStart({
         token: ROOM_TOKEN,
         sessionId: ROOM_SESSION_ID,
         port: ROOM_PORT,
         hostUserId: identity.id,
+        // Les invités trouvent le salon sans saisir d'adresse
+        announce: { name: identity.name, room: ROOM_ID },
       }))
 
     const room = createLanRoom({
@@ -175,7 +195,8 @@ async function leave() {
   stopWatchingPeers()
   room?.stop()
   set({ phase: 'idle', role: null, room: null, hosting: null, target: null })
-  // Fermer le salon d'un hôte ferme son relais ; quitter en invité ne touche à rien d'autre
+  // Fermer le salon d'un hôte ferme son relais (et donc son annonce) ; quitter en invité ne
+  // touche à rien d'autre
   if (role === 'host') await tauriHub.stop().catch(() => {})
 }
 
@@ -204,6 +225,11 @@ export const lanSession = {
   leave,
   inspect: inspectRelay,
   closeForeignRelay,
+  // Recherche des salons : idempotente, sans effet hors de l'app Tauri
+  discover: () => {
+    if (canDiscover) discovery.begin()
+  },
+  stopDiscovery: () => discovery.end(),
   send: (text: string) => state.room?.send(text),
   retry: (id: string) => state.room?.retry(id),
 }

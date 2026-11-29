@@ -14,6 +14,8 @@ pub fn run() {
             lan::lan_host_post,
             lan::lan_host_snapshot,
             lan::lan_host_peers,
+            lan::lan_discover_start,
+            lan::lan_discover_stop,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Attendancy Chat");
