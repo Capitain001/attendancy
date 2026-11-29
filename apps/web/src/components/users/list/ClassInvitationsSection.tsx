@@ -28,8 +28,15 @@ export function ClassInvitationsSection({
   onRetry,
   onInvitationClick,
 }: ClassInvitationsSectionProps) {
-  // Rien à gérer → rien à afficher.
-  if (!isLoading && !isError && invitations.length === 0) return null;
+  if (!isLoading && !isError && invitations.length === 0) {
+    return (
+      <section className="border-t pt-4">
+        <p role="status" className="text-sm text-muted-foreground">
+          Aucune invitation en attente
+        </p>
+      </section>
+    );
+  }
 
   return (
     <details className="group border-t pt-4">
@@ -49,7 +56,10 @@ export function ClassInvitationsSection({
         {isLoading ? (
           <p className="py-2 text-sm text-muted-foreground">Chargement…</p>
         ) : isError ? (
-          <div role="alert" className="flex items-center justify-between gap-3 py-2">
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 py-2"
+          >
             <p className="text-sm text-destructive">{errorMessage}</p>
             <Button
               type="button"

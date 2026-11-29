@@ -31,9 +31,9 @@ export function TeacherDailyOverview<S extends ScheduleCardSchedule>({
 }: Props<S>) {
   return (
     // relative : ancre la pastille `absolute` à la section
-    <section className="relative flex flex-1 flex-col items-center justify-start bg-background border px-4 gap-y-16 pt-16">
+    <section className="relative flex flex-1 flex-col items-center justify-start px-4 pt-16 pb-8 gap-y-16">
       {count && (
-        <p className="absolute right-4 top-4 rounded-xs bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+        <p className="absolute right-4 top-1 rounded-xs bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
           {/* Version visuelle compacte, et version lue par les lecteurs d'écran */}
           <span aria-hidden>
             {count.remaining}/{count.total}

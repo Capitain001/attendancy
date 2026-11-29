@@ -181,7 +181,7 @@ export function CreateClassTrigger() {
       <button
         type="button"
         popoverTarget={createClassModalId()}
-        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+        className={"inline-flex h-10 w-full items-center justify-center gap-2 rounded-xs bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"}
       >
         <Plus aria-hidden="true" className="size-4" />
         Ajouter une classe

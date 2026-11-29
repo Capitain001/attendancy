@@ -1,36 +1,28 @@
 // src/app/(app)/personal/[slug]/teacher/attendance/page.tsx
 import { connection } from "next/server";
 import { Card, CardContent } from "@/components/ui/card";
-import { getTeacherAttendanceFicheAction } from "@/services/attendance";
-import TeacherAttendanceFiche from "@/components/teacher/attendance/teacher-attendance/teacher-attendance-fiche";
+import { TeacherAttendanceOverview } from "@/components/teacher/attendance/TeacherAttendanceOverview";
+import { getTeacherAttendanceOverviewAction } from "@/services/attendance";
 
 export default async function PersonalTeacherAttendancePage() {
   await connection();
 
-  const result = await getTeacherAttendanceFicheAction();
+  const result = await getTeacherAttendanceOverviewAction();
   if ("error" in result) return <TeacherAttendanceLoadError message={result.error} />;
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-3xl space-y-5">
       <header>
-        <h1 className="mx-auto w-fit bg-muted px-2 text-center tracking-tight">Présences</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Présences</h1>
       </header>
-      <TeacherAttendanceFiche
-        period={result.data.period}
-        home={result.data.home}
-        sessions={result.data.sessions}
-        classes={result.data.classes}
-        classDetail={result.data.classDetail}
-        ownAttendance={result.data.ownAttendance}
-        justifications={result.data.justifications}
-      />
+      <TeacherAttendanceOverview overview={result.data} />
     </div>
   );
 }
 
 function TeacherAttendanceLoadError({ message }: { message?: string }) {
   return (
-    <Card className="rounded-3xl">
+    <Card className="rounded-xs">
       <CardContent className="py-12 text-center text-sm text-destructive">
         {message ?? "Impossible de charger les présences."}
       </CardContent>

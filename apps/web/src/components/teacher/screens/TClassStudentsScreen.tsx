@@ -2,23 +2,31 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { ResponsiveDrawer } from "@/components/ui/custom/ResponsiveDrawer";
 import { StudentAvatar } from "@/components/personal/teacher/student/StudentAvatar";
 import { getStudentName } from "@/components/personal/teacher/utils";
+import Link from "next/link";
 
-import { StudentDetail } from '../students/StudentDetail';
-import {
-  type StudentEnrollment,
-} from  '../students/StudentDetail';
+import { StudentDetail } from "../students/StudentDetail";
+import { type StudentEnrollment } from "../students/StudentDetail";
 import { StudentFilter } from "../students/StudentFilter";
 
 interface TClassStudentsScreenProps {
   enrollments: StudentEnrollment[];
+  invitationHref: string;
+  loadError?: boolean;
 }
 
-export function TClassStudentsScreen({ enrollments }: TClassStudentsScreenProps) {
+export function TClassStudentsScreen({
+  enrollments,
+  invitationHref,
+  loadError = false,
+}: TClassStudentsScreenProps) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -35,19 +43,54 @@ export function TClassStudentsScreen({ enrollments }: TClassStudentsScreenProps)
 
   const selected = enrollments.find((e) => e.id === selectedId) ?? null;
 
+  if (loadError) {
+    return (
+      <div
+        role="alert"
+        className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center gap-3 px-6 py-8 text-center"
+      >
+        <h1 className="text-base font-semibold">
+          Impossible de charger les étudiants
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Une erreur est survenue pendant le chargement. Réessayez.
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => router.refresh()}
+        >
+          Réessayer
+        </Button>
+      </div>
+    );
+  }
+
   if (enrollments.length === 0) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground">
-        <Users className="size-8" />
-        <p className="text-sm">Aucun étudiant inscrit</p>
+      <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center gap-3 px-6 py-8 text-center">
+        <Users aria-hidden="true" className="size-8 text-muted-foreground" />
+        <div className="space-y-1">
+          <h1 className="text-base font-semibold">Aucun étudiant inscrit</h1>
+          <p className="text-sm text-muted-foreground">
+            Invitez des étudiants à rejoindre cette classe.
+          </p>
+        </div>
+        <Button asChild>
+          <Link href={invitationHref}>Inviter des étudiants</Link>
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-2xl bg-background text-foreground">
+    <div className="mx-auto min-h-full w-full max-w-2xl bg-background text-foreground">
       <div className="sticky top-0 z-10 border-b border-border/50 bg-background/90 px-3 py-2 backdrop-blur-md">
-        <StudentFilter query={query} setQuery={setQuery} total={enrollments.length} />
+        <StudentFilter
+          query={query}
+          setQuery={setQuery}
+          total={enrollments.length}
+        />
       </div>
 
       {filtered.length === 0 ? (
@@ -68,7 +111,10 @@ export function TClassStudentsScreen({ enrollments }: TClassStudentsScreenProps)
                   }}
                   className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-muted/60"
                 >
-                  <StudentAvatar user={student.user} className="size-10 shrink-0" />
+                  <StudentAvatar
+                    user={student.user}
+                    className="size-10 shrink-0"
+                  />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium leading-tight">
                       {getStudentName(student.user)}
@@ -91,10 +137,7 @@ export function TClassStudentsScreen({ enrollments }: TClassStudentsScreenProps)
         description="Détail de l'étudiant"
       >
         {selected && (
-          <StudentDetail
-            enrollment={selected}
-            onClose={() => setOpen(false)}
-          />
+          <StudentDetail enrollment={selected} onClose={() => setOpen(false)} />
         )}
       </ResponsiveDrawer>
     </div>

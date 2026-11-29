@@ -1,9 +1,9 @@
 // src/app/(app)/personal/[slug]/teacher/classes/[classId]/students/page.tsx
 import type { Metadata } from "next";
 import { connection } from "next/server";
+  import { personal } from "@/modules/personal/paths";
 import { getStudentsEnrollmentsAction } from "@/services/student-enrollment";
 import { TClassStudentsScreen } from "@/components/teacher/screens/TClassStudentsScreen";
-
 
 export const metadata: Metadata = {
   title: "Étudiants de la classe | Attendancy",
@@ -16,10 +16,25 @@ interface PageProps {
 
 export default async function ClassStudentsPage({ params }: PageProps) {
   await connection();
-  const { classId } = await params;
+  const { slug, classId } = await params;
 
   const res = await getStudentsEnrollmentsAction({ classId });
-  const enrollments = "data" in res && res.data ? res.data : [];
+  const invitationHref = `${personal.classes(slug)}/${classId}/invitation`;
 
-  return <TClassStudentsScreen enrollments={enrollments} />;
+  if ("error" in res) {
+    return (
+      <TClassStudentsScreen
+        enrollments={[]}
+        invitationHref={invitationHref}
+        loadError
+      />
+    );
+  }
+
+  return (
+    <TClassStudentsScreen
+      enrollments={res.data ?? []}
+      invitationHref={invitationHref}
+    />
+  );
 }

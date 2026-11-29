@@ -320,6 +320,7 @@ export async function getEnrolledStudents(classId: string, orgId: string) {
           id: true,
           user: {
             select: {
+              id: true,
               firstName: true, lastName: true, email: true, avatar_url: true,
               sex: true, phone: true, dateOfBirth: true, status: true,
             },

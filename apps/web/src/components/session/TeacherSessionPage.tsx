@@ -14,7 +14,7 @@ export default function TeacherSessionPage({ teacherId }: { teacherId: string })
 
   if (isLoading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center">
+      <div className="flex h-full min-h-0 items-center justify-center">
         <CircleDashed className="size-8 animate-spin text-muted-foreground" />
       </div>
     );
@@ -22,7 +22,7 @@ export default function TeacherSessionPage({ teacherId }: { teacherId: string })
 
   if (!schedule) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-2 text-muted-foreground">
+      <div className="flex h-full min-h-0 flex-col items-center justify-center gap-2 text-muted-foreground">
         <CircleDashed className="size-8" />
         <span className="text-sm">Aucun cours à venir</span>
       </div>

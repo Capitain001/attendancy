@@ -1,4 +1,3 @@
-
 import { Search, X } from "lucide-react";
 import { input } from "@attendancy/ui/styles";
 import { Button } from "@/components/ui/button";
@@ -33,9 +32,10 @@ export function StudentFilter({ query, setQuery, total }: StudentFilterProps) {
           size="icon"
           onClick={() => setQuery("")}
           className="absolute right-1 top-1 size-8 text-muted-foreground hover:text-foreground"
+          aria-label="Effacer la recherche"
           title="Effacer la recherche"
         >
-          <X className="size-4" />
+          <X aria-hidden="true" className="size-4" />
         </Button>
       )}
     </div>

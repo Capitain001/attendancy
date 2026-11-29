@@ -249,7 +249,7 @@ function CoursesDetail({ courses }: { courses: GetTeacherAttendanceOverviewDto['
 
 function EmptyState() {
   return (
-    <div className="rounded-[28px] border border-dashed p-12 text-center text-sm text-muted-foreground">
+    <div className="rounded-xs border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
       Aucune séance clôturée sur les {TEACHER_OVERVIEW_WINDOW_DAYS} derniers jours.
     </div>
   )

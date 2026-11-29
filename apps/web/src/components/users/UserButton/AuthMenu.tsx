@@ -86,7 +86,7 @@ export const AuthMenu: React.FC<AuthMenuProps> = ({ user, className }) => {
   ]
 
   return (
-    <div className={cn("w-full rounded-lg border border-border/30 bg-card shadow-[var(--shadow-card)]", className)}>
+    <div className={cn("w-full rounded-xs border border-border/30 bg-card shadow-[var(--shadow-card)]", className)}>
       
       {/* Header */}
       <div className="flex items-center gap-3 py-1 px-3 bg-foreground/[0.01] border-b border-border/50">

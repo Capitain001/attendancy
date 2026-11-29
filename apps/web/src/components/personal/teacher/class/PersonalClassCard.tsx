@@ -26,11 +26,15 @@ export function PersonalClassCard({ class_, href }: PersonalClassCardProps) {
   const students = class_._count.studentEnrollments;
 
   return (
-    <article className="overflow-hidden rounded-md border border-foreground/20 bg-foreground/[0.04] transition-colors hover:border-foreground/35">
-      {/* Zone principale : nom centré */}
-      <Link href={href} className="flex min-h-40 flex-col items-center justify-center gap-2 px-5 py-6 text-center">
-        <h2 className="line-clamp-2 text-lg font-semibold tracking-tight text-foreground/90">{class_.name}</h2>
-        <p className="text-xs text-foreground/70">
+    <article className="overflow-hidden rounded-xs border border-foreground/20 bg-foreground/[0.04] transition-colors hover:border-foreground/35">
+      <Link
+        href={href}
+        className="flex min-h-24 flex-col items-start justify-center gap-1.5 px-4 py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+      >
+        <h2 className="line-clamp-2 text-base font-semibold tracking-tight text-foreground/90">
+          {class_.name}
+        </h2>
+        <p className="text-sm text-foreground/70">
           {class_._count.courses} cours · {students} étudiant{students === 1 ? "" : "s"}
         </p>
       </Link>

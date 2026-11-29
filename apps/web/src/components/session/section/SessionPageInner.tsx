@@ -141,14 +141,15 @@ export default function SessionPageInner({
   const ActionIcon = actionBtn.Icon;
 
   return (
-    <div className="">
-      <header className="text-center pt-8 pb-2 px-5">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header className="shrink-0 text-center pt-8 pb-2 px-5">
         <h1 className="text-xl font-semibold leading-tight">{schedule.course.name}</h1>
       </header>
 
-      <div className="mx-auto flex min-h-[calc(100dvh-11rem)] max-w-lg flex-col justify-center gap-15 px-5 mb-8 mt-6">
-        <div className="">
+      <div className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col justify-center gap-6 px-5 py-4 pb-8">
+        <div className="min-h-72 flex-1">
           <SessionCarousel
+            className="h-full "
             schedule={{ ...schedule, startTime: startAt, endTime: endAt, session: activeSession }}
             studentCount={audience}
             progressPercent={countdown.progressPercent}
@@ -159,7 +160,7 @@ export default function SessionPageInner({
         <Button
           size="lg"
           variant={actionBtn.variant}
-          className="h-12 w-full rounded-xl"
+          className="h-12 w-full shrink-0 rounded-xl"
           disabled={actionBtn.disabled}
           onClick={() => {
             if (actionBtn.action === "start") startSession();

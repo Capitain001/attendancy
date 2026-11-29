@@ -88,9 +88,9 @@ export async function getScheduleAttendancesAction({ scheduleId }: { scheduleId:
     const auth = await authAccess({ requiredRole: ["TEACHER", "DIRECTION"] });
     if (!auth.data) return { error: auth.error };
 
-    return {data: mockGetScheduleAttendances}
-    // const data = await getScheduleAttendances(scheduleId);
-    // return { data };
+    const data = await getScheduleAttendances(scheduleId);
+    return { data };
+    // return {data: mockGetScheduleAttendances}
   } catch (error) {
     console.error("[getScheduleAttendancesAction]", error);
     return { error: error instanceof Error ? error.message : ERRORS.SERVER };

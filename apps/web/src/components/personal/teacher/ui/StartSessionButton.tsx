@@ -34,7 +34,7 @@ export function StartSessionButton({ schedule, href }: Props) {
       className={cn(
         rippleButtonClasses,
         // ce que `Button` apportait et que la classe ripple n'a pas
-        'inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap'
+        'inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xs'
       )}
     >
       <LogIn aria-hidden="true" className="size-4 shrink-0" />

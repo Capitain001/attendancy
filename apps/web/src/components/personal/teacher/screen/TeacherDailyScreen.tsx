@@ -1,5 +1,5 @@
 
-import { ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { SwipeNavigator } from "@/components/swipe-navigator";
 import { TeacherDailyOverviewScreen } from "@/components/personal/teacher/screen/TeacherDailyOverviewScreen";
@@ -12,6 +12,13 @@ export default function TeacherDailyScreen({ sessionsHref }: { sessionsHref?: st
       panels={[
         <TeacherDailyOverviewScreen key="overview"  />,
         <TeacherDailyScheduleListScreen key="list" />,
+      ]}
+      hints={[
+        <ChevronDown
+          key="schedule-hint"
+          className="size-4 motion-safe:animate-bounce"
+          aria-hidden="true"
+        />,
       ]}
     />
   )

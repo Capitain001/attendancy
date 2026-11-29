@@ -1,272 +1,226 @@
 // src/app/(app)/[slug]/teacher/students/TeacherStudents.tsx
 'use client'
 
-import { useState, useMemo } from 'react'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
-import { getInitials } from '@/lib/utils'
+import { useMemo, useState } from 'react'
+import { ChevronDown, Search } from 'lucide-react'
+
 import { Button } from '@/components/ui/button'
-import { StudentFilter } from './StudentFilter'
-
-interface StudentUser {
-  email: string
-  avatar_url: string | null
-  phone: string | null
-  status: string
-  firstName: string | null
-  lastName: string | null
-  sex: string
-  dateOfBirth: Date | null
-}
-
-interface Enrollment {
-  id: string
-  createdAt: Date
-  studentId: string
-  student: { id: string; user: StudentUser }
-  studentGroups: { id: string; group: { id: string; name: string } }[]
-}
+import { Input } from '@/components/ui/input'
+import { ResponsiveDrawer } from '@/components/ui/custom/ResponsiveDrawer'
+import { StudentDetail, type StudentEnrollment } from '@/components/teacher/students/StudentDetail'
+import { cn, getInitials } from '@/lib/utils'
 
 interface ClassGroup {
   classId: string
   className: string
-  students: Enrollment[]
+  students: StudentEnrollment[]
 }
 
 interface TeacherStudentsProps {
   groups: ClassGroup[]
 }
 
-function studentName(user: StudentUser) {
+function studentName(user: StudentEnrollment['student']['user']) {
   const name = [user.firstName, user.lastName].filter(Boolean).join(' ')
   return name || 'Étudiant sans nom'
 }
 
-function matchesStudent(enrollment: Enrollment, query: string, groupId: string) {
-  if (groupId) {
-    const hasGroup = enrollment.studentGroups.some((sg) => sg.group.id === groupId)
-    if (!hasGroup) return false
-  }
-
+function matchesQuery(enrollment: StudentEnrollment, query: string) {
   if (!query) return true
-
-  const lower = query.toLowerCase().trim()
-  const user = enrollment.student.user
-  const fullName = `${user.firstName ?? ''} ${user.lastName ?? ''}`.toLowerCase()
-  const email = (user.email ?? '').toLowerCase()
-  const phone = (user.phone ?? '').toLowerCase()
-  const groupNames = enrollment.studentGroups.map((sg) => sg.group.name.toLowerCase()).join(' ')
-
-  return fullName.includes(lower) || email.includes(lower) || phone.includes(lower) || groupNames.includes(lower)
+  const q = query.toLowerCase().trim()
+  const { firstName, lastName, email, phone } = enrollment.student.user
+  const haystack = [
+    firstName,
+    lastName,
+    email,
+    phone,
+    ...enrollment.studentGroups.map((sg) => sg.group.name),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+  return haystack.includes(q)
 }
 
 export function TeacherStudents({ groups }: TeacherStudentsProps) {
-  const [selectedClassId, setSelectedClassId] = useState<string>('')
-  const [selectedGroupId, setSelectedGroupId] = useState<string>('')
-  const [query, setQuery] = useState<string>('')
+  const [query, setQuery] = useState('')
+  const [selectedEnrollment, setSelectedEnrollment] = useState<StudentEnrollment | null>(null)
 
-  const totalStudents = useMemo(() => groups.reduce((acc, g) => acc + g.students.length, 0), [groups])
-
-  const classOptions = useMemo(
-    () => groups.map((g) => ({ id: g.classId, name: g.className, count: g.students.length })),
-    [groups],
+  // Un étudiant présent dans plusieurs classes est répété dans chacune d'elles.
+  const visibleGroups = useMemo(
+    () =>
+      groups
+        .map((g) => ({ ...g, students: g.students.filter((s) => matchesQuery(s, query)) }))
+        .filter((g) => !query || g.students.length > 0),
+    [groups, query],
   )
 
-  const selectedClass = useMemo(
-    () => groups.find((g) => g.classId === selectedClassId) ?? null,
-    [groups, selectedClassId],
-  )
-
-  // Compute available groups for the dropdown
-  const availableGroups = useMemo(() => {
-    const relevantStudents = selectedClass
-      ? selectedClass.students
-      : groups.flatMap((g) => g.students)
-
-    const groupMap = new Map<string, { id: string; name: string; count: number }>()
-    for (const s of relevantStudents) {
-      for (const sg of s.studentGroups) {
-        const existing = groupMap.get(sg.group.id)
-        if (existing) {
-          existing.count += 1
-        } else {
-          groupMap.set(sg.group.id, { id: sg.group.id, name: sg.group.name, count: 1 })
-        }
-      }
-    }
-    return Array.from(groupMap.values())
-  }, [groups, selectedClass])
-
-  const clearFilters = () => {
-    setQuery('')
-    setSelectedClassId('')
-    setSelectedGroupId('')
-  }
-
-  // Filtered list when a specific class is selected
-  const classFilteredStudents = useMemo(() => {
-    if (!selectedClass) return []
-    return selectedClass.students.filter((s) => matchesStudent(s, query, selectedGroupId))
-  }, [selectedClass, query, selectedGroupId])
-
-  // Filtered list when browsing all classes with a query/group
-  const allFilteredGroups = useMemo(() => {
-    return groups
-      .map((g) => ({
-        ...g,
-        students: g.students.filter((s) => matchesStudent(s, query, selectedGroupId)),
-      }))
-      .filter((g) => g.students.length > 0)
-  }, [groups, query, selectedGroupId])
-
-  const allFilteredStudentsCount = useMemo(
-    () => allFilteredGroups.reduce((acc, g) => acc + g.students.length, 0),
-    [allFilteredGroups],
-  )
+  const hasResults = visibleGroups.length > 0
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Header */}
-      <div className="flex flex-col gap-1">
-        {selectedClass && (
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedClassId('')
-              setSelectedGroupId('')
-            }}
-            className="inline-flex w-fit items-center gap-1 text-xs text-foreground/40 transition-colors hover:text-foreground/70"
-          >
-            <ArrowLeft className="size-3" />
-            Toutes les classes
-          </button>
-        )}
-        <h1 className="text-2xl font-bold tracking-tight">
-          {selectedClass ? selectedClass.className : 'Mes étudiants'}
-        </h1>
-        <p className="text-sm text-foreground/40">
-          {selectedClass
-            ? `${selectedClass.students.length} étudiant${selectedClass.students.length > 1 ? 's' : ''}.`
-            : totalStudents === 0
-              ? 'Aucun étudiant inscrit.'
-              : `${totalStudents} étudiant${totalStudents > 1 ? 's' : ''} dans ${groups.length} classe${groups.length > 1 ? 's' : ''}.`}
-        </p>
-      </div>
+    <div className="flex flex-col gap-8 px-2">
+      <h1 className="text-2xl font-bold tracking-tight">Mes étudiants</h1>
 
-      {/* External StudentFilter UI */}
-      {groups.length > 0 && (
-        <StudentFilter
-          query={query}
-          setQuery={setQuery}
-          selectedClassId={selectedClassId}
-          setSelectedClassId={(id) => {
-            setSelectedClassId(id)
-            setSelectedGroupId('')
-          }}
-          classes={classOptions}
-          selectedGroupId={selectedGroupId}
-          setSelectedGroupId={setSelectedGroupId}
-          groups={availableGroups}
-        />
-      )}
-
-      {/* Content Area */}
       {groups.length === 0 ? (
         <EmptyClasses />
-      ) : selectedClass ? (
-        // Mode 1: Classe sélectionnée
-        selectedClass.students.length === 0 ? (
-          <EmptyStudents />
-        ) : classFilteredStudents.length === 0 ? (
-          <NoResults onReset={clearFilters} />
-        ) : (
-          <StudentList students={classFilteredStudents} />
-        )
-      ) : query || selectedGroupId ? (
-        // Mode 2: Recherche globale active à travers toutes les classes
-        allFilteredStudentsCount === 0 ? (
-          <NoResults onReset={clearFilters} />
-        ) : (
-          <div className="flex flex-col gap-6">
-            {allFilteredGroups.map((g) => (
-              <div key={g.classId} className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-foreground/70">{g.className}</h2>
-                  <span className="text-xs text-foreground/40">
-                    {g.students.length} résultat{g.students.length > 1 ? 's' : ''}
-                  </span>
-                </div>
-                <StudentList students={g.students} />
-              </div>
-            ))}
-          </div>
-        )
       ) : (
-        // Mode 3: Vue d'ensemble des classes
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {groups.map((group) => (
-            <button
-              key={group.classId}
-              type="button"
-              onClick={() => setSelectedClassId(group.classId)}
-              className="group/card flex items-center gap-3 rounded-md bg-foreground/5 px-4 py-3.5 text-left transition-colors hover:bg-foreground/[0.07]"
-            >
-              <p className="truncate text-sm font-medium text-foreground/70">{group.className}</p>
-              <span className="h-px flex-1 bg-foreground/10" />
-              <span className="shrink-0 text-xs text-foreground/30">
-                {group.students.length} étudiant{group.students.length > 1 ? 's' : ''}
-              </span>
-              <ChevronRight className="size-3.5 shrink-0 text-foreground/20 transition-transform group-hover/card:translate-x-0.5" />
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="relative">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground/40"
+            />
+            <Input
+              type="search"
+              aria-label="Rechercher un étudiant"
+              placeholder="Rechercher un étudiant…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="h-11 pl-9"
+            />
+          </div>
+
+          {hasResults ? (
+            <div className="flex flex-col gap-4">
+              {visibleGroups.map((g) => (
+                <ClassSection key={g.classId} title={g.className} forceOpen={query.length > 0}>
+                  {g.students.length === 0 ? (
+                    <p className="px-1 pb-2 text-sm text-foreground/40">
+                      Aucun étudiant inscrit.
+                    </p>
+                  ) : (
+                    <StudentList students={g.students} onSelect={setSelectedEnrollment} />
+                  )}
+                </ClassSection>
+              ))}
+            </div>
+          ) : (
+            <NoResults onReset={() => setQuery('')} />
+          )}
+        </>
       )}
+
+      <ResponsiveDrawer
+        open={selectedEnrollment !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedEnrollment(null)
+        }}
+        title={selectedEnrollment ? studentName(selectedEnrollment.student.user) : 'Étudiant'}
+        description="Détail de l'étudiant"
+      >
+        {selectedEnrollment && (
+          <StudentDetail
+            enrollment={selectedEnrollment}
+            onClose={() => setSelectedEnrollment(null)}
+          />
+        )}
+      </ResponsiveDrawer>
     </div>
   )
 }
 
-function StudentList({ students }: { students: Enrollment[] }) {
-  return (
-    <div className="overflow-hidden rounded-xl border border-foreground/10">
-      <div className="p-1">
-        {students.map((enrollment, index, arr) => {
-          const user = enrollment.student.user
-          const groupLabel = enrollment.studentGroups.map((sg) => sg.group.name).join(', ')
+function ClassSection({
+  title,
+  forceOpen = false,
+  defaultOpen = true,
+  children,
+}: {
+  title: string
+  forceOpen?: boolean
+  defaultOpen?: boolean
+  children: React.ReactNode
+}) {
+  const [openState, setOpenState] = useState(defaultOpen)
+  // Pendant une recherche, tout reste ouvert pour ne pas cacher les résultats.
+  const open = forceOpen || openState
 
-          return (
-            <div
-              key={enrollment.id}
-              className={`flex h-12 items-center gap-3 px-3 text-sm bg-foreground/[0.02] sm:h-10 sm:rounded-lg sm:bg-transparent sm:hover:bg-foreground/5 ${
-                index !== arr.length - 1 ? 'border-b border-foreground/[0.06] sm:border-b-0' : ''
-              }`}
+  return (
+    <section className="flex flex-col">
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpenState((v) => !v)}
+          disabled={forceOpen}
+          className="flex w-full items-center justify-between rounded-lg px-1 py-2.5 text-left transition-colors hover:bg-muted/40 active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:hover:bg-transparent"
+        >
+          <span className="text-sm font-semibold text-foreground/70">{title}</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              'size-4 text-muted-foreground transition-transform duration-300 ease-[cubic-bezier(0.87,0,0.13,1)]',
+              open && 'rotate-180',
+              forceOpen && 'opacity-30',
+            )}
+          />
+        </button>
+      </h2>
+
+      <div
+        className={cn(
+          'grid transition-[grid-template-rows,opacity,visibility] duration-300 ease-in-out',
+          open ? 'visible grid-rows-[1fr] opacity-100' : 'invisible grid-rows-[0fr] opacity-0',
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">{children}</div>
+      </div>
+    </section>
+  )
+}
+
+function StudentList({
+  students,
+  onSelect,
+}: {
+  students: StudentEnrollment[]
+  onSelect: (student: StudentEnrollment) => void
+}) {
+  return (
+    <ul className="divide-y divide-foreground/[0.06]">
+      {students.map((enrollment) => {
+        const user = enrollment.student.user
+        const groupLabel = enrollment.studentGroups.map((sg) => sg.group.name).join(', ')
+
+        return (
+          <li key={enrollment.id}>
+            <button
+              type="button"
+              onClick={() => onSelect(enrollment)}
+              className="flex h-12 w-full items-center gap-3 px-1 text-left text-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-[10px] font-medium text-foreground/60">
+              <span
+                aria-hidden="true"
+                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-[10px] font-medium text-foreground/60"
+              >
                 {getInitials(user.firstName, user.lastName)}
               </span>
-              <span className="truncate text-foreground/70">{studentName(user)}</span>
-              <span className="h-px flex-1 bg-foreground/10" />
+              <span className="min-w-0 flex-1 truncate text-foreground/80">
+                {studentName(user)}
+              </span>
               {groupLabel && (
-                <span className="shrink-0 text-xs text-foreground/30">{groupLabel}</span>
+                <span className="max-w-[40%] shrink-0 truncate text-xs text-foreground/40">
+                  {groupLabel}
+                </span>
               )}
-            </div>
-          )
-        })}
-      </div>
-    </div>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
 function NoResults({ onReset }: { onReset: () => void }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-foreground/15 px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-foreground/15 px-6 py-12 text-center">
       <p className="text-sm font-medium text-foreground/70">Aucun étudiant trouvé</p>
-      <p className="text-xs text-foreground/40">Aucun étudiant ne correspond à vos critères de recherche.</p>
       <Button
         variant="ghost"
         size="sm"
         onClick={onReset}
-        className="mt-1 text-xs text-muted-foreground hover:text-foreground"
+        className="text-xs text-muted-foreground hover:text-foreground"
       >
-        Réinitialiser les filtres
+        Effacer la recherche
       </Button>
     </div>
   )
@@ -274,38 +228,11 @@ function NoResults({ onReset }: { onReset: () => void }) {
 
 function EmptyClasses() {
   return (
-    <div className="flex flex-col items-center justify-center gap-6 rounded-xl border border-dashed border-foreground/15 px-6 py-16 text-center">
-      <svg width="140" height="104" viewBox="0 0 140 104" fill="none" className="text-foreground">
-        <rect x="8" y="8" width="58" height="40" rx="10" fill="currentColor" fillOpacity="0.07" />
-        <rect x="74" y="8" width="58" height="40" rx="10" fill="currentColor" fillOpacity="0.05" />
-        <rect x="8" y="56" width="58" height="40" rx="10" fill="currentColor" fillOpacity="0.04" />
-        <rect x="74" y="56" width="58" height="40" rx="10" fill="currentColor" fillOpacity="0.03" />
-        <circle cx="70" cy="52" r="18" stroke="currentColor" strokeOpacity="0.2" strokeDasharray="3 4" />
-      </svg>
-      <div className="grid gap-1">
-        <p className="text-sm font-medium text-foreground/70">Aucune classe assignée</p>
-        <p className="text-xs text-foreground/40">Les classes qui vous sont attribuées apparaîtront ici.</p>
-      </div>
-    </div>
-  )
-}
-
-function EmptyStudents() {
-  return (
-    <div className="flex flex-col items-center justify-center gap-6 rounded-xl border border-dashed border-foreground/15 px-6 py-16 text-center">
-      <svg width="140" height="104" viewBox="0 0 140 104" fill="none" className="text-foreground">
-        <rect x="10" y="8" width="120" height="22" rx="7" fill="currentColor" fillOpacity="0.08" />
-        <circle cx="18" cy="19" r="1.5" fill="currentColor" fillOpacity="0.15" />
-        <rect x="10" y="35" width="120" height="22" rx="7" fill="currentColor" fillOpacity="0.05" />
-        <circle cx="18" cy="46" r="1.5" fill="currentColor" fillOpacity="0.1" />
-        <rect x="10" y="62" width="120" height="22" rx="7" fill="currentColor" fillOpacity="0.03" />
-        <circle cx="18" cy="73" r="1.5" fill="currentColor" fillOpacity="0.06" />
-        <circle cx="70" cy="46" r="16" stroke="currentColor" strokeOpacity="0.2" strokeDasharray="3 4" />
-      </svg>
-      <div className="grid gap-1">
-        <p className="text-sm font-medium text-foreground/70">Aucun étudiant inscrit</p>
-        <p className="text-xs text-foreground/40">Les étudiants inscrits dans cette classe apparaîtront ici.</p>
-      </div>
+    <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-foreground/15 px-6 py-16 text-center">
+      <p className="text-sm font-medium text-foreground/70">Aucune classe assignée</p>
+      <p className="text-xs text-foreground/40">
+        Les classes qui vous sont attribuées apparaîtront ici.
+      </p>
     </div>
   )
 }

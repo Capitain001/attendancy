@@ -19,8 +19,8 @@ export const Route = createFileRoute("/_app")({
 
 function AppLayout() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <div className="flex-1">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col">
         <Outlet />
       </div>
       <MobileNavMenu

@@ -34,7 +34,7 @@ export function getAvailableEnrollments(
 export type AvatarUser = Pick<UserType, "firstName" | "lastName" | "email" | "avatar_url">;
 
 export function getStudentName(user: Pick<UserType, "firstName" | "lastName" | "email">): string {
-  return getFullName(user.firstName, user.lastName) ?? user.email;
+  return getFullName(user.firstName, user.lastName) ?? "---";
 }
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();

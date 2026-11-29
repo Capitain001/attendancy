@@ -45,14 +45,17 @@ export default async function PersonalTeacherClassesPage({
   const activeCount = quota?.activeCount ?? 0;
 
   return (
-    <main className="border-4 px-4 py-8 sm:px-6">
-    
+    <div className="px-4 py-8 sm:px-6">
+
       <div className="mx-auto w-full max-w-5xl space-y-6">
-        <header className="space-y-2">
+        <header className="flex items-baseline justify-between gap-4">
           <h1 className="text-2xl font-bold tracking-tight">Mes classes</h1>
-          <p className="text-sm text-foreground/75">
-            {activeCount} classe{activeCount === 1 ? "" : "s"} active{activeCount === 1 ? "" : "s"}
-            {quota?.maxClasses == null ? "" : ` sur ${quota.maxClasses}`}
+          <p
+            className="bg-muted/40 p-1 text-sm  text-foreground/75"
+            aria-label={`${activeCount} classes actives${quota?.maxClasses == null ? "" : ` sur ${quota.maxClasses}`}`}
+          >
+            {activeCount}
+            {quota?.maxClasses != null && `/${quota.maxClasses}`}
           </p>
         </header>
         {loadError && (
@@ -60,6 +63,7 @@ export default async function PersonalTeacherClassesPage({
             role="alert"
             className="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
           >
+            
             Impossible de charger vos classes ou votre quota. Actualisez la page pour réessayer.
           </p>
         )}
@@ -72,6 +76,7 @@ export default async function PersonalTeacherClassesPage({
           <p className="rounded-md border border-foreground/20 px-4 py-3 text-sm text-foreground/75">
             Vous avez atteint la limite de classes actives de votre espace.
           </p>
+
         ) : null}
 
         {CLASS_SECTIONS.map(({ type, title, addLabel }) => {
@@ -90,6 +95,7 @@ export default async function PersonalTeacherClassesPage({
                   label={addLabel}
                   disabled={!canAddClass}
                   popoverTarget={createClassModalId(type)}
+                  className="hidden sm:flex"
                 />
                 {group.map((class_) => (
                   <PersonalClassCard
@@ -112,6 +118,6 @@ export default async function PersonalTeacherClassesPage({
           </>
         )}
       </div>
-    </main>
+    </div>
   );
 }

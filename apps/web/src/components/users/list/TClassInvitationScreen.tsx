@@ -1,33 +1,26 @@
 // src/components/users/list/TClassInvitationScreen.tsx
 "use client";
 
+
 import { useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { UserPlus } from "lucide-react";
 
 import { isInvitationPending } from "@/components/personal/teacher/utils";
 import { ClassEnrollModal } from "@/components/personal/teacher/class/enrollment/ClassEnrollModal";
+import { Button } from "@/components/ui/button";
 import { useClassInvitations } from "@/hooks/data/invitation/use-class-invitations";
 import { useClassEnrollments } from "@/hooks/data/student-enrollments";
-import type { InvitationListItem } from "@/modules/invitation";
 import { ClassInvitationsSection } from "./ClassInvitationsSection";
 import { InvitationDrawer } from "./InvitationDrawer";
 import { ParticipantList } from "./ParticipantList";
+import { cn } from "@/lib/utils";
+import { rippleButtonClasses } from "@/components/ui/ripple-button";
 
 interface TClassInvitationScreenProps {
   classId: string;
   classLabel: string;
   slug?: string;
-}
-
-function Stat({ value, label }: { value: number | string; label: string }) {
-  return (
-    <div>
-      <p className="text-2xl font-semibold tabular-nums">{value}</p>
-      <p className="text-xs text-muted-foreground">{label}</p>
-    </div>
-  );
 }
 
 export function TClassInvitationScreen({
@@ -56,14 +49,17 @@ export function TClassInvitationScreen({
     resend,
     revoke,
   } = useClassInvitations(classId, { statuses: ["PENDING"] });
-  const { enrollments, isLoading: isLoadingEnrollments } =
-    useClassEnrollments(classId);
+  const {
+    enrollments,
+    isLoading: isLoadingEnrollments,
+    error: enrollmentsError,
+    refetch: refetchEnrollments,
+  } = useClassEnrollments(classId);
 
   const participants = enrollments.map((enrollment) => enrollment.student);
   const pendingInvitations = invitations.filter((invitation) =>
     isInvitationPending(invitation, now),
   );
-  const pendingCount = pendingInvitations.length;
   const selectedInvitation =
     pendingInvitations.find(
       (invitation) => invitation.id === selectedInvitationId,
@@ -74,47 +70,56 @@ export function TClassInvitationScreen({
       : "Impossible de charger les invitations.";
   const closeInvitation = () => setSelectedInvitationId(null);
 
+  const studentsCount = isLoadingEnrollments
+    ? "…"
+    : enrollmentsError
+      ? "—"
+      : participants.length;
+
   return (
-    <div className="space-y-6 p-6">
-      <header>
-        <h1 className="text-lg font-semibold">{classLabel}</h1>
-      </header>
+    <div className="space-y-8 px-6 pt-4 pb-28">
+      {/* 1 + 2. Classe + Étudiants (bloc compact) */}
+      <div className="space-y-3">
+        <header>
+          <h1 className="text-center text-lg font-semibold">{classLabel}</h1>
+        </header>
 
-      <section className="flex items-start gap-4">
-        <button
-          type="button"
-          title="Inscrire des étudiants"
-          aria-label="Inscrire des étudiants"
-          onClick={() => setIsEnrollModalOpen(true)}
-          className="flex size-12 shrink-0 items-center justify-center rounded-full border border-dashed border-muted-foreground/40 text-muted-foreground transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          <UserPlus className="size-4" />
-        </button>
-        <ParticipantList
-          participants={participants}
-          className="min-w-0 flex-1"
-        />
-        {studentsHref && (
-          <Link
-            href={studentsHref}
-            className="shrink-0 self-center text-xs text-muted-foreground hover:text-foreground hover:underline"
-          >
-            Voir plus
-          </Link>
-        )}
-      </section>
+        <section className="space-y-2">
+          <h2 className="flex items-center gap-2 text-sm font-medium">
+            Étudiants
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+              {studentsCount}
+            </span>
+          </h2>
 
-      <section className="flex gap-10">
-        <Stat
-          value={isLoadingEnrollments ? "…" : participants.length}
-          label="Inscrits"
-        />
-        <Stat
-          value={isLoadingInvitations ? "…" : pendingCount}
-          label="En attente"
-        />
-      </section>
+          {enrollmentsError ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2"
+            >
+              <p className="text-sm text-destructive">
+                Impossible de charger les inscrits.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void refetchEnrollments()}
+              >
+                Réessayer
+              </Button>
+            </div>
+          ) : (
+            <ParticipantList
+              participants={participants}
+              isLoading={isLoadingEnrollments}
+              moreHref={studentsHref}
+            />
+          )}
+        </section>
+      </div>
 
+      {/* 3. Invitations en attente */}
       <ClassInvitationsSection
         invitations={pendingInvitations}
         isLoading={isLoadingInvitations}
@@ -127,6 +132,23 @@ export function TClassInvitationScreen({
           setSelectedInvitationId(invitation.id)
         }
       />
+
+      {/* Action principale, fixée en bas */}
+      {!isEnrollModalOpen && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center bg-gradient-to-t from-background via-background/90 to-transparent px-6 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <button
+            type="button"
+            className={cn(
+              rippleButtonClasses,
+              "pointer-events-auto flex h-12 w-full max-w-md items-center justify-center gap-2 rounded-xs text-base",
+            )}
+            onClick={() => setIsEnrollModalOpen(true)}
+          >
+            <UserPlus className="size-5" />
+            Inviter des étudiants
+          </button>
+        </div>
+      )}
 
       <InvitationDrawer
         invitation={selectedInvitation}
