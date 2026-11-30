@@ -1,4 +1,4 @@
-// src/hooks/data/chat/useMessages.ts
+// src/hooks/data/messages/useMessages.ts
 "use client";
 
 import { useCrudEntity } from "@/hooks/entity/useCrudEntity";
@@ -37,7 +37,7 @@ interface UseMessagesOptions {
  * - fetch : récupère les messages du canal
  * - create : envoie un message ; son `id` est fourni par le client pour
  *   permettre les rejeux idempotents, tandis que l'utilisateur est résolu côté serveur
- * - update : modification du contenu d'un message (par id)
+ * - update : modification du contenu d'un message, via `update({ id, data })`
  * - delete : suppression logique d'un message (par id)
  *
  * @example
@@ -57,11 +57,26 @@ interface UseMessagesOptions {
  *   content: "Hello team!",
  * });
  *
- * // Mettre à jour un message existant
- * await update("message-id", { content: "Message édité" });
+ * // Mettre à jour un message existant (un seul objet { id, data })
+ * await update({ id: "message-id", data: { content: "Message édité" } });
  *
  * // Supprimer un message
- * deleteMessage("message-id");
+ * await deleteMessage("message-id");
+ * ```
+ *
+ * @example Usage avancé : exploiter le retour et gérer l'échec
+ * ```tsx
+ * // `update` et `delete` rejettent en cas d'échec. Le toast d'erreur est déjà
+ * // affiché par le hook : le catch sert seulement à adapter le flux (ex: retourner false).
+ * try {
+ *   // Retourne l'item partiel confirmé par le serveur (ex: editedAt, content validé)
+ *   const updated = await update({ id: "message-id", data: { content: "Message édité" } });
+ *   if (updated.editedAt) {
+ *     // ex: diffuser l'édition aux autres clients
+ *   }
+ * } catch {
+ *   // échec déjà notifié à l'utilisateur
+ * }
  * ```
  */
 export function useMessages({ channelId, user, staleTime, enabled }: UseMessagesOptions) {

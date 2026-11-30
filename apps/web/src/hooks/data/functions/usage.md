@@ -1,35 +1,39 @@
 ## Hook `useFonctions`
 
-file: [useFonctions.ts](/src/hooks/data/fonctions/useFonctions.ts)
+file: [useFonctions.ts](/apps/web/src/hooks/data/functions/useFonctions.ts)
 
-**`src/hooks/data/fonctions/useFonctions.ts`** — Hook suivant le même pattern que `useClasses` :
+Hook CRUD des fonctions (rôles/postes), construit sur le même pattern que `useClasses` :
 
-- Utilise `useCrudEntity` pour la gestion CRUD
-- Utilise les helpers `toFetchFn`, `toCreateFn`, `toUpdateFn`, `toDeleteFn` (convention **V2** : actions serveur au format `{ data } | { error }`)
-- Importe les actions depuis `@/services/function/actions`
-- Types définis : `CreateFunctionInput` et `UpdateFunctionInput`
-- Options : `isMain`, `staleTime`, `enabled`
+- Gestion CRUD via `useCrudEntity`
+- Helpers `toFetchFn`, `toCreateFn`, `toUpdateFn`, `toDeleteFn` (convention **V2** : actions serveur au format `{ data } | { error }`)
+- Actions importées depuis `@/services/function/actions`
+- Types : `CreateFunctionInput` et `UpdateFunctionInput`
 - Messages de succès/erreur en français
-- Export ajouté dans `src/hooks/data/index.ts`
+- Exporté depuis `src/hooks/data/index.ts`
 
-### Détails d'implémentation à connaître
+### Options
 
-- **`update`** : `updateFunctionAction` attend l'id fusionné dans l'objet (`{ functionId, ...data }`), pas en paramètre séparé. `toUpdateFn(updateFunctionAction, "functionId")` gère ce mapping automatiquement — aucun générique explicite à préciser, aucun lambda à écrire.
-- **`create` et `_count`** : `createFunctionAction` ne renvoie pas le champ `_count` (une fonction tout juste créée a toujours 0 utilisateur, pas besoin de le requêter côté serveur). Le hook fournit `createDefaults: { _count: { users: 0 } }` à `useCrudEntity` pour compléter ce champ dans le cache local. Si le serveur venait à renvoyer `_count` un jour, sa valeur primerait automatiquement sur le default.
-- **`update` et champs partiels** : `updateFunctionAction` ne renvoie que les champs modifiés (+ `id`). Le cache local est mis à jour en fusionnant `existant → data envoyée par l'UI → retour serveur` (dans cet ordre de priorité), donc l'UI reflète le changement immédiatement même si le serveur ne renvoie rien de plus que l'id.
-- **`delete`** est maintenant awaitable (`mutateAsync`), donc utilisable avec `await` + `try/catch` comme `create`/`update`.
+| Option      | Type      | Description                                                                 |
+| ----------- | --------- | --------------------------------------------------------------------------- |
+| `isMain`    | `boolean` | Filtre serveur : seulement les fonctions principales. Fait partie de la clé de cache. |
+| `staleTime` | `number`  | Durée de fraîcheur du cache (défaut : 5 min).                               |
+| `enabled`   | `boolean` | Désactive le fetch tant que `false`.                                        |
 
-### Utilisation :
+### Valeurs retournées
+
+`data.items` / `data.byId`, `loading`, `refreshing`, `error`, `refetch`, ainsi que :
+`create` / `isCreating` / `createError`, `update` / `isUpdating` / `updateError`, `delete` / `isDeleting` / `deleteError`.
+`create`, `update` et `delete` sont tous awaitables (`mutateAsync`).
+
+### Utilisation
 
 ```tsx
 const { data, create, update, delete: deleteFunction, loading } = useFonctions();
 
-// Créer une fonction
-// _count.users est automatiquement à 0 dans le cache, pas besoin de le fournir
+// Créer : _count.users est mis à 0 dans le cache automatiquement
 await create({ name: "Directeur", description: "Direction", isMain: true });
 
-// Mettre à jour
-// { id, data } — data peut être partiel (seuls les champs à changer)
+// Mettre à jour : data peut être partiel (seuls les champs à changer)
 await update({ id: "function-123", data: { name: "Directeur Général" } });
 
 // Supprimer
@@ -39,6 +43,22 @@ await deleteFunction("function-123");
 ### Filtrer par type de fonction
 
 ```tsx
-// Récupère uniquement les fonctions "principales"
+// Seulement les fonctions "principales"
 const { data, loading } = useFonctions({ isMain: true });
 ```
+
+Chaque valeur de `isMain` a son propre cache (clé `["functions", { isMain }]`) :
+`useFonctions()` et `useFonctions({ isMain: true })` ne s'écrasent pas, et les
+insertions/mises à jour optimistes ne touchent que la liste correspondante.
+
+### Détails d'implémentation
+
+- **`update`** : le hook expose `update({ id, data })`. Côté action, `toUpdateFn(updateFunctionAction, "functionId")` appelle
+  `updateFunctionAction({ functionId: id, data })`. Le payload est **toujours imbriqué sous `data`**, jamais étalé à plat avec l'id (ancien format `{ functionId, ...data }` supprimé). Aucun générique explicite ni lambda à écrire.
+- **`create` et `_count`** : `createFunctionAction` ne renvoie pas `_count` (une fonction neuve a 0 utilisateur). `createDefaults: { _count: { users: 0 } }` complète le cache local. Si le serveur renvoie un jour `_count`, sa valeur prime.
+- **`update` et champs partiels** : l'action ne renvoie que les champs modifiés (+ `id`). Le cache fusionne, par priorité croissante : item existant → `data` envoyée par l'UI → retour serveur. L'UI reflète donc le changement immédiatement, même si le serveur ne renvoie que l'id.
+- **Gestion des erreurs** : les helpers `to*Fn` convertissent tout `{ error }` en exception (`throw new Error(error)`). Conséquences :
+  - un `{ error }` (ex. `"Not authenticated"`) ne remplace jamais les données en cache : React Query conserve la dernière valeur valide, y compris offline avec `persistClient` ;
+  - les mutations affichent un `toast.error` avec le message d'erreur (ou `messages.error` en repli) ;
+  - un `NetworkError` du client RPC est propagé tel quel.
+- **Compatibilité RPC (desktop/teacher)** : le hook ne dépend que de `@/services/function/actions` (remplacé par le stub RPC côté Vite) et de types. Chaque action est appelée avec **un seul argument objet** (`{ isMain }`, `{ functionId, data }`), comme l'exige le transport RPC.
