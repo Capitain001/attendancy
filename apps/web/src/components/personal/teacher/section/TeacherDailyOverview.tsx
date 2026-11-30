@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { ScheduleCardSchedule } from '@/components/personal/teacher/ui/ScheduleCard'
 import type { TeacherDailyScheduleCount } from '@/hooks/data/schedule/useTeacherDailyScheduleStats'
 import { formatTime } from '@/lib/date'
+import { cn } from '@/lib/utils'
 
 type Props<S extends ScheduleCardSchedule> = {
   /** Cours restants / total de la journée (ex. 2/3), en pastille dans le coin haut droit. */
@@ -31,7 +32,12 @@ export function TeacherDailyOverview<S extends ScheduleCardSchedule>({
 }: Props<S>) {
   return (
     // relative : ancre la pastille `absolute` à la section
-    <section className="relative flex flex-1 flex-col items-center justify-start px-4 pt-16 pb-8 gap-y-16">
+    <section
+      className={cn(
+        'relative flex flex-1 flex-col items-center px-4',
+        schedule ? 'justify-start gap-y-16 pt-16 pb-8' : 'justify-center py-8',
+      )}
+    >
       {count && (
         <p className="absolute right-4 top-1 rounded-xs bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
           {/* Version visuelle compacte, et version lue par les lecteurs d'écran */}
@@ -61,7 +67,9 @@ export function TeacherDailyOverview<S extends ScheduleCardSchedule>({
           </div>
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">Aucun cours en attente aujourd&apos;hui</p>
+        <p className="text-center text-lg font-medium text-muted-foreground">
+          Aucun cours en attente aujourd&apos;hui
+        </p>
       )}
     </section>
   )

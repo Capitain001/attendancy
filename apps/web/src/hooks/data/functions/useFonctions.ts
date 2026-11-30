@@ -37,6 +37,7 @@ export function useFonctions(options: UseFonctionsOptions = {}) {
 
   return useCrudEntity<FunctionItem, CreateFunctionInput, UpdateFunctionInput>({
     entityName: "functions",
+    initialParams: { isMain },
     fetchFn,
     staleTime,
     enabled,

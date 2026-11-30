@@ -121,7 +121,9 @@ export function TeacherDailyScheduleList<S extends ListSchedule>({
           </ul>
         </div>
       ) : (
-        <p className="text-center text-2xl font-medium text-foreground">{m.empty}</p>
+        <div className="flex flex-1 items-center justify-center">
+          <p className="text-center text-2xl font-medium text-foreground">{m.empty}</p>
+        </div>
       )}
     </section>
   )
