@@ -1,7 +1,7 @@
 {
   "name": "updateDeviceLabelAction",
   "file": "src/services/device/actions/device.mutations.ts",
-  "sig": "(input: UpdateDeviceLabelInput) => Promise<{ error: string; data?: undefined; } | { data: { id: string; label: string | null; }; error?: undefined; }>",
+  "sig": "(input: UpdateDeviceLabelInput) => Promise<{ error: string; data?: undefined; } | { data: unknown; error?: undefined; }>",
   "calls": [
     "updateDeviceLabel"
   ],

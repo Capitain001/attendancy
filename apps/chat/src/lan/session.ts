@@ -49,9 +49,11 @@ const IDLE: LanSessionState = {
   discovery: DISCOVERY_IDLE,
 }
 
-// Héberger demande le relais natif, et un appareil mobile ne peut pas le garder ouvert en
-// arrière-plan (hors périmètre) : seul « Rejoindre » y est proposé.
-export const canHost = isTauri() && !/Android|iPhone|iPad/i.test(navigator.userAgent)
+// Héberger demande le relais natif (application Tauri). Android : au premier plan seulement pour
+// l'instant (le service de premier plan vient ensuite). iOS : pas encore construit.
+const userAgent = navigator.userAgent
+export const isAndroid = /Android/i.test(userAgent)
+export const canHost = isTauri() && !/iPhone|iPad|iPod/i.test(userAgent)
 
 // La recherche automatique passe par la couche native (UDP) : indisponible dans un navigateur
 export const canDiscover = isTauri()
@@ -114,7 +116,7 @@ function watchPeers() {
 async function startHosting(identity: LanIdentity) {
   if (state.phase !== 'idle') return
   if (!canHost) {
-    set({ problem: { code: 'desktop_only', message: "Héberger un salon n'est possible que sur l'application de bureau." } })
+    set({ problem: { code: 'desktop_only', message: "Héberger un salon n'est possible que dans l'application (bureau ou Android)." } })
     return
   }
   set({ phase: 'starting', problem: null })
@@ -194,10 +196,16 @@ async function leave() {
   const { role, room } = state
   stopWatchingPeers()
   room?.stop()
-  set({ phase: 'idle', role: null, room: null, hosting: null, target: null })
+  set({ phase: 'idle', role: null, room: null, hosting: null, target: null, problem: null })
   // Fermer le salon d'un hôte ferme son relais (et donc son annonce) ; quitter en invité ne
   // touche à rien d'autre
-  if (role === 'host') await tauriHub.stop().catch(() => {})
+  if (role === 'host') {
+    try {
+      await tauriHub.stop()
+    } catch (e) {
+      set({ problem: describeProblem(e) })
+    }
+  }
 }
 
 // À l'ouverture de la page : reprend le relais du salon s'il tourne déjà, ou signale qu'une

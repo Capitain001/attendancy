@@ -10,7 +10,8 @@ import { InternetSwitch } from './InternetSwitch'
 import { LanInspector } from './LanInspector'
 import { LanTimeline } from './LanTimeline'
 import { initialName, readLastAddress, resolveIdentity } from './local-prefs'
-import { canDiscover, canHost, lanSession, type LanSessionState } from './session'
+import { tauriKeepAliveStatus, tauriOpenBatterySettings, type KeepAliveStatus } from '../native/keepalive'
+import { canDiscover, canHost, isAndroid, lanSession, type LanSessionState } from './session'
 import { useLanSession, useRoomState } from './useLan'
 
 // Page /lan : le salon LAN seul, sans le chat en ligne. Hors du layout `_app` : ni
@@ -210,10 +211,20 @@ function Controls({
                   </li>
                 ))}
               </ul>
-              <p className={cn(typography.xsmall, 'text-foreground/60')}>
-                Si personne ne parvient à se connecter, autorisez l&apos;application dans le pare-feu Windows
-                (réseau privé).
-              </p>
+              {isAndroid ? (
+                <>
+                  <p className={cn(typography.xsmall, 'text-foreground/60')}>
+                    Le salon reste ouvert en arrière-plan tant qu&apos;il n&apos;est pas fermé. Une notification l&apos;indique si
+                    les notifications sont autorisées.
+                  </p>
+                  <KeepAliveNotice />
+                </>
+              ) : (
+                <p className={cn(typography.xsmall, 'text-foreground/60')}>
+                  Si personne ne parvient à se connecter, autorisez l&apos;application dans le pare-feu Windows
+                  (réseau privé).
+                </p>
+              )}
             </>
           ) : (
             <p className={cn(typography.small, 'text-foreground/70')}>Salon rejoint : {session.target}</p>
@@ -318,5 +329,85 @@ function Composer({ disabled }: { disabled: boolean }) {
         Envoyer
       </button>
     </form>
+  )
+}
+
+function KeepAliveNotice() {
+  const [status, setStatus] = useState<KeepAliveStatus | null>(null)
+  const [statusError, setStatusError] = useState<string | null>(null)
+  const [settingsError, setSettingsError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const refresh = async () => {
+      try {
+        const next = await tauriKeepAliveStatus()
+        if (!next) {
+          setStatus(null)
+          setStatusError("L'état du service de maintien Android est indisponible.")
+          return
+        }
+        setStatus(next)
+        setStatusError(null)
+      } catch (error) {
+        setStatus(null)
+        setStatusError(error instanceof Error ? error.message : String(error))
+      }
+    }
+    void refresh()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
+  async function openBatterySettings() {
+    setSettingsError(null)
+    try {
+      await tauriOpenBatterySettings()
+    } catch (error) {
+      setSettingsError(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  if (statusError) {
+    return (
+      <p role="alert" className={cn(typography.xsmall, 'text-destructive')}>
+        Impossible de lire l&apos;état du service de maintien : {statusError}
+      </p>
+    )
+  }
+  if (!status) return null
+
+  return (
+    <>
+      {!status.running && (
+        <p role="alert" className={cn(typography.xsmall, 'text-destructive')}>
+          Le maintien en arrière-plan n&apos;a pas démarré : gardez l&apos;application ouverte au premier plan.
+        </p>
+      )}
+      {status.running && !status.notificationsEnabled && (
+        <p className={cn(typography.xsmall, 'text-foreground/60')}>
+          Notifications refusées : le salon reste ouvert, mais sans notification visible. Autorisez-les dans les
+          réglages du téléphone pour voir son état.
+        </p>
+      )}
+      {status.running && status.batteryOptimized && (
+        <div className="flex flex-col gap-2">
+          <p className={cn(typography.xsmall, 'text-foreground/60')}>
+            Pour que le salon tienne écran éteint longtemps, retirez l&apos;optimisation de batterie de cette
+            application.
+          </p>
+          <button type="button" onClick={() => void openBatterySettings()} className={cn(button.secondary, 'self-start')}>
+            Réglages de la batterie
+          </button>
+          {settingsError && (
+            <p role="alert" className={cn(typography.xsmall, 'text-destructive')}>
+              Impossible d&apos;ouvrir les réglages de batterie : {settingsError}
+            </p>
+          )}
+        </div>
+      )}
+    </>
   )
 }

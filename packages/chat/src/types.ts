@@ -18,6 +18,9 @@ export type OutboxItem = {
   content: string
   parentId: string | null
   createdAt: string
+  // Signature posée à la création (et refaite si parentId change) : un renvoi, vers le serveur
+  // comme vers un transport, repart avec la même. Absente = message non signé.
+  sig?: string | null
   status: 'pending' | 'failed'
   error?: string
 }

@@ -14,10 +14,11 @@ Gère la sécurité et l'historique des connexions des utilisateurs en identifia
 | `actions/index.ts` | Barrel exports des actions |
 | `cache.ts` | `DEVICE_GRAPH` — enregistré dans `src/cache/server/key.ts` |
 | `database/device.mutations.ts` | `upsertDeviceOnLogin`, `expireSessionOnLogout`, `revokeSession`, `revokeDevice`, `touchSessionActivity` |
-| `database/device.queries.ts` | Lectures avec `"use cache"` (`getUserDevices`, `getUserSessions`, `getSession`) |
+| `database/device.queries.ts` | Lectures avec `"use cache"` (`getUserDevices`, `getUserSessions`, `getSession`) et lecture fraîche (`getDeviceKeys`) |
 | `database/index.ts` | Barrel interne (non exporté) |
 | `generated.types.ts` | Types générés automatiquement (DTOs de lecture) |
 | `index.ts` | Point d'entrée du service (export actions + types) |
+| `server.ts` | Point d'entrée server-only inter-services (`getDeviceKeys`) |
 | `types.ts` | DTOs et types du domaine |
 | `utils.ts` | Décodage léger du JWT. ⚠ Ne pas importer côté Edge Runtime. |
 | `validation.ts` | `captureLoginDeviceSchema`, `endSessionOnLogoutSchema`, `revokeSessionSchema`, `revokeDeviceSchema` |

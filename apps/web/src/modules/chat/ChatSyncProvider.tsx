@@ -25,6 +25,7 @@ import {
   type OutboxItem,
   type Pairing,
   type SendResult,
+  type Signer,
   type TransportStatus,
   type WebSocketCtor,
 } from '@attendancy/chat'
@@ -105,13 +106,14 @@ const withTimeout = <T,>(p: Promise<T>, ms: number) =>
 const RETRYABLE_CODES = new Set<string>([
   ERROR_CODES.UNAUTHORIZED, // token expiré après une session hors-ligne prolongée
   ERROR_CODES.SERVER, // panne réseau/serveur temporaire
-  ...(MESSAGE.RETRYABLE_CODES as readonly string[]), // ex: PARENT_MISSING
+  ...(MESSAGE.RETRYABLE_CODES as readonly string[]), // ex: PARENT_MISSING, SIGNATURE_KEY_UNKNOWN
 ])
 
 export function ChatSyncProvider({
   user,
   channelIds,
   webSocketImpl,
+  sign,
   children,
 }: {
   user: PresenceUser
@@ -119,6 +121,9 @@ export function ChatSyncProvider({
   // Client WebSocket du LAN. Absent = celui du navigateur. L'app Tauri passe l'adaptateur du
   // plugin : le WebSocket du navigateur n'est pas fiable pour ws:// vers un appareil local.
   webSocketImpl?: WebSocketCtor
+  // Signeur des messages de l'utilisateur (clé de l'appareil, fournie par l'app qui la détient).
+  // Absent = messages non signés (sig null), comportement actuel.
+  sign?: Signer
   children: ReactNode
 }) {
   const queryClient = useQueryClient()
@@ -128,11 +133,13 @@ export function ChatSyncProvider({
   const userRef = useRef(user)
   const channelsRef = useRef(channelIds)
   const webSocketRef = useRef(webSocketImpl)
+  const signRef = useRef(sign)
   const resumeRef = useRef<(() => void) | null>(null)
   useEffect(() => {
     userRef.current = user
     channelsRef.current = channelIds
     webSocketRef.current = webSocketImpl
+    signRef.current = sign
   })
 
   useEffect(() => {
@@ -158,7 +165,12 @@ export function ChatSyncProvider({
         createdAt: item.createdAt,
       }
       // Exception (réseau KO, délai dépassé) = reste pending. Un renvoi est idempotent côté serveur.
-      const res = await withTimeout(createMessageAction(vars), 20_000)
+      // La signature part avec l'action mais pas dans `vars` : vars alimente aussi le cache local,
+      // où elle n'a rien à faire. Absente (message non signé) : undefined, le serveur l'accepte.
+      const res = await withTimeout(
+        createMessageAction({ ...vars, signature: item.sig ?? undefined }),
+        20_000,
+      )
       if (!('data' in res) || !res.data) {
         const code = 'code' in res && res.code ? String(res.code) : ''
         return {
@@ -189,6 +201,9 @@ export function ChatSyncProvider({
       sendToServer,
       onChange: bump,
       acceptsChannel: (id) => activeChannels().includes(id),
+      // Signeur fourni par l'app : lu via la ref pour ne pas recréer le moteur s'il change.
+      // Sans signeur à la création, le moteur reste sans signature (sig null).
+      sign: signRef.current ? (payload) => (signRef.current as Signer)(payload) : undefined,
       // Une seule fois par message retiré de l'outbox : diffusion temps réel avec la date officielle, puis notification push.
       // S'exécute à chaque onSent (y compris en cas de rejeu avec created: false si l'ack précédent s'était perdu).
       onSent: (item, data) => {

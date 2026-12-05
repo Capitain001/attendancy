@@ -1,5 +1,6 @@
 // src/services/planning/index.ts
 export { getPlanningResourcesAction, getOrgPlanningResourcesAction } from './actions'
+export { checkConflictsAction, checkAvailabilityAction } from './conflict/actions'
 export { getPlanningResources, getOrgPlanningResources } from './database'
 export type { PlanningResources, OrgPlanningResources } from './types'
 export { mapScheduleToEvent, statusToColor, getPlanningRange } from './utils'

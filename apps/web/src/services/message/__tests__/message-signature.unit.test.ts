@@ -1,0 +1,387 @@
+// src/services/message/__tests__/message-signature.unit.test.ts
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as ed from '@noble/ed25519'
+import * as v from 'valibot'
+import { signingPayload } from '@attendancy/chat'
+
+const {
+  getDeviceKeys,
+  messageCreateMany,
+  messageFindFirst,
+  messageFindUnique,
+  invalidateEvent,
+} = vi.hoisted(() => ({
+  getDeviceKeys: vi.fn(),
+  messageCreateMany: vi.fn(),
+  messageFindFirst: vi.fn(),
+  messageFindUnique: vi.fn(),
+  invalidateEvent: vi.fn(),
+}))
+
+vi.mock('server-only', () => ({}))
+vi.mock('@/services/device/server', () => ({ getDeviceKeys }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    message: {
+      createMany: messageCreateMany,
+      findFirst: messageFindFirst,
+      findUnique: messageFindUnique,
+    },
+  },
+}))
+vi.mock('@/cache/server/graph', () => ({ invalidateEvent }))
+
+import { checkSignature } from '../database/message.signature'
+import { createMessage } from '../database/message.mutations'
+import { createMessageSchema } from '../validation'
+import { MESSAGE } from '../policy'
+import { AppError } from '@/utils/server/error'
+
+async function makeKeyPair() {
+  const priv = ed.utils.randomSecretKey()
+  const pub = await ed.getPublicKeyAsync(priv)
+  return {
+    priv,
+    pubBase64: Buffer.from(pub).toString('base64'),
+  }
+}
+
+async function signMsg(
+  priv: Uint8Array,
+  fields: {
+    id: string
+    channelId: string
+    authorId: string
+    content: string
+    parentId?: string | null
+    createdAt: Date
+  },
+) {
+  const payload = signingPayload({
+    v: 1,
+    id: fields.id,
+    channelId: fields.channelId,
+    authorId: fields.authorId,
+    content: fields.content,
+    parentId: fields.parentId ?? null,
+    createdAt: fields.createdAt.toISOString(),
+  })
+  return ed.signAsync(payload, priv)
+}
+
+describe('message signature verification', () => {
+  const userId = '11111111-1111-4111-8111-111111111111'
+  const otherUserId = '22222222-2222-4222-8222-222222222222'
+  const channelId = '33333333-3333-4333-8333-333333333333'
+  const messageId = '44444444-4444-4444-8444-444444444444'
+  const orgId = '55555555-5555-4555-8555-555555555555'
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    invalidateEvent.mockResolvedValue(undefined)
+  })
+
+  describe('checkSignature', () => {
+    it('accepte une signature valide de l auteur', async () => {
+      const { priv, pubBase64 } = await makeKeyPair()
+      const createdAt = new Date()
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Bonjour le canal',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([pubBase64])
+
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Bonjour le canal',
+        createdAt,
+        signature,
+      })
+
+      expect(refusal).toBeNull()
+      expect(getDeviceKeys).toHaveBeenCalledWith(userId)
+    })
+
+    it('accepte si l une des clés non révoquées de l auteur correspond', async () => {
+      const otherDevice = await makeKeyPair()
+      const signingDevice = await makeKeyPair()
+      const createdAt = new Date()
+      const signature = await signMsg(signingDevice.priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Multi-appareil',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([otherDevice.pubBase64, signingDevice.pubBase64])
+
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Multi-appareil',
+        createdAt,
+        signature,
+      })
+
+      expect(refusal).toBeNull()
+    })
+
+    it('refuse un mauvais auteur (signature valide pour un autre userId)', async () => {
+      const { priv, pubBase64 } = await makeKeyPair()
+      const createdAt = new Date()
+      // Signé avec authorId = userId, mais vérifié côté serveur avec userId = otherUserId
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Usurpation',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([pubBase64])
+
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId: otherUserId,
+        content: 'Usurpation',
+        createdAt,
+        signature,
+      })
+
+      expect(refusal).toBe('SIGNATURE_INVALID')
+    })
+
+    it('refuse si la signature vient d une autre clé privée', async () => {
+      const attacker = await makeKeyPair()
+      const victim = await makeKeyPair()
+      const createdAt = new Date()
+      const signature = await signMsg(attacker.priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Falsifié',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([victim.pubBase64])
+
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Falsifié',
+        createdAt,
+        signature,
+      })
+
+      expect(refusal).toBe('SIGNATURE_INVALID')
+    })
+
+    it('retourne SIGNATURE_KEY_UNKNOWN si l auteur n a aucune clé enregistrée', async () => {
+      const { priv } = await makeKeyPair()
+      const createdAt = new Date()
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Sans clé en base',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([])
+
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Sans clé en base',
+        createdAt,
+        signature,
+      })
+
+      expect(refusal).toBe('SIGNATURE_KEY_UNKNOWN')
+    })
+
+    it('refuse une signature fournie sans date déclarée (createdAt absent)', async () => {
+      const { priv } = await makeKeyPair()
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Sans date',
+        createdAt: new Date(),
+      })
+
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Sans date',
+        signature,
+      })
+
+      expect(refusal).toBe('SIGNATURE_INVALID')
+      expect(getDeviceKeys).not.toHaveBeenCalled()
+    })
+
+    it('accepte un message non signé pendant la transition (SIGNATURE_REQUIRED = false)', async () => {
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Message web non signé',
+        createdAt: new Date(),
+      })
+
+      expect(refusal).toBeNull()
+      expect(getDeviceKeys).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('createMessage — rejeu après révocation', () => {
+    it('laisse passer un rejeu déjà enregistré même si l appareil a été révoqué depuis', async () => {
+      const { priv } = await makeKeyPair()
+      const originalCreatedAt = new Date(Date.now() - 60_000)
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Message déjà synchronisé',
+        createdAt: originalCreatedAt,
+      })
+      // Appareil révoqué -> plus aucune clé active en base
+      getDeviceKeys.mockResolvedValue([])
+      // Mais le message existe déjà en base pour cet auteur/canal
+      messageFindFirst.mockResolvedValue({ createdAt: originalCreatedAt })
+
+      const res = await createMessage({
+        id: messageId,
+        channelId,
+        userId,
+        orgId,
+        content: 'Message déjà synchronisé',
+        createdAt: originalCreatedAt,
+        signature,
+      })
+
+      expect(res).toEqual({
+        id: messageId,
+        created: false,
+        createdAt: originalCreatedAt,
+      })
+      expect(messageCreateMany).not.toHaveBeenCalled()
+      expect(invalidateEvent).not.toHaveBeenCalled()
+    })
+
+    it('refuse un nouveau message si l appareil a été révoqué (aucune clé active)', async () => {
+      const { priv } = await makeKeyPair()
+      const createdAt = new Date()
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Nouveau message après révocation',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([])
+      messageFindFirst.mockResolvedValue(null)
+
+      await expect(
+        createMessage({
+          id: messageId,
+          channelId,
+          userId,
+          orgId,
+          content: 'Nouveau message après révocation',
+          createdAt,
+          signature,
+        }),
+      ).rejects.toMatchObject({
+        constructor: AppError,
+        message: MESSAGE.ERRORS.SIGNATURE_KEY_UNKNOWN.error,
+        code: MESSAGE.ERRORS.SIGNATURE_KEY_UNKNOWN.code,
+      })
+      expect(messageCreateMany).not.toHaveBeenCalled()
+    })
+
+    it('stocke la signature vérifiée pour un nouveau message valide', async () => {
+      const { priv, pubBase64 } = await makeKeyPair()
+      const createdAt = new Date()
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Message signé',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([pubBase64])
+      messageCreateMany.mockResolvedValue({ count: 1 })
+
+      const res = await createMessage({
+        id: messageId,
+        channelId,
+        userId,
+        orgId,
+        content: 'Message signé',
+        createdAt,
+        signature,
+      })
+
+      expect(res).toEqual({
+        id: messageId,
+        created: true,
+        createdAt,
+      })
+      expect(messageCreateMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ id: messageId, signature })],
+        skipDuplicates: true,
+      })
+      expect(invalidateEvent).toHaveBeenCalledWith('MESSAGE_CREATED', orgId, channelId)
+    })
+  })
+
+  describe('createMessageSchema', () => {
+    it('décode une signature Ed25519 base64 (88 car.) en Uint8Array de 64 octets', () => {
+      const rawSig = new Uint8Array(64).fill(7)
+      const sigBase64 = Buffer.from(rawSig).toString('base64')
+      expect(sigBase64).toHaveLength(88)
+
+      const parsed = v.safeParse(createMessageSchema, {
+        id: messageId,
+        channelId,
+        content: 'Salut',
+        createdAt: new Date().toISOString(),
+        signature: sigBase64,
+      })
+
+      expect(parsed.success).toBe(true)
+      if (parsed.success) {
+        expect(parsed.output.signature).toBeInstanceOf(Uint8Array)
+        expect(parsed.output.signature).toHaveLength(64)
+        expect(Array.from(parsed.output.signature!)).toEqual(Array.from(rawSig))
+      }
+    })
+
+    it('rejette une signature de longueur invalide ou non base64', () => {
+      const tooShort = v.safeParse(createMessageSchema, {
+        id: messageId,
+        channelId,
+        content: 'Salut',
+        signature: 'abc',
+      })
+      expect(tooShort.success).toBe(false)
+
+      const badChars = v.safeParse(createMessageSchema, {
+        id: messageId,
+        channelId,
+        content: 'Salut',
+        signature: '!'.repeat(88),
+      })
+      expect(badChars.success).toBe(false)
+    })
+  })
+})

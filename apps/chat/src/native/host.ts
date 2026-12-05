@@ -46,7 +46,18 @@ function subscribe<T>(event: string, cb: (payload: T) => void): () => void {
 export const tauriHostBridge: HostBridge = {
   post: (env) => invoke<boolean>('lan_host_post', { env }),
   onMessage: (cb) => subscribe<Envelope>(EVENT_MESSAGE, cb),
-  onResync: (cb) => subscribe<null>(EVENT_RESYNC, () => cb()),
+  onResync: (cb) => {
+    const off = subscribe<null>(EVENT_RESYNC, () => cb())
+    // Retour au premier plan : les événements émis pendant la pause de la WebView sont perdus
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') cb()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      off()
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  },
   snapshot: async () => {
     await Promise.allSettled([...registrations])
     return invoke<Envelope[]>('lan_host_snapshot')

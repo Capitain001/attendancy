@@ -1,4 +1,3 @@
-// src/services/device/server/device-session.ts
 //apps\web\src\services\device\server\device-session.ts
 import 'server-only'
 import { cookies, headers } from 'next/headers'
@@ -36,6 +35,8 @@ export async function captureDeviceSession(input: CaptureLoginDeviceInput) {
     const result = await upsertDeviceOnLogin({
       ...parsed.output,
       authSessionId: parsed.output.authSessionId ?? null,
+      // Sans ce champ explicite, la clé validée n'atteindrait jamais la mutation
+      publicKey: parsed.output.publicKey ?? null,
       userAgent,
       ipAddress,
     })
@@ -46,6 +47,7 @@ export async function captureDeviceSession(input: CaptureLoginDeviceInput) {
   }
 }
 
+// Flux cookie (web) : pas de clé publique, le champ reste null
 export async function captureLoginDevice(userId: string, accessToken: string) {
   const cookieStore = await cookies()
   const deviceId = resolveDeviceId(cookieStore)

@@ -1,7 +1,7 @@
 {
   "name": "touchSessionActivity",
   "file": "src/services/device/database/device.mutations.ts",
-  "sig": "(sessionId: string) => Promise<{ id: string; }>",
+  "sig": "(sessionId: string) => Promise<unknown>",
   "composes": [],
   "rules": [],
   "why_ref": ""

@@ -2,7 +2,7 @@
   "service": "device",
   "path": "src/services/device/",
   "claude_md": "./CLAUDE.md",
-  "derived_at": "3b4d4d0",
+  "derived_at": "ae169be6",
   "utils_dir": null,
   "fns": {
     "upsertDeviceOnLogin": {
@@ -52,6 +52,11 @@
     },
     "getSession": {
       "f": ".api/getSession.json",
+      "layer": "db",
+      "kind": "query"
+    },
+    "getDeviceKeys": {
+      "f": ".api/getDeviceKeys.json",
       "layer": "db",
       "kind": "query"
     },
@@ -119,6 +124,7 @@
       "getMySessionsAction"
     ],
     "getSession": [],
+    "getDeviceKeys": [],
     "revokeSessionAction": [],
     "revokeDeviceAction": [],
     "updateDeviceLabelAction": [],

@@ -58,7 +58,7 @@ model Message {
   deletedAt DateTime?
   channelId String    @db.Uuid
   parentId  String?   @db.Uuid
-  signature Bytes? // null = message en ligne ; non null = relayé hors ligne
+  signature Bytes? // Signature Ed25519 de l'auteur (64 octets) ; null = message non signé
   updatedAt DateTime  @updatedAt
   channel   Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
   parent    Message?  @relation("MessageReplies", fields: [parentId], references: [id])

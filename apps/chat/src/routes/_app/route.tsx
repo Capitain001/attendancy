@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { isTauri } from "@tauri-apps/api/core";
 import WebSocket from "@tauri-apps/plugin-websocket";
-import { requireAuth, useAuthUser } from "@attendancy/auth";
+import { createDeviceSigner, requireAuth, useAuthUser } from "@attendancy/auth";
 import { toPresenceUser } from "@attendancy/user";
 import { createTauriWebSocketCtor } from "@attendancy/chat";
 import { ChatSyncProvider } from "@/modules/chat";
@@ -18,6 +18,7 @@ export const Route = createFileRoute("/_app")({
 // Dans l'app Tauri, le LAN passe par le plugin natif. Hors Tauri (vite seul, en développement),
 // on garde le WebSocket du navigateur.
 const webSocketImpl = isTauri() ? createTauriWebSocketCtor(WebSocket) : undefined;
+const deviceSigner = createDeviceSigner();
 
 function AppLayout() {
   const user = useAuthUser();
@@ -36,7 +37,7 @@ function AppLayout() {
   if (!presenceUser) return null;
 
   return (
-    <ChatSyncProvider user={presenceUser} channelIds={channelIds} webSocketImpl={webSocketImpl}>
+    <ChatSyncProvider user={presenceUser} channelIds={channelIds} webSocketImpl={webSocketImpl} sign={deviceSigner}>
       {/* Le transport local de l'hôte suit la vie du relais, pas celle de la page /local */}
       <LocalHostProvider userId={presenceUser.id}>
         <div className="flex min-h-0 flex-1 flex-col">

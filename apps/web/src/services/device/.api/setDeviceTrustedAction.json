@@ -1,7 +1,7 @@
 {
   "name": "setDeviceTrustedAction",
   "file": "src/services/device/actions/device.mutations.ts",
-  "sig": "(input: SetDeviceTrustedInput) => Promise<{ error: string; data?: undefined; } | { data: { id: string; isTrusted: boolean; }; error?: undefined; }>",
+  "sig": "(input: SetDeviceTrustedInput) => Promise<{ error: string; data?: undefined; } | { data: unknown; error?: undefined; }>",
   "calls": [
     "setDeviceTrusted"
   ],

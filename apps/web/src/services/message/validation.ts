@@ -15,7 +15,7 @@ import type { CreateMessageData, UpdateMessageData } from './types'
 // fausser l'ordre du canal. Absente : la base met now().
 //
 // Ne figurent volontairement PAS dans l'entrée : userId et orgId (issus de la
-// session) et signature (posée uniquement par le relais serveur).
+// session) ; signature : signature de l'auteur, vérifiée côté serveur.
 export const createMessageSchema = v.object({
   id: v.pipe(v.string(), v.uuid('ID de message invalide')),
   createdAt: v.optional(
@@ -37,6 +37,16 @@ export const createMessageSchema = v.object({
   channelId: v.pipe(v.string(), v.uuid('ID de canal invalide')),
   // Réponse dans un fil : null ou absent = message racine.
   parentId: v.optional(v.nullable(v.pipe(v.string(), v.uuid('ID parent invalide')))),
+  // Signature Ed25519 de l'auteur : 64 octets, soit 88 caractères en base64 avec remplissage.
+  // Décodée ici ; la vérification se fait dans createMessage, une fois le rejeu écarté.
+  signature: v.optional(
+    v.pipe(
+      v.string(),
+      v.length(88, 'Signature invalide'),
+      v.base64('Signature invalide'),
+      v.transform((s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))),
+    ),
+  ),
 } satisfies Record<keyof CreateMessageData, unknown>)
 
 export type CreateMessageInput = v.InferInput<typeof createMessageSchema>

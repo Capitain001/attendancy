@@ -16,6 +16,9 @@ export type MessageRefusal =
   | 'PARENT_WRONG_CHANNEL'
   | 'PARENT_DELETED'
   | 'ID_TAKEN'
+  | 'SIGNATURE_MISSING'
+  | 'SIGNATURE_INVALID'
+  | 'SIGNATURE_KEY_UNKNOWN'
 
 const ERRORS = {
   NOT_MEMBER: { error: 'Accès refusé au canal', code: ERROR_CODES.FORBIDDEN },
@@ -23,6 +26,11 @@ const ERRORS = {
   PARENT_WRONG_CHANNEL: { error: 'Message parent invalide', code: ERROR_CODES.BAD_REQUEST },
   PARENT_DELETED: { error: 'Message parent supprimé', code: ERROR_CODES.BAD_REQUEST },
   ID_TAKEN: { error: 'Identifiant déjà utilisé', code: ERROR_CODES.BAD_REQUEST },
+  SIGNATURE_MISSING: { error: 'Signature requise', code: ERROR_CODES.BAD_REQUEST },
+  SIGNATURE_INVALID: { error: 'Signature invalide', code: ERROR_CODES.BAD_REQUEST },
+  // Aucune clé enregistrée pour cet auteur : transitoire, l'appareil l'enregistre à sa connexion.
+  // Même code que PARENT_MISSING, donc rejoué automatiquement par le client.
+  SIGNATURE_KEY_UNKNOWN: { error: "Clé d'appareil non enregistrée", code: ERROR_CODES.NOT_FOUND },
 } as const satisfies Record<MessageRefusal, { error: string; code: ErrorCode }>
 
 export const MESSAGE = {
@@ -30,6 +38,9 @@ export const MESSAGE = {
   // Refus qui se résorbent seuls (le parent arrivera sur le serveur plus tard).
   // Dérivé de la table : aucun code écrit une deuxième fois.
   RETRYABLE_CODES: [ERRORS.PARENT_MISSING.code],
+  // Transition : un message sans signature est accepté (et stocké sans signature). Passer à
+  // true le refuse (SIGNATURE_MISSING), une fois tous les clients signeurs déployés.
+  SIGNATURE_REQUIRED: false as boolean,
 } as const
 
 // ─────────────────────────────────────────────────────────────────────────────

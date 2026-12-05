@@ -2,6 +2,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
+use crate::keepalive::{KeepAlive, KeepAliveStatus};
 use chat_relay::{
     beacon_targets, bind_listener, is_pairable, pick_addresses, run_announcer, run_listener, Beacon,
     Envelope, HostError, HostOptions, HostService, Iface, NetIface, ANNOUNCE_INTERVAL, BEACON_PORT, ROOM_TTL,
@@ -52,6 +53,7 @@ pub enum LanError {
     NoAddress,
     /// Écoute des salons impossible (port UDP déjà pris, réseau indisponible...)
     Discover(String),
+    KeepAlive(String),
 }
 
 impl From<HostError> for LanError {
@@ -66,6 +68,7 @@ impl LanError {
             Self::Host(e) => e.code(),
             Self::NoAddress => "NoAddress",
             Self::Discover(_) => "DiscoverUnavailable",
+            Self::KeepAlive(_) => "KeepAliveUnavailable",
         }
     }
 
@@ -77,7 +80,14 @@ impl LanError {
                     .into()
             }
             Self::Discover(e) => format!("L'écoute des salons du réseau est indisponible : {e}"),
+            Self::KeepAlive(e) => format!("Le service de maintien Android est indisponible : {e}"),
         }
+    }
+}
+
+impl From<String> for LanError {
+    fn from(e: String) -> Self {
+        Self::KeepAlive(e)
     }
 }
 
@@ -208,6 +218,7 @@ async fn pump_events(app: AppHandle, mut rx: broadcast::Receiver<Envelope>) {
 pub async fn lan_host_start(
     app: AppHandle,
     state: State<'_, LanState>,
+    keepalive: State<'_, KeepAlive>,
     mut options: StartArgs,
 ) -> Result<StartInfo, LanError> {
     // Vérifié AVANT d'ouvrir le port : sans adresse joignable, rien à publier
@@ -219,7 +230,14 @@ pub async fn lan_host_start(
     let token = options.token.clone();
     let session_id = options.session_id.clone();
     let announce = options.announce.take();
-    let running = state.service.start(options.into()).await?;
+    let _ = keepalive.start();
+    let running = match state.service.start(options.into()).await {
+        Ok(running) => running,
+        Err(error) => {
+            let _ = keepalive.stop();
+            return Err(error.into());
+        }
+    };
 
     // S'abonne tout de suite : un `stop` concurrent rendrait NotRunning ici, et l'erreur remonte
     let rx = state.service.subscribe()?;
@@ -255,12 +273,30 @@ pub async fn lan_host_start(
 
 /// Idempotent, comme `HostService::stop`.
 #[tauri::command]
-pub async fn lan_host_stop(state: State<'_, LanState>) -> Result<(), LanError> {
+pub async fn lan_host_stop(
+    state: State<'_, LanState>,
+    keepalive: State<'_, KeepAlive>,
+) -> Result<(), LanError> {
     state.service.stop().await;
     if let Some(session) = state.session.lock().unwrap().take() {
         session.stop_tasks();
     }
+    keepalive.stop()?;
     Ok(())
+}
+
+/// État du service de maintien (Android) ; null sur bureau.
+#[tauri::command]
+pub fn lan_keepalive_status(
+    keepalive: State<'_, KeepAlive>,
+) -> Result<Option<KeepAliveStatus>, LanError> {
+    keepalive.status().map_err(Into::into)
+}
+
+/// Ouvre la liste des applications exemptées de l'optimisation de batterie (Android).
+#[tauri::command]
+pub fn lan_open_battery_settings(keepalive: State<'_, KeepAlive>) -> Result<(), LanError> {
+    keepalive.open_battery_settings().map_err(Into::into)
 }
 
 /// Relais déjà ouvert (retour sur la page, rechargement) : on retrouve son code, son jeton et

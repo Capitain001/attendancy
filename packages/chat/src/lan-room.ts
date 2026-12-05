@@ -1,6 +1,7 @@
 //packages\chat\src\lan-room.ts
 import type { ChatTransport, TransportStatus } from './engine'
 import { sanitizeEnvelope } from './envelope'
+import { signEnvelope, type Signer } from './signature'
 import type { TransportTrace } from './trace'
 import type { Envelope } from './types'
 
@@ -52,6 +53,9 @@ export type LanRoomOptions = {
   userName: string | null
   roomId: string
   transport: ChatTransport
+  // Signe les messages envoyés. Sans lui, `sig` reste null. Une erreur du signeur fait échouer
+  // send() avant tout affichage : aucun message non signé n'apparaît comme envoyé.
+  sign?: Signer
   now?: () => Date
   newId?: () => string
   maxMessages?: number
@@ -67,6 +71,7 @@ export function createLanRoom(opts: LanRoomOptions) {
     userName,
     roomId,
     transport,
+    sign,
     now = () => new Date(),
     newId = () => crypto.randomUUID(),
     maxMessages = 500,
@@ -174,7 +179,10 @@ export function createLanRoom(opts: LanRoomOptions) {
       content: text,
       parentId: null,
       createdAt: now().toISOString(),
+      sig: null,
     }
+    // Signée avant l'affichage ; l'enveloppe gardée pour les renvois porte donc la même signature
+    if (sign) env.sig = await signEnvelope(sign, env)
     ids.add(env.id)
     envelopes.set(env.id, env)
     commit({

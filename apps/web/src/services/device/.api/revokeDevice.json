@@ -1,7 +1,7 @@
 {
   "name": "revokeDevice",
   "file": "src/services/device/database/device.mutations.ts",
-  "sig": "(deviceId: string, userId: string, reason: SessionRevokeReason) => Promise<{ id: string; }>",
+  "sig": "(deviceId: string, userId: string, reason: SessionRevokeReason) => Promise<any>",
   "composes": [],
   "rules": [],
   "why_ref": ""

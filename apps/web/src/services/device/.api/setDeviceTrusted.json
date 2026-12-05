@@ -1,7 +1,7 @@
 {
   "name": "setDeviceTrusted",
   "file": "src/services/device/database/device.mutations.ts",
-  "sig": "(deviceId: string, userId: string, isTrusted: boolean) => Promise<{ id: string; isTrusted: boolean; }>",
+  "sig": "(deviceId: string, userId: string, isTrusted: boolean) => Promise<unknown>",
   "composes": [],
   "rules": [],
   "why_ref": ""

@@ -4,10 +4,23 @@ import { cn } from "@/lib/utils";
 import { useChannels } from "@/hooks/data/channels/useChannels";
 import { ChannelList } from "../../components/ChannelList";
 import { api } from "@rpc-api";
+import { GetChannelsDto } from "@attendancy/types";
 
 export const Route = createFileRoute("/_app/channels")({
   component: ChannelsLayout,
 });
+
+export const mockGetChannels:GetChannelsDto =[
+    {
+    id: "mock-channel-1",
+    createdAt: new(Date),
+    name: "group A",
+    type: "GROUP",
+    isPrivate: false,
+    classId:"string",
+    groupId: "string",
+    }
+]
 
 function ChannelsLayout() {
   const { channelId } = useParams({ strict: false });
@@ -20,8 +33,8 @@ function ChannelsLayout() {
           channelId && "max-md:hidden",
         )}
       >
-
-        <ChannelList channels={data.items} loading={loading} />
+         {/* <ChannelList channels={data.items} loading={loading} /> */}
+        <ChannelList channels={mockGetChannels} loading={loading} />
       </div>
       <main className={cn("min-w-0 flex-1", !channelId && "max-md:hidden")}>
         <Outlet />

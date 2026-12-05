@@ -9,10 +9,10 @@ import type { GetStudentSchedulesDto } from '@/services/student'
 
 import { CACHE_KEYS, QUERY_PRESETS } from '@/cache/client/key'
 import { getPlanningRange } from './utils'
-import { getOrgPlanningResourcesAction, getPlanningResourcesAction } from './actions'
+import { getOrgPlanningResourcesAction, getPlanningResourcesAction } from '@/services/planning/actions'
 import type { OrgPlanningResources } from './types'
 import { ScheduleStatus } from '@/generated/prisma/browser'
-import { ScheduleDaysFilterParams } from '../schedule/database'
+import type { ScheduleDaysFilterParams } from '../schedule/database'
 
 export interface PlanningScheduleFilters {
   date: string | null;

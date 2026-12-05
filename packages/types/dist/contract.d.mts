@@ -2,11 +2,11 @@ import * as __generated_prisma_enums from '@/generated/prisma/enums';
 import { Schedule, Level, AttendanceStatus } from '@/generated/prisma/browser';
 import * as v from 'valibot';
 import { InferOutput, InferInput } from 'valibot';
+import { PrismaClient, Level as Level$1, AttendanceStatus as AttendanceStatus$1 } from '@/generated/prisma/client';
 import * as _attendancy_user from '@attendancy/user';
 import { Organization, UserInfo } from '@attendancy/user';
 export { UserStatus } from '@attendancy/user';
 import * as _prisma_client_runtime_client from '@prisma/client/runtime/client';
-import { Level as Level$1, AttendanceStatus as AttendanceStatus$1 } from '@/generated/prisma/client';
 
 type ScheduleFilterParams = Partial<Pick<Schedule, 'classId' | 'groupId' | 'teacherId' | 'roomId' | 'weekRecurrenceId' | 'status' | 'confirmed'>> & {
     orgId: string;
@@ -62,6 +62,7 @@ declare function getSchedules(params: ScheduleFilterParams): Promise<({
     scheduleType: __generated_prisma_enums.ScheduleType;
     statusChangedAt: Date | null;
 })[]>;
+type ScheduleDaysFilterParams = Partial<Pick<Schedule, 'teacherId' | 'classId' | 'groupId' | 'roomId' | 'weekRecurrenceId' | 'status' | 'confirmed'>>;
 declare function getTeacherNextSchedule(teacherId: string, orgId: string): Promise<{
     id: string;
     status: __generated_prisma_enums.ScheduleStatus;
@@ -279,6 +280,70 @@ declare function getSchedulesAction(params: Omit<ScheduleFilterParams, 'orgId'>)
     })[];
     error?: undefined;
 }>;
+type GetScheduleDaysInput = {
+    month: string;
+    filters?: ScheduleDaysFilterParams;
+};
+declare function getScheduleDaysAction({ month, filters }: GetScheduleDaysInput): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: string[];
+    error?: undefined;
+}>;
+declare function getTeacherSchedulesAction(params: Omit<ScheduleFilterParams, 'orgId' | 'classId' | 'roomId'>): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: ({
+        teacher: {
+            id: string;
+            user: {
+                avatar_url: string | null;
+                firstName: string | null;
+                lastName: string | null;
+            };
+        };
+        room: {
+            id: string;
+            name: string;
+        };
+        class: {
+            id: string;
+            name: string;
+        };
+        group: {
+            id: string;
+            name: string;
+        } | null;
+        course: {
+            id: string;
+            name: string;
+        };
+    } & {
+        id: string;
+        classId: string;
+        groupId: string | null;
+        courseId: string;
+        teacherId: string;
+        roomId: string;
+        weekRecurrenceId: string | null;
+        createdAt: Date;
+        deletedAt: Date | null;
+        updatedAt: Date;
+        status: __generated_prisma_enums.ScheduleStatus;
+        notes: string | null;
+        endTime: Date;
+        startTime: Date;
+        isLocked: boolean;
+        confirmed: boolean;
+        notifiedAt: Date | null;
+        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
+        scheduleType: __generated_prisma_enums.ScheduleType;
+        statusChangedAt: Date | null;
+    })[];
+    error?: undefined;
+}>;
 declare function getTeacherDailyScheduleAction(input?: GetTeacherDailyScheduleInput): Promise<{
     error: string;
     data?: undefined;
@@ -438,6 +503,302 @@ declare function deleteScheduleAction(scheduleId: string): Promise<{
     data: true;
     error?: undefined;
 }>;
+declare function restoreScheduleAction(scheduleId: string): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: {
+        teacher: {
+            id: string;
+            userId: string;
+            user: {
+                id: string;
+                avatar_url: string | null;
+                firstName: string | null;
+                lastName: string | null;
+            };
+        };
+        room: {
+            id: string;
+            name: string;
+        };
+        class: {
+            id: string;
+            name: string;
+        };
+        group: {
+            id: string;
+            name: string;
+        } | null;
+        course: {
+            id: string;
+            name: string;
+        };
+    } & {
+        orgId: string;
+        id: string;
+        classId: string;
+        groupId: string | null;
+        courseId: string;
+        teacherId: string;
+        roomId: string;
+        weekRecurrenceId: string | null;
+        createdAt: Date;
+        deletedAt: Date | null;
+        updatedAt: Date;
+        status: __generated_prisma_enums.ScheduleStatus;
+        notes: string | null;
+        endTime: Date;
+        startTime: Date;
+        isLocked: boolean;
+        confirmed: boolean;
+        notifiedAt: Date | null;
+        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
+        scheduleType: __generated_prisma_enums.ScheduleType;
+        statusChangedAt: Date | null;
+    };
+    error?: undefined;
+}>;
+
+declare function getStudentScheduleAction(params: {
+    classId: string;
+    groupIds: string[];
+    rangeStart: Date;
+    rangeEnd: Date;
+}): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: ({
+        teacher: {
+            id: string;
+            user: {
+                avatar_url: string | null;
+                firstName: string | null;
+                lastName: string | null;
+            };
+        };
+        room: {
+            id: string;
+            name: string;
+        };
+        class: {
+            id: string;
+            name: string;
+        };
+        group: {
+            id: string;
+            name: string;
+        } | null;
+        course: {
+            id: string;
+            name: string;
+        };
+    } & {
+        id: string;
+        classId: string;
+        groupId: string | null;
+        courseId: string;
+        teacherId: string;
+        roomId: string;
+        weekRecurrenceId: string | null;
+        createdAt: Date;
+        deletedAt: Date | null;
+        updatedAt: Date;
+        status: __generated_prisma_enums.ScheduleStatus;
+        notes: string | null;
+        endTime: Date;
+        startTime: Date;
+        isLocked: boolean;
+        confirmed: boolean;
+        notifiedAt: Date | null;
+        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
+        scheduleType: __generated_prisma_enums.ScheduleType;
+        statusChangedAt: Date | null;
+    })[];
+    error?: undefined;
+}>;
+
+declare function getPlanningResourcesAction(classId: string): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: {
+        class: {
+            id: string;
+            name: string;
+        };
+        rooms: {
+            id: string;
+            name: string;
+        }[];
+        groups: {
+            id: string;
+            name: string;
+        }[];
+        courses: {
+            id: string;
+            name: string;
+            teachers: {
+                id: string;
+                name: string;
+                email: string;
+                avatar_url: string | null;
+                isMain: boolean;
+            }[];
+        }[];
+    };
+    error?: undefined;
+}>;
+declare function getOrgPlanningResourcesAction(): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: {
+        classes: {
+            id: string;
+            name: string;
+        }[];
+        teachers: {
+            id: string;
+            name: string;
+            avatarUrl: string | null;
+        }[];
+        rooms: {
+            id: string;
+            name: string;
+        }[];
+    };
+    error?: undefined;
+}>;
+
+interface CheckAvailabilityParams {
+    start: Date;
+    end: Date;
+    rooms: {
+        id: string;
+    }[];
+    teachers: {
+        id: string;
+    }[];
+    classes: {
+        id: string;
+    }[];
+    groups?: {
+        id: string;
+    }[];
+    excludeScheduleId?: string;
+    orgId: string;
+    prismaClient: PrismaClient;
+}
+interface CheckAvailabilityResult {
+    data?: {
+        rooms: {
+            id: string;
+            available: boolean;
+        }[];
+        teachers: {
+            id: string;
+            available: boolean;
+        }[];
+        classes: {
+            id: string;
+            available: boolean;
+        }[];
+        groups: {
+            id: string;
+            available: boolean;
+        }[];
+    };
+    error?: string;
+}
+
+interface Occurrence {
+    startTime: Date;
+    endTime: Date;
+    courseId: string;
+    teacherId: string;
+    roomId: string;
+    classId: string;
+    orgId: string;
+    groupId?: string;
+    weekRecurrenceId?: string;
+}
+type ConflictReason = 'ROOM_OVERLAP' | 'TEACHER_OVERLAP' | 'CLASS_OVERLAP' | 'GROUP_OVERLAP';
+type ConflictReport = {
+    isValid: boolean;
+    total: number;
+    skipped: number;
+    checked: number;
+    conflicts: {
+        startTime: Date;
+        endTime: Date;
+        roomId: string;
+        teacherId: string;
+        classId: string;
+        groupId?: string;
+        reason: ConflictReason;
+        message: string;
+        dbConstraint: string;
+        conflictsWith: {
+            id: string;
+            startTime: Date;
+            endTime: Date;
+            roomId: string;
+            teacherId: string;
+            courseId: string;
+            classId: string;
+            groupId: string | null;
+        } | null;
+    }[];
+};
+
+type CheckAvailabilityActionParams = Omit<CheckAvailabilityParams, 'orgId' | 'prismaClient'>;
+declare function checkAvailabilityAction(params: CheckAvailabilityActionParams): Promise<{
+    data: NonNullable<CheckAvailabilityResult['data']>;
+} | {
+    error: string;
+}>;
+type ConflictReportDto = {
+    isValid: boolean;
+    total: number;
+    skipped: number;
+    checked: number;
+    conflicts: {
+        startTime: string;
+        endTime: string;
+        roomId: string;
+        teacherId: string;
+        classId: string;
+        groupId?: string;
+        reason: ConflictReport['conflicts'][number]['reason'];
+        message: string;
+        dbConstraint: string;
+        conflictsWith: {
+            id: string;
+            startTime: string;
+            endTime: string;
+            roomId: string;
+            teacherId: string;
+            courseId: string;
+            classId: string;
+            groupId: string | null;
+        } | null;
+    }[];
+};
+type OccurrenceInput = Omit<Occurrence, 'orgId'>;
+type CheckConflictsActionParams = {
+    occurrences: OccurrenceInput[];
+    weekRecurrenceId?: string;
+    excludeScheduleId?: string;
+};
+declare function checkConflictsAction(params: CheckConflictsActionParams): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: ConflictReportDto;
+    error?: undefined;
+}>;
 
 declare function getClassesAction({ yearId, programTrackId, name, level }?: {
     yearId?: string;
@@ -465,6 +826,27 @@ declare function getClassesAction({ yearId, programTrackId, name, level }?: {
         programTrack: {
             id: string;
             name: string;
+        };
+    }[];
+    error?: undefined;
+}>;
+
+declare const getPersonalClassesSchema: v.ObjectSchema<{
+    readonly classId: v.OptionalSchema<v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.UuidAction<string, "ID de classe invalide">]>, undefined>;
+}, undefined>;
+type GetPersonalClassesInput = v.InferInput<typeof getPersonalClassesSchema>;
+
+declare function getPersonalClassesAction(input?: GetPersonalClassesInput): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: {
+        type: __generated_prisma_enums.ClassType;
+        id: string;
+        name: string;
+        _count: {
+            courses: number;
+            studentEnrollments: number;
         };
     }[];
     error?: undefined;
@@ -506,8 +888,13 @@ declare const deviceIdInputSchema: v.ObjectSchema<{
     readonly deviceId: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.MinLengthAction<string, 8, "deviceId invalide">, v.MaxLengthAction<string, 200, undefined>]>;
 }, undefined>;
 type DeviceIdInput = v.InferInput<typeof deviceIdInputSchema>;
+declare const registerDeviceInputSchema: v.ObjectSchema<{
+    readonly deviceId: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.MinLengthAction<string, 8, "deviceId invalide">, v.MaxLengthAction<string, 200, undefined>]>;
+    readonly publicKey: v.OptionalSchema<v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.RegexAction<string, "Clé publique invalide">]>, undefined>;
+}, undefined>;
+type RegisterDeviceInput = v.InferInput<typeof registerDeviceInputSchema>;
 
-declare function registerDeviceAction(input: DeviceIdInput): Promise<{
+declare function registerDeviceAction(input: RegisterDeviceInput): Promise<{
     error: string;
     data?: undefined;
 } | {
@@ -521,6 +908,7 @@ declare function registerDeviceAction(input: DeviceIdInput): Promise<{
             deviceId: string;
             createdAt: Date;
         };
+        publicKeyMismatch: boolean;
     };
     error?: undefined;
 }>;
@@ -1208,9 +1596,18 @@ declare const ACTIONS: {
     readonly createScheduleAction: typeof createScheduleAction;
     readonly updateScheduleAction: typeof updateScheduleAction;
     readonly deleteScheduleAction: typeof deleteScheduleAction;
+    readonly restoreScheduleAction: typeof restoreScheduleAction;
+    readonly getScheduleDaysAction: typeof getScheduleDaysAction;
+    readonly getTeacherSchedulesAction: typeof getTeacherSchedulesAction;
     readonly getTeacherDailyScheduleAction: typeof getTeacherDailyScheduleAction;
     readonly getTeacherNextScheduleAction: typeof getTeacherNextScheduleAction;
+    readonly getStudentScheduleAction: typeof getStudentScheduleAction;
+    readonly getPlanningResourcesAction: typeof getPlanningResourcesAction;
+    readonly getOrgPlanningResourcesAction: typeof getOrgPlanningResourcesAction;
+    readonly checkConflictsAction: typeof checkConflictsAction;
+    readonly checkAvailabilityAction: typeof checkAvailabilityAction;
     readonly getClassesAction: typeof getClassesAction;
+    readonly getPersonalClassesAction: typeof getPersonalClassesAction;
     readonly registerDeviceAction: typeof registerDeviceAction;
     readonly endSessionAction: typeof endSessionAction;
     readonly getCurrentUserAction: typeof getCurrentUserAction;

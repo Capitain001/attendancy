@@ -6,12 +6,29 @@ export const deviceIdInputSchema = v.object({
 })
 export type DeviceIdInput = v.InferInput<typeof deviceIdInputSchema>
 
+// Clé publique Ed25519 en base64 standard : 32 octets = 43 caractères + 1 "=" de padding.
+// Le regex fixe exactement cette forme, donc une chaîne quelconque est refusée.
+export const publicKeySchema = v.pipe(
+  v.string(),
+  v.regex(/^[A-Za-z0-9+/]{43}=$/, 'Clé publique invalide'),
+)
+
+// Enregistrement à la connexion : deviceId + clé publique optionnelle.
+// Schéma distinct de deviceIdInputSchema pour que endSessionAction n'accepte pas de clé.
+export const registerDeviceInputSchema = v.object({
+  deviceId: deviceIdInputSchema.entries.deviceId,
+  publicKey: v.optional(publicKeySchema),
+})
+export type RegisterDeviceInput = v.InferInput<typeof registerDeviceInputSchema>
+
 export const captureLoginDeviceSchema = v.object({
   userId: v.pipe(v.string(), v.uuid('ID invalide')),
   // Généré côté serveur (cookie posé par le middleware) — pas un UUID
   // Postgres, juste un identifiant opaque (cf. Invitation.token).
   deviceId: deviceIdInputSchema.entries.deviceId,
   authSessionId: v.optional(v.string()), // claim session_id du JWT, best-effort
+  // Absente pour le flux cookie (captureLoginDevice) : seul le client natif la fournit
+  publicKey: v.optional(publicKeySchema),
 })
 export type CaptureLoginDeviceInput = v.InferInput<typeof captureLoginDeviceSchema>
 export type CaptureLoginDeviceOutput = v.InferOutput<typeof captureLoginDeviceSchema>

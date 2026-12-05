@@ -28,7 +28,11 @@ export default defineConfig({
         replacement: path.resolve(__dirname, "./src/lib/next-navigation.ts"),
       },
       {
-        find: /^@\/services\/(schedule\/policy|schedule\/queries|session\/policy)$/,
+        find: "@/services/planning/conflict/actions",
+        replacement: path.resolve(__dirname, "../../packages/rpc/src/generated/planning.ts"),
+      },
+      {
+        find: /^@\/services\/(schedule\/policy|schedule\/queries|planning\/policy|planning\/queries|session\/policy)$/,
         replacement: path.resolve(__dirname, "../web/src/services/$1"),
       },
       {

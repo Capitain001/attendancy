@@ -6,11 +6,16 @@ import { ERRORS } from '@/config'
 import * as v from 'valibot'
 import { getSessionIdFromAccessToken } from '../utils'
 import { captureDeviceSession, endSessionForUser } from '../server/device-session'
-import { deviceIdInputSchema, type DeviceIdInput } from '../validation'
+import {
+  deviceIdInputSchema,
+  registerDeviceInputSchema,
+  type DeviceIdInput,
+  type RegisterDeviceInput,
+} from '../validation'
 
-// userId vient du token, jamais de l'input. deviceId vient du client.
-export async function registerDeviceAction(input: DeviceIdInput) {
-  const parsed = v.safeParse(deviceIdInputSchema, input)
+// userId vient du token, jamais de l'input. deviceId et publicKey viennent du client.
+export async function registerDeviceAction(input: RegisterDeviceInput) {
+  const parsed = v.safeParse(registerDeviceInputSchema, input)
   if (!parsed.success) return { error: parsed.issues[0]?.message ?? 'Données invalides' }
 
   const user = await getUserInfo({ cache: false })
@@ -22,6 +27,7 @@ export async function registerDeviceAction(input: DeviceIdInput) {
   return captureDeviceSession({
     userId: user.id,
     deviceId: parsed.output.deviceId,
+    publicKey: parsed.output.publicKey,
     authSessionId,
   })
 }

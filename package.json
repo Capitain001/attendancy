@@ -11,6 +11,7 @@
     "dev:web": "turbo dev --filter=@attendancy/web",
     "dev:desktop": "turbo dev --filter=@attendancy/desktop",
     "dev:teacher": "turbo dev --filter=@attendancy/teacher",
+    "dev:chat": "turbo dev --filter=@attendancy/chat-app",
     "build": "prisma generate && turbo build",
     "lint": "turbo lint",
     "check-types": "turbo check-types",

@@ -1,7 +1,7 @@
 //packages\auth\src\actions\login.ts
 import { supabase } from "../supabase";
 import { api } from "../api";
-import { getDeviceId } from "../device-id";
+import { getDeviceId, getDevicePublicKey } from "../device";
 import { AUTH_CACHE_KEYS } from "../cache";
 import { claimLocalData, queryClient } from "@attendancy/cache";
 
@@ -23,9 +23,25 @@ export async function login({
   await claimLocalData(data.user.id);
 
   try {
-    const result = await api.registerDeviceAction({ deviceId: getDeviceId() });
+    // Si la clé est indisponible (crypto ou stockage), la connexion continue et l'appareil
+    // est enregistré sans clé : publicKey est optionnelle côté serveur.
+    let publicKey: string | undefined;
+    try {
+      publicKey = await getDevicePublicKey();
+    } catch (error) {
+      console.warn("[login] clé d'appareil indisponible:", error);
+    }
+
+    const result = await api.registerDeviceAction({
+      deviceId: getDeviceId(),
+      publicKey,
+    });
     if ("error" in result) {
       console.warn("[login] appareil non enregistré:", result.error);
+    } else if (result.data.publicKeyMismatch) {
+      // Le serveur garde l'ancienne clé : les messages signés avec la nouvelle seront refusés
+      // tant que l'appareil n'est pas ré-enrôlé par la rotation explicite.
+      console.warn("[login] clé d'appareil différente de celle enregistrée");
     }
   } catch (error) {
     console.warn("[login] appareil non enregistré:", error);

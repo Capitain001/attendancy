@@ -5,6 +5,7 @@ import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
 import { getChannel, getChannels } from '../database'
 import { channelIdSchema } from '../validation'
+import { mockGetChannels } from '@/data/mocks/mock.channel'
 
 export async function getChannelsAction() {
   const auth = await authAccess()
@@ -12,6 +13,7 @@ export async function getChannelsAction() {
   const { orgId } = auth.data
 
   try {
+    return{data: mockGetChannels}
     return { data: await getChannels(orgId) }
   } catch (e) {
     return { error: e instanceof Error ? e.message : ERRORS.SERVER }

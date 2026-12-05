@@ -1,7 +1,7 @@
 //packages\auth\src\actions\logout.ts
 import { supabase } from "../supabase";
 import { api } from "../api";
-import { getDeviceId } from "../device-id";
+import { getDeviceId } from "../device";
 import { AUTH_CACHE_KEYS } from "../cache";
 import { clearLocalData, queryClient } from "@attendancy/cache";
 

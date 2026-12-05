@@ -63,7 +63,8 @@ export function createOutbox({
     add,
     remove,
     markFailed: (id: string, error: string) => patch(id, { status: 'failed', error }),
-    retry: (id: string, change?: Partial<Pick<OutboxItem, 'parentId'>>) =>
+    // `sig` accompagne `parentId` : le parent est signé, le changer oblige à re-signer
+    retry: (id: string, change?: Partial<Pick<OutboxItem, 'parentId' | 'sig'>>) =>
       patch(id, { status: 'pending', error: undefined, ...change }),
     subscribe(listener: () => void) {
       listeners.add(listener)

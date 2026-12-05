@@ -4,6 +4,7 @@ import type { Outbox } from './outbox'
 import type { Envelope, OutboxItem, SendResult } from './types'
 import { MAX_BACKDATE_MS } from './limits'
 import { sanitizeEnvelope } from './envelope'
+import { signEnvelope, type Signer } from './signature'
 import type { TransportTrace } from './trace'
 
 export type TransportStatus = 'idle' | 'connecting' | 'connected' | 'closed'
@@ -46,6 +47,10 @@ export type ChatSyncDeps = {
   // Canaux acceptés depuis les pairs ET envoyés aux pairs (c'est la liste du `hello`).
   // Sans lui, tout canal est accepté : à fournir.
   acceptsChannel?: (channelId: string) => boolean
+  // Signe les messages de l'utilisateur à leur création. Sans lui, `sig` reste null.
+  // Une erreur du signeur fait échouer send() : mieux vaut ne rien mettre en file qu'un message
+  // que le serveur refusera pour signature absente.
+  sign?: Signer
 }
 
 export type ChatSync = ReturnType<typeof createChatSync>
@@ -71,6 +76,7 @@ export function createChatSync(deps: ChatSyncDeps) {
     sendTimeoutMs = 20_000,
     onSent,
     acceptsChannel,
+    sign,
   } = deps
 
   const transports = [...(deps.transports ?? [])]
@@ -87,6 +93,7 @@ export function createChatSync(deps: ChatSyncDeps) {
     content: i.content,
     parentId: i.parentId,
     createdAt: i.createdAt,
+    sig: i.sig ?? null,
   })
 
   async function pushTo(t: ChatTransport, items: OutboxItem[]) {
@@ -114,13 +121,16 @@ export function createChatSync(deps: ChatSyncDeps) {
   }) {
     const text = content.trim()
     if (!text) return null
-    const item = await outbox.add({
+    const base = {
       id: newId(),
       channelId,
       content: text,
       parentId,
       createdAt: now().toISOString(),
-    })
+    }
+    // Signée AVANT la mise en file : l'outbox ne contient que des messages complets
+    const sig = sign ? await signEnvelope(sign, { v: 1, authorId: userId, ...base }) : null
+    const item = await outbox.add({ ...base, sig })
     void Promise.allSettled(
       transports.filter((t) => t.status() === 'connected').map((t) => pushTo(t, [item])),
     )
@@ -256,6 +266,14 @@ export function createChatSync(deps: ChatSyncDeps) {
     }
   }
 
+  // Le parent fait partie des champs signés : le changer invalide la signature, on la refait.
+  async function resign(id: string, parentId: string | null) {
+    if (!sign) return undefined
+    const item = (await outbox.list()).find((i) => i.id === id)
+    if (!item) return undefined
+    return signEnvelope(sign, { ...toEnvelope(item), parentId })
+  }
+
   return {
     send,
     flush,
@@ -264,7 +282,8 @@ export function createChatSync(deps: ChatSyncDeps) {
     stop,
     attach,
     retry: async (id: string, change?: { parentId: string | null }) => {
-      await outbox.retry(id, change)
+      const sig = change ? await resign(id, change.parentId) : undefined
+      await outbox.retry(id, change ? { ...change, ...(sig ? { sig } : {}) } : undefined)
       return flush()
     },
     discard: (id: string) => outbox.remove(id),

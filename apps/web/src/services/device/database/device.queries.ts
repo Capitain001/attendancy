@@ -1,7 +1,7 @@
 // src/services/device/database/device.queries.ts
 import { cacheTag, cacheLife } from 'next/cache'
 import { prisma } from '@/lib/prisma'
-import { CACHE } from '@/cache/server/key';;;
+import { CACHE } from '@/cache/server/key';
 
 export async function getUserDevices(userId: string) {
   'use cache'
@@ -63,4 +63,14 @@ export async function getSession(sessionId: string) {
     where: { id: sessionId },
     select: { id: true, userId: true, orgId: true, status: true, authSessionId: true },
   })
+}
+
+// Clés publiques des appareils non révoqués d'un utilisateur, pour vérifier la signature de ses messages.
+// Sans "use cache" : un appareil révoqué ne doit plus pouvoir signer pendant la durée d'un cache.
+export async function getDeviceKeys(userId: string) {
+  const devices = await prisma.userDevice.findMany({
+    where: { userId, revokedAt: null, publicKey: { not: null } },
+    select: { publicKey: true },
+  })
+  return devices.flatMap((d) => (d.publicKey ? [d.publicKey] : []))
 }

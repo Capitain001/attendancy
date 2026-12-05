@@ -16,6 +16,7 @@
     "@attendancy/rpc": "workspace:*",
     "@attendancy/types": "workspace:*",
     "@attendancy/user": "workspace:*",
+    "@noble/ed25519": "^3.2.0",
     "@supabase/supabase-js": "^2.110.7"
   },
   "peerDependencies": {

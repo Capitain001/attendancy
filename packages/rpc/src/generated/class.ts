@@ -2,3 +2,4 @@
 import { api } from '@rpc-api'
 
 export const getClassesAction = api.getClassesAction
+export const getPersonalClassesAction = api.getPersonalClassesAction

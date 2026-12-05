@@ -6,7 +6,8 @@ import { invalidateEvent } from '@/cache/server/graph'
 import { ERRORS, ERROR_CODES } from '@/config'
 import type { CreateMessageOutput, UpdateMessageDataOutput } from '../validation'
 import { findOwn, messageSelect, toMessageDto } from './message.queries'
-import { checkParent, isTrustedCreatedAt, MESSAGE } from '../policy'
+import { checkParent, isTrustedCreatedAt, MESSAGE, type MessageRefusal } from '../policy'
+import { checkSignature } from './message.signature'
 
 // Enregistre un message de façon idempotente.
 //
@@ -25,6 +26,10 @@ import { checkParent, isTrustedCreatedAt, MESSAGE } from '../policy'
 // L'id est fourni par le client (obligatoire, validé en amont).
 // userId et orgId viennent de la session, jamais de l'entrée client.
 //
+// Signature : vérifiée avant l'insertion (parent d'abord, puis signature). Un message déjà
+// enregistré n'est jamais refusé pour cela : un rejeu passe même si l'appareil a été révoqué
+// entre-temps. Une signature valide est stockée avec le message ; absente, elle reste null.
+//
 // createMany est utilisé uniquement parce que c'est le seul create* de Prisma
 // qui supporte skipDuplicates.
 //
@@ -38,20 +43,26 @@ export async function createMessage({
   // R3 : la date du client n'est retenue que si elle est plausible, sinon heure du serveur
   const createdAt = data.createdAt && isTrustedCreatedAt(data.createdAt, now) ? data.createdAt : now
 
+  // Un rejeu légitime passe d'abord (ack perdu, parent supprimé ou appareil révoqué entre-temps)
+  const refuse = async (refusal: MessageRefusal) => {
+    const own = await findOwn(data)
+    if (own) return { id: data.id, created: false, createdAt: own.createdAt }
+    const e = MESSAGE.ERRORS[refusal]
+    throw new AppError({ message: e.error, code: e.code })
+  }
+
   if (data.parentId) {
     const parent = await prisma.message.findUnique({
       where: { id: data.parentId },
       select: { channelId: true, deletedAt: true },
     })
     const refusal = checkParent(parent, data.channelId)
-    if (refusal) {
-      // Un rejeu légitime passe d'abord (ack perdu, parent supprimé entre-temps)
-      const own = await findOwn(data)
-      if (own) return { id: data.id, created: false, createdAt: own.createdAt }
-      const e = MESSAGE.ERRORS[refusal]
-      throw new AppError({ message: e.error, code: e.code })
-    }
+    if (refusal) return refuse(refusal)
   }
+
+  // data.createdAt (avant plafonnement) : c'est la date que le client a signée
+  const signatureRefusal = await checkSignature(data)
+  if (signatureRefusal) return refuse(signatureRefusal)
 
   const { count } = await tryConstraint(
     prisma.message.createMany({ data: [{ ...data, createdAt }], skipDuplicates: true }),

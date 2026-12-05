@@ -20,8 +20,9 @@ export async function upsertDeviceOnLogin(input: {
   userAgent: string | null
   ipAddress: string | null
   authSessionId: string | null
+  publicKey?: string | null
 }) {
-  const { userId, deviceId, userAgent, ipAddress, authSessionId } = input
+  const { userId, deviceId, userAgent, ipAddress, authSessionId, publicKey = null } = input
   const ua = userAgent ? new UAParser(userAgent).getResult() : null
 
   const device = await tryConstraint(
@@ -36,6 +37,7 @@ export async function upsertDeviceOnLogin(input: {
         browser: ua?.browser.name ?? null,
         browserVersion: ua?.browser.version ?? null,
         lastIpAddress: ipAddress,
+        publicKey,
       },
       update: {
         lastSeenAt: new Date(),
@@ -44,10 +46,34 @@ export async function upsertDeviceOnLogin(input: {
         // reconnecte ne redevient pas "de confiance" silencieusement — la
         // levée de revocation est un acte explicite, non exposé pour
         // l'instant (pas de besoin métier identifié).
+        // publicKey n'est PAS écrasée ici non plus : sinon un jeton volé pourrait
+        // substituer la clé de l'appareil. Une rotation sera un acte explicite séparé.
       },
-      select: { id: true, revokedAt: true },
+      select: { id: true, revokedAt: true, publicKey: true },
     }),
   )
+
+  // Clé fournie différente de celle déjà enregistrée (ex. stockage client vidé alors que le
+  // deviceId a survécu) : on ne remplace rien, on le signale pour que le client réagisse.
+  let publicKeyMismatch = false
+
+  if (publicKey) {
+    if (device.publicKey === null) {
+      // Appareil antérieur à la fonctionnalité : première pose de la clé. Le filtre
+      // `publicKey: null` rend l'écriture atomique (une clé déjà posée n'est jamais écrasée).
+      // Un appareil révoqué n'enregistre pas de clé.
+      if (!device.revokedAt) {
+        await tryConstraint(
+          prisma.userDevice.updateMany({
+            where: { id: device.id, publicKey: null, revokedAt: null },
+            data: { publicKey },
+          }),
+        )
+      }
+    } else if (device.publicKey !== publicKey) {
+      publicKeyMismatch = true
+    }
+  }
 
   const session = await tryConstraint(
     prisma.userSession.create({
@@ -63,7 +89,12 @@ export async function upsertDeviceOnLogin(input: {
   )
 
   await invalidateEvent('DEVICE_SESSION_CREATED', userId)
-  return { device, session }
+  // La clé stockée n'est pas renvoyée au client : seulement le résultat de la comparaison
+  return {
+    device: { id: device.id, revokedAt: device.revokedAt },
+    session,
+    publicKeyMismatch,
+  }
 }
 
 // Clôture "naturelle" (logout explicite) — status EXPIRED, pas REVOKED :

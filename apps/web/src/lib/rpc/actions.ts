@@ -5,10 +5,20 @@ import {
   createScheduleAction,
   updateScheduleAction,
   deleteScheduleAction,
+  restoreScheduleAction,
+  getScheduleDaysAction,
+  getTeacherSchedulesAction,
   getTeacherDailyScheduleAction,
   getTeacherNextScheduleAction,
 } from "@/services/schedule";
-import { getClassesAction } from "@/services/class";
+import { getStudentScheduleAction } from "@/services/student";
+import {
+  getPlanningResourcesAction,
+  getOrgPlanningResourcesAction,
+  checkConflictsAction,
+  checkAvailabilityAction,
+} from "@/services/planning";
+import { getClassesAction, getPersonalClassesAction } from "@/services/class";
 import { registerDeviceAction, endSessionAction } from "@/services/device";
 import {
   getCurrentUserAction,
@@ -61,9 +71,18 @@ export const ACTIONS = {
   createScheduleAction,
   updateScheduleAction,
   deleteScheduleAction,
+  restoreScheduleAction,
+  getScheduleDaysAction,
+  getTeacherSchedulesAction,
   getTeacherDailyScheduleAction,
   getTeacherNextScheduleAction,
+  getStudentScheduleAction,
+  getPlanningResourcesAction,
+  getOrgPlanningResourcesAction,
+  checkConflictsAction,
+  checkAvailabilityAction,
   getClassesAction,
+  getPersonalClassesAction,
   registerDeviceAction,
   endSessionAction,
   getCurrentUserAction,

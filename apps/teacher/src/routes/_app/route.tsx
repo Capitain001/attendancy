@@ -4,11 +4,12 @@ import { MobileNavMenu } from "@attendancy/ui";
 
 type NavItem = {
   heading: string;
-  to: "/home" | "/sessions";
+  to: "/home" | "/planning" | "/sessions";
 };
 
 const navItems: NavItem[] = [
   { heading: "Accueil", to: "/home" },
+  { heading: "Planning", to: "/planning" },
   { heading: "Séances", to: "/sessions" },
 ];
 
