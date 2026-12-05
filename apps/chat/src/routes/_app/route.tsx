@@ -1,4 +1,4 @@
-// apps/chat/src/routes/_app/route.tsx
+//apps/chat/src/routes/_app/route.tsx
 import { useMemo } from "react";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { isTauri } from "@tauri-apps/api/core";
@@ -45,8 +45,9 @@ function AppLayout() {
 
   return (
     <ChatSyncProvider user={presenceUser} channelIds={channelIds} webSocketImpl={webSocketImpl} sign={deviceSigner}>
-      {/* Le transport local de l'hôte suit la vie du relais, pas celle de la page /local */}
-      <LocalHostProvider userId={presenceUser.id}>
+      {/* Le transport local de l'hôte suit la vie du relais, pas celle de la page /local.
+          Le pont (serveur → relais) aussi : il lit les canaux de l'hôte. */}
+      <LocalHostProvider userId={presenceUser.id} channelIds={channelIds}>
         <div className="flex min-h-0 flex-1 flex-col">
           <Outlet />
         </div>

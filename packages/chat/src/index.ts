@@ -1,4 +1,4 @@
-//packages\chat\src\index.ts
+//packages/chat/src/index.ts
 export * from './types'
 export * from './limits'
 export * from './store'
@@ -15,6 +15,15 @@ export type { HostBridge, LocalHostOptions } from './local-host-transport'
 export type { WebSocketCtor } from './lan-transport'
 export { sanitizeEnvelope } from './envelope'
 export { signingPayload, signEnvelope, type SignedFields, type Signer } from './signature'
+export { createBridgeDown } from './bridge-down'
+export type {
+  BridgeDown,
+  BridgeDownDeps,
+  BridgeEvent,
+  BridgeOutcome,
+  BridgePage,
+  BridgeRequest,
+} from './bridge-down'
 export type { TransportTrace } from './trace'
 export { parseLanAddress, type LanAddress } from './lan-address'
 export {

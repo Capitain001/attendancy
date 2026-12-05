@@ -74,8 +74,11 @@ export async function createMessage({
   const signatureRefusal = await checkSignature(data)
   if (signatureRefusal) return refuse(signatureRefusal)
 
+  // updatedAt posé ici, explicitement, à l'instant de l'insertion : le pont lit les messages par
+  // ordre d'arrivée (policy R4). Il ne dépend donc pas d'un défaut de l'ORM, et createdAt (déclarée
+  // par le client, R3) ne le remplace pas.
   const { count } = await tryConstraint(
-    prisma.message.createMany({ data: [{ ...data, createdAt }], skipDuplicates: true }),
+    prisma.message.createMany({ data: [{ ...data, createdAt, updatedAt: new Date() }], skipDuplicates: true }),
   )
   if (count > 0) {
     await invalidateEvent('MESSAGE_CREATED', orgId, data.channelId)

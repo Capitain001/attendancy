@@ -1,10 +1,11 @@
-// src/services/message/policy.ts
+//apps/web/src/services/message/policy.ts
 //
 // Règles métier PURES de l'envoi d'un message (testables sans base, sans React).
 // Le serveur les applique ; l'adaptateur offline (modules/chat) en lit les codes.
 // Ce fichier grandit au fil des règles rencontrées — pas d'inventaire exhaustif.
 
 import { ERROR_CODES, type ErrorCode } from '@/config/constants'
+import { BRIDGE_OVERLAP } from './constants'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Refus métier : une entrée = la réponse complète de l'action ({ error, code })
@@ -92,3 +93,35 @@ export function isTrustedCreatedAt(createdAt: Date, now: Date): boolean {
   const t = createdAt.getTime()
   return t <= now.getTime() && t >= now.getTime() - MAX_BACKDATE_MS
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// R4 — Lecture du pont : par ordre d'ARRIVÉE sur le serveur, jamais par date déclarée
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// createdAt est déclarée par l'auteur (R3) : un message écrit hors ligne arrive avec une date
+// jusqu'à 7 jours dans le passé. Un curseur sur createdAt le raterait pour tous les autres ponts.
+// updatedAt est posée par le serveur à l'insertion (createMessage, createRelayedMessage) : elle
+// suit l'arrivée.
+//
+// - R3 borne createdAt à 7 jours avant l'insertion : tout message arrivé après `since` a une
+//   createdAt d'au moins since − 7 jours. Cette borne permet d'utiliser l'index [channelId, createdAt].
+// - Un message validé en retard, ou une horloge d'instance décalée, peut porter un updatedAt un peu
+//   avant le curseur : chaque lecture recule de BRIDGE_OVERLAP, les doublons sont écartés par id
+//   (côté pont, puis côté relais).
+//
+// Limite : une modification change updatedAt, le message redescend (le relais l'ignore, id déjà
+// connu). Propager les modifications au LAN n'est pas dans le périmètre du pont (messages seulement).
+//
+// `id` départage les messages arrivés au même instant quand une page est pleine ; absent, le
+// curseur est un simple instant.
+
+export type BridgeCursor = { updatedAt: Date; id?: string }
+
+// Plus ancienne createdAt possible d'un message arrivé à partir du curseur
+export const bridgeCreatedAtFloor = ({ updatedAt }: BridgeCursor): Date =>
+  new Date(updatedAt.getTime() - MAX_BACKDATE_MS)
+
+// Curseur à rendre quand tout a été lu : l'instant de DÉBUT de lecture, reculé du chevauchement
+export const bridgeCaughtUp = (startedAt: Date): BridgeCursor => ({
+  updatedAt: new Date(startedAt.getTime() - BRIDGE_OVERLAP),
+})

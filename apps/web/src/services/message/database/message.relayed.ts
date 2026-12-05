@@ -78,10 +78,14 @@ export async function createRelayedMessage({
   )
   if (signatureRefusal) return refuse(signatureRefusal)
 
-  // Ligne construite champ par champ : ni authorId ni uploaderId ne vont à Prisma
+  // Ligne construite champ par champ : ni authorId ni uploaderId ne vont à Prisma.
+  // updatedAt posé ici, à l'instant de l'insertion : c'est la date d'ARRIVÉE que lisent les autres
+  // ponts (policy R4). Un message relayé arrive justement avec une createdAt ancienne.
   const { count } = await tryConstraint(
     prisma.message.createMany({
-      data: [{ id, channelId, userId: authorId, content, parentId, createdAt, signature: message.signature }],
+      data: [
+        { id, channelId, userId: authorId, content, parentId, createdAt, updatedAt: new Date(), signature: message.signature },
+      ],
       skipDuplicates: true,
     }),
   )

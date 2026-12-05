@@ -1,7 +1,8 @@
-// src/services/message/validation.ts
+//apps/web/src/services/message/validation.ts
 import * as v from 'valibot'
 import { validateWithId } from '@/utils/server/validation'
 import type { CreateMessageData, UpdateMessageData } from './types'
+import { BRIDGE_MAX_CHANNELS } from './constants'
 
 // Champs partagés par l'envoi normal et l'envoi relayé : mêmes bornes, mêmes décodages.
 
@@ -88,6 +89,39 @@ export const relayedBatchSchema = v.pipe(
 )
 
 export type RelayedBatchInput = v.InferInput<typeof relayedBatchSchema>
+
+// Lecture du pont (voir getBridgeMessagesAction) : un lot de canaux, chacun avec son curseur.
+//
+// Le curseur suit l'ARRIVÉE des messages sur le serveur (updatedAt), pas leur date déclarée : un
+// message écrit hors ligne arrive avec une createdAt ancienne (policy R4). Sans curseur : première
+// lecture du canal, le serveur rend l'historique récent et le curseur à utiliser ensuite.
+// `id` départage les messages arrivés au même instant quand une page est pleine.
+const bridgeCursorSchema = v.object({
+  updatedAt: v.pipe(
+    v.string(),
+    v.isoTimestamp('Date de curseur invalide'),
+    v.transform((s) => new Date(s)),
+    v.check((d) => !Number.isNaN(d.getTime()), 'Date de curseur invalide'),
+  ),
+  id: v.optional(v.pipe(v.string(), v.uuid('ID de curseur invalide'))),
+})
+
+export const getBridgeMessagesSchema = v.object({
+  channels: v.pipe(
+    v.array(
+      v.object({
+        channelId: v.pipe(v.string(), v.uuid('ID de canal invalide')),
+        cursor: v.optional(bridgeCursorSchema),
+      }),
+      'Lot invalide',
+    ),
+    v.minLength(1, 'Lot vide'),
+    v.maxLength(BRIDGE_MAX_CHANNELS, 'Trop de canaux'),
+  ),
+})
+
+export type GetBridgeMessagesInput = v.InferInput<typeof getBridgeMessagesSchema>
+export type GetBridgeMessagesOutput = v.InferOutput<typeof getBridgeMessagesSchema>
 
 export const updateMessageDataSchema = v.object({
   content: v.optional(
