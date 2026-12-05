@@ -89,7 +89,7 @@ export async function createRelayedMessage({
   const { count } = await tryConstraint(
     prisma.message.createMany({
       data: [
-        { id, channelId, userId: authorId, content, parentId, createdAt, updatedAt: new Date(), signature: message.signature },
+        { id, channelId, userId: authorId, content, parentId, createdAt, updatedAt: now , signature: message.signature },
       ],
       skipDuplicates: true,
     }),
