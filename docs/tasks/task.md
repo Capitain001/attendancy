@@ -1,626 +1,794 @@
-Étape 3 codée. Pour trois fichiers (`validation.ts`, `policy.ts`, `device.queries.ts`) et `message.mutations.ts`, je n'ai vu que des extraits : je donne donc le bloc ou la fonction complète à remplacer, avec les imports à ajouter, plutôt que le fichier entier.
+Voici le lot 1 : A et B sont deux nouveaux fichiers, C est le fichier existant complété (je n'ai rien ajouté, tout l'existant est conservé tel quel). Je n'ai lancé aucun test ni build.
 
-**Écarts avec le plan**
-- Le payload est reconstruit avec `data.createdAt.toISOString()` (la `Date` déjà parsée) et non la chaîne brute. C'est identique pour le client, qui envoie toujours un `toISOString()`, et ça évite de transporter la chaîne brute à travers l'action.
-- Le rejeu est géré par un `refuse()` commun : un message déjà enregistré réussit toujours, même si l'appareil a été révoqué depuis.
-- `SIGNATURE_KEY_UNKNOWN` réutilise le code `NOT_FOUND`, donc `RETRYABLE_CODES` reste inchangé. Effet de bord : tout `NOT_FOUND` est déjà retryable.
-- Le point 7 (enregistrement de l'appareil hors de `login()`) n'est pas codé, car tu as validé 1 à 6. Conséquence : un utilisateur sans clé en base reste `pending` (retryable) tant qu'il n'a pas rejoué un `login()`. Dis-moi si je le fais.
+```ts
+//packages\chat\tests\signature.test.ts
+import { describe, expect, it, vi } from 'vitest'
+import { signEnvelope, signingPayload, type SignedFields, type Signer } from '../src/signature'
+import type { Envelope } from '../src/types'
 
-**Dépendance :** ajouter `"@noble/ed25519": "^3.2.0"` dans `apps/web/package.json` (même version que `packages/auth`).
+const ID = '11111111-1111-4111-8111-111111111111'
+const CHANNEL = '22222222-2222-4222-8222-222222222222'
+const AUTHOR = '33333333-3333-4333-8333-333333333333'
+const PARENT = '44444444-4444-4444-8444-444444444444'
+const CREATED_AT = '2026-12-05T10:00:00.000Z'
 
-```prisma
-// apps/web/prisma/schemas/communication.prisma (modèle Message, seul le commentaire de `signature` change : pas de migration)
-// Soft delete : un message supprimé s'affiche "supprimé" sans trouer les
-// fils de réponses (parentId).
-model Message {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  content   String
-  createdAt DateTime  @default(now())
-  userId    String?   @db.Uuid
-  editedAt  DateTime?
-  deletedAt DateTime?
-  channelId String    @db.Uuid
-  parentId  String?   @db.Uuid
-  signature Bytes? // Signature Ed25519 de l'auteur (64 octets) ; null = message non signé
-  updatedAt DateTime  @updatedAt
-  channel   Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  parent    Message?  @relation("MessageReplies", fields: [parentId], references: [id])
-  replies   Message[] @relation("MessageReplies")
-  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  @@index([channelId, createdAt])
-  @@index([userId])
-  @@index([parentId])
-  @@schema("public")
+const base: SignedFields = {
+  v: 1,
+  id: ID,
+  channelId: CHANNEL,
+  authorId: AUTHOR,
+  content: 'bonjour',
+  parentId: null,
+  createdAt: CREATED_AT,
 }
-```
 
-```ts
-// apps/web/src/services/message/types.ts
-// src/services/message/types.ts
-// generated.types.ts : auto-généré (npx tsx scripts/generate/types/types.ts message)
-export * from './generated.types'
+const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+// Comparaison octet par octet, lisible quand elle échoue
+const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 
-import type { Prisma } from '@/generated/prisma/client'
-
-// `signature` : signature Ed25519 de l'auteur, vérifiée avant l'écriture (voir database/message.signature.ts)
-export type CreateMessageData = Pick<Prisma.MessageUncheckedCreateInput, 'id' | 'content' | 'channelId' | 'parentId' | 'createdAt' | 'signature'>
-
-
-export type UpdateMessageData = Pick<Prisma.MessageUncheckedUpdateInput, 'content'>
-```
-
-```ts
-// apps/web/src/services/message/validation.ts (remplace le bloc des lignes 19-43 ; au passage, le commentaire de la ligne 18 doit dire : « signature : signature de l'auteur, vérifiée côté serveur »)
-export const createMessageSchema = v.object({
-  id: v.pipe(v.string(), v.uuid('ID de message invalide')),
-  createdAt: v.optional(
-    v.pipe(
-      v.string(),
-      v.isoTimestamp('Date invalide'),
-      v.transform((s) => new Date(s)),
-      // Garde-fou : une chaîne bien formée peut quand même donner une date invalide.
-      v.check((d) => !Number.isNaN(d.getTime()), 'Date invalide'),
-    ),
-  ),
-  // 4000 caractères max : borne la taille des messages stockés et relayés.
-  content: v.pipe(
-    v.string(),
-    v.trim(),
-    v.minLength(1, 'Le message ne peut pas être vide'),
-    v.maxLength(4000, 'Message trop long'),
-  ),
-  channelId: v.pipe(v.string(), v.uuid('ID de canal invalide')),
-  // Réponse dans un fil : null ou absent = message racine.
-  parentId: v.optional(v.nullable(v.pipe(v.string(), v.uuid('ID parent invalide')))),
-  // Signature Ed25519 de l'auteur : 64 octets, soit 88 caractères en base64 avec remplissage.
-  // Décodée ici ; la vérification se fait dans createMessage, une fois le rejeu écarté.
-  signature: v.optional(
-    v.pipe(
-      v.string(),
-      v.length(88, 'Signature invalide'),
-      v.base64('Signature invalide'),
-      v.transform((s) => new Uint8Array(Buffer.from(s, 'base64'))),
-    ),
-  ),
-} satisfies Record<keyof CreateMessageData, unknown>)
-
-export type CreateMessageInput = v.InferInput<typeof createMessageSchema>
-export type CreateMessageOutput = v.InferOutput<typeof createMessageSchema>
-```
-
-```ts
-// apps/web/src/services/message/policy.ts (remplace le bloc des lignes 13-50 ; le reste du fichier, dont checkParent, ne change pas)
-export type MessageRefusal =
-  | 'NOT_MEMBER'
-  | 'PARENT_MISSING'
-  | 'PARENT_WRONG_CHANNEL'
-  | 'PARENT_DELETED'
-  | 'ID_TAKEN'
-  | 'SIGNATURE_MISSING'
-  | 'SIGNATURE_INVALID'
-  | 'SIGNATURE_KEY_UNKNOWN'
-
-const ERRORS = {
-  NOT_MEMBER: { error: 'Accès refusé au canal', code: ERROR_CODES.FORBIDDEN },
-  PARENT_MISSING: { error: 'Message parent introuvable', code: ERROR_CODES.NOT_FOUND },
-  PARENT_WRONG_CHANNEL: { error: 'Message parent invalide', code: ERROR_CODES.BAD_REQUEST },
-  PARENT_DELETED: { error: 'Message parent supprimé', code: ERROR_CODES.BAD_REQUEST },
-  ID_TAKEN: { error: 'Identifiant déjà utilisé', code: ERROR_CODES.BAD_REQUEST },
-  SIGNATURE_MISSING: { error: 'Signature requise', code: ERROR_CODES.BAD_REQUEST },
-  SIGNATURE_INVALID: { error: 'Signature invalide', code: ERROR_CODES.BAD_REQUEST },
-  // Aucune clé enregistrée pour cet auteur : transitoire, l'appareil l'enregistre à sa connexion.
-  // Même code que PARENT_MISSING, donc rejoué automatiquement par le client.
-  SIGNATURE_KEY_UNKNOWN: { error: "Clé d'appareil non enregistrée", code: ERROR_CODES.NOT_FOUND },
-} as const satisfies Record<MessageRefusal, { error: string; code: ErrorCode }>
-
-export const MESSAGE = {
-  ERRORS,
-  // Refus qui se résorbent seuls (le parent arrivera sur le serveur plus tard).
-  // Dérivé de la table : aucun code écrit une deuxième fois.
-  RETRYABLE_CODES: [ERRORS.PARENT_MISSING.code],
-  // Transition : un message sans signature est accepté (et stocké sans signature). Passer à
-  // true le refuse (SIGNATURE_MISSING), une fois tous les clients signeurs déployés.
-  SIGNATURE_REQUIRED: false as boolean,
-} as const
-```
-
-```ts
-// apps/web/src/services/device/database/device.queries.ts (à AJOUTER à la suite des fonctions existantes, sans toucher au reste ; la fonction ne porte pas de "use cache" et n'utilise donc ni cacheTag ni cacheLife)
-// Clés publiques des appareils non révoqués d'un utilisateur, pour vérifier la signature de ses messages.
-// Sans "use cache" : un appareil révoqué ne doit plus pouvoir signer pendant la durée d'un cache.
-export async function getDeviceKeys(userId: string) {
-  const devices = await prisma.userDevice.findMany({
-    where: { userId, revokedAt: null, publicKey: { not: null } },
-    select: { publicKey: true },
+describe('signingPayload : format canonique', () => {
+  it('produit le tableau JSON à ordre fixe, avec l’étiquette attendancy-msg-v1', () => {
+    // Littéral écrit à la main : il ne dépend pas de l’implémentation testée
+    const expected = `["attendancy-msg-v1",1,"${ID}","${CHANNEL}","${AUTHOR}","bonjour",null,"${CREATED_AT}"]`
+    expect(decode(signingPayload(base))).toBe(expected)
   })
-  return devices.flatMap((d) => (d.publicKey ? [d.publicKey] : []))
-}
+
+  it('met le parent à sa place quand il existe', () => {
+    const expected = `["attendancy-msg-v1",1,"${ID}","${CHANNEL}","${AUTHOR}","bonjour","${PARENT}","${CREATED_AT}"]`
+    expect(decode(signingPayload({ ...base, parentId: PARENT }))).toBe(expected)
+  })
+
+  it('donne les mêmes octets pour un parentId absent, undefined ou null', () => {
+    const { parentId: _omitted, ...withoutParent } = base
+    const absent = hex(signingPayload(withoutParent))
+    expect(hex(signingPayload({ ...base, parentId: undefined }))).toBe(absent)
+    expect(hex(signingPayload({ ...base, parentId: null }))).toBe(absent)
+  })
+
+  it('préserve Unicode, guillemets, sauts de ligne et émoji après décodage UTF-8', () => {
+    const content = 'Café « test » "guillemets"\nligne 2\t\\ 😀 日本語'
+    const decoded = JSON.parse(decode(signingPayload({ ...base, content }))) as unknown[]
+    expect(decoded[5]).toBe(content)
+  })
+})
+
+describe('signingPayload : champs couverts', () => {
+  it('ignore authorName et sig', () => {
+    const envelope: Envelope = { ...base, authorName: 'Alice', sig: 'une-signature' }
+    const other: Envelope = { ...base, authorName: 'Bob', sig: null }
+    expect(hex(signingPayload(envelope))).toBe(hex(signingPayload(base)))
+    expect(hex(signingPayload(other))).toBe(hex(signingPayload(base)))
+  })
+
+  // Chaque champ signé doit changer les octets : sinon on pourrait l’altérer sans invalider la signature
+  const changes: Array<[string, Partial<SignedFields>]> = [
+    ['v', { v: 2 as unknown as 1 }],
+    ['id', { id: '55555555-5555-4555-8555-555555555555' }],
+    ['channelId', { channelId: '66666666-6666-4666-8666-666666666666' }],
+    ['authorId', { authorId: '77777777-7777-4777-8777-777777777777' }],
+    ['content', { content: 'bonjour !' }],
+    ['parentId', { parentId: PARENT }],
+    ['createdAt', { createdAt: '2026-12-05T10:00:00.001Z' }],
+  ]
+
+  it.each(changes)('changer %s change les octets', (_field, change) => {
+    expect(hex(signingPayload({ ...base, ...change }))).not.toBe(hex(signingPayload(base)))
+  })
+
+  it('l’ordre est fixe : échanger deux valeurs change les octets', () => {
+    const swapped = { ...base, id: CHANNEL, channelId: ID }
+    expect(hex(signingPayload(swapped))).not.toBe(hex(signingPayload(base)))
+  })
+})
+
+describe('signEnvelope', () => {
+  it('passe exactement les octets du payload au signeur et renvoie sa chaîne', async () => {
+    const sign = vi.fn<Signer>(async () => 'SIGNATURE')
+
+    const result = await signEnvelope(sign, base)
+
+    expect(result).toBe('SIGNATURE')
+    expect(sign).toHaveBeenCalledTimes(1)
+    expect(hex(sign.mock.calls[0]![0])).toBe(hex(signingPayload(base)))
+  })
+})
 ```
 
 ```ts
-// apps/web/src/services/message/database/message.signature.ts
+//packages\chat\tests\engine.sign.test.ts
+import { describe, expect, it } from 'vitest'
+import { createChatSync, type ChatTransport } from '../src/engine'
+import { createInbox } from '../src/inbox'
+import { createOutbox } from '../src/outbox'
+import { memoryStore } from '../src/store'
+import type { Signer } from '../src/signature'
+import type { Envelope, OutboxItem } from '../src/types'
+
+const C1 = '11111111-1111-4111-8111-111111111111'
+const P1 = '22222222-2222-4222-8222-222222222222'
+const P2 = '33333333-3333-4333-8333-333333333333'
+const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+
+// Horloge du test : démarre à une date fixe, avance d'une seconde par appel (l'unité est celle de Date).
+const START = Date.parse('2026-12-05T10:00:00.000Z')
+
+// Signeur de test : la « signature » est le payload décodé, préfixé. On relit donc dans la
+// signature les champs réellement signés (auteur, parent, date...), sans clé réelle.
+const PREFIX = 'sig:'
+const fakeSigner: Signer = async (payload) => PREFIX + new TextDecoder().decode(payload)
+
+// Positions dans le tableau signé : [étiquette, v, id, channelId, authorId, content, parentId, createdAt]
+const AT = { id: 2, authorId: 4, content: 5, parentId: 6, createdAt: 7 }
+const signedFields = (sig: string) => JSON.parse(sig.slice(PREFIX.length)) as unknown[]
+
+function setup({ sign, transports }: { sign?: Signer; transports?: ChatTransport[] } = {}) {
+  const outbox = createOutbox({ store: memoryStore<OutboxItem>(), userId: 'u1' })
+  let tick = 0
+  let next = 0
+  const sync = createChatSync({
+    userId: 'u1',
+    outbox,
+    inbox: createInbox({ store: memoryStore() }),
+    transports,
+    sign,
+    now: () => new Date(START + tick++ * 1000),
+    newId: () => uid(++next),
+    sendTimeoutMs: 50,
+    // Hors ligne : les messages restent dans l'outbox, c'est ce qu'on inspecte
+    sendToServer: async () => {
+      throw new TypeError('offline')
+    },
+  })
+  return { sync, outbox }
+}
+
+function connectedTransport() {
+  const sent: Envelope[] = []
+  const transport: ChatTransport = {
+    name: 'fake',
+    start() {},
+    stop() {},
+    status: () => 'connected',
+    async send(env) {
+      sent.push(env)
+    },
+    onReceive: () => () => {},
+    onStatus: () => () => {},
+  }
+  return { transport, sent }
+}
+
+describe('engine : signature à l’envoi', () => {
+  it('signe avant la mise en file, avec le userId du moteur', async () => {
+    const { sync, outbox } = setup({ sign: fakeSigner })
+
+    const item = await sync.send({ channelId: C1, content: '  bonjour  ', parentId: P1 })
+
+    const [queued] = await outbox.list()
+    expect(queued?.sig).toBe(item?.sig)
+    const fields = signedFields(queued!.sig!)
+    expect(fields[AT.id]).toBe(uid(1))
+    expect(fields[AT.authorId]).toBe('u1')
+    expect(fields[AT.content]).toBe('bonjour') // le contenu signé est celui, nettoyé, qui est envoyé
+    expect(fields[AT.parentId]).toBe(P1)
+    expect(fields[AT.createdAt]).toBe(queued!.createdAt)
+  })
+
+  it('laisse sig à null sans signeur', async () => {
+    const { sync, outbox } = setup()
+
+    await sync.send({ channelId: C1, content: 'bonjour' })
+
+    const [queued] = await outbox.list()
+    expect(queued?.sig).toBeNull()
+  })
+
+  it('rejette send() quand le signeur échoue, et laisse l’outbox vide', async () => {
+    const failing: Signer = async () => {
+      throw new Error('clé indisponible')
+    }
+    const { sync, outbox } = setup({ sign: failing })
+
+    await expect(sync.send({ channelId: C1, content: 'bonjour' })).rejects.toThrow('clé indisponible')
+
+    expect(await outbox.list()).toEqual([])
+  })
+
+  it('transmet l’enveloppe signée au transport', async () => {
+    const { transport, sent } = connectedTransport()
+    const { sync } = setup({ sign: fakeSigner, transports: [transport] })
+
+    const item = await sync.send({ channelId: C1, content: 'bonjour' })
+    await new Promise((r) => setTimeout(r, 20))
+
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.authorId).toBe('u1')
+    expect(sent[0]?.sig).toBe(item?.sig)
+    expect(sent[0]?.sig).toMatch(/^sig:/)
+  })
+})
+
+describe('engine : signature au retry', () => {
+  it('re-signe avec le nouveau parent, id et createdAt inchangés', async () => {
+    const { sync, outbox } = setup({ sign: fakeSigner })
+    const item = await sync.send({ channelId: C1, content: 'bonjour', parentId: P1 })
+    await outbox.markFailed(item!.id, 'Message parent introuvable')
+
+    await sync.retry(item!.id, { parentId: P2 })
+
+    const [retried] = await outbox.list()
+    expect(retried?.id).toBe(item?.id)
+    expect(retried?.createdAt).toBe(item?.createdAt)
+    expect(retried?.parentId).toBe(P2)
+    expect(retried?.sig).not.toBe(item?.sig)
+    const fields = signedFields(retried!.sig!)
+    expect(fields[AT.id]).toBe(item?.id)
+    expect(fields[AT.parentId]).toBe(P2)
+    expect(fields[AT.createdAt]).toBe(item?.createdAt)
+  })
+
+  it('garde la signature d’origine quand rien ne change', async () => {
+    const { sync, outbox } = setup({ sign: fakeSigner })
+    const item = await sync.send({ channelId: C1, content: 'bonjour', parentId: P1 })
+    await outbox.markFailed(item!.id, 'Réseau')
+
+    await sync.retry(item!.id)
+
+    const [retried] = await outbox.list()
+    expect(retried?.sig).toBe(item?.sig)
+    expect(retried?.parentId).toBe(P1)
+  })
+
+  it('sans signeur, un retry avec nouveau parent garde sig à null', async () => {
+    const { sync, outbox } = setup()
+    const item = await sync.send({ channelId: C1, content: 'bonjour', parentId: P1 })
+    await outbox.markFailed(item!.id, 'Message parent introuvable')
+
+    await sync.retry(item!.id, { parentId: P2 })
+
+    const [retried] = await outbox.list()
+    expect(retried?.parentId).toBe(P2)
+    expect(retried?.sig).toBeNull()
+  })
+})
+```
+
+```ts
+// src/services/message/__tests__/message-signature.unit.test.ts
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as ed from '@noble/ed25519'
+import * as v from 'valibot'
 import { signingPayload } from '@attendancy/chat'
-import { getDeviceKeys } from '@/services/device/database/device.queries'
-import { MESSAGE, type MessageRefusal } from '../policy'
 
-// Vérifie la signature d'un message contre les clés publiques de son auteur.
-// L'enveloppe ne porte pas de deviceId : on essaie chaque clé non révoquée de l'utilisateur.
-// Limite connue : un appareil révoqué n'est plus accepté, y compris pour un message signé
-// avant sa révocation et synchronisé après.
+const {
+  getDeviceKeys,
+  messageCreateMany,
+  messageFindFirst,
+  messageFindUnique,
+  invalidateEvent,
+} = vi.hoisted(() => ({
+  getDeviceKeys: vi.fn(),
+  messageCreateMany: vi.fn(),
+  messageFindFirst: vi.fn(),
+  messageFindUnique: vi.fn(),
+  invalidateEvent: vi.fn(),
+}))
 
-// Clé ou signature mal formée = signature fausse, jamais une exception
-async function verifies(signature: Uint8Array, payload: Uint8Array, publicKey: string) {
-  try {
-    return await ed.verifyAsync(signature, payload, new Uint8Array(Buffer.from(publicKey, 'base64')))
-  } catch {
-    return false
+vi.mock('server-only', () => ({}))
+vi.mock('@/services/device/server', () => ({ getDeviceKeys }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    message: {
+      createMany: messageCreateMany,
+      findFirst: messageFindFirst,
+      findUnique: messageFindUnique,
+    },
+  },
+}))
+vi.mock('@/cache/server/graph', () => ({ invalidateEvent }))
+
+import { checkSignature } from '../database/message.signature'
+import { createMessage } from '../database/message.mutations'
+import { createMessageSchema } from '../validation'
+import { MESSAGE } from '../policy'
+import { AppError } from '@/utils/server/error'
+
+async function makeKeyPair() {
+  const priv = ed.utils.randomSecretKey()
+  const pub = await ed.getPublicKeyAsync(priv)
+  return {
+    priv,
+    pubBase64: Buffer.from(pub).toString('base64'),
   }
 }
 
-export async function checkSignature(m: {
-  id: string
-  channelId: string
-  // Auteur : vient de la session, jamais de l'entrée. C'est lui qui est signé : un message
-  // signé au nom d'un autre échoue donc ici, sans contrôle séparé.
-  userId: string
-  content: string
-  parentId?: string | null
-  // Date déclarée par le client, avant le plafonnement R3 (c'est elle qui a été signée)
-  createdAt?: Date
-  signature?: Uint8Array
-}): Promise<MessageRefusal | null> {
-  if (!m.signature) return MESSAGE.SIGNATURE_REQUIRED ? 'SIGNATURE_MISSING' : null
-  // Le client signe toujours une date : sans elle, rien à vérifier
-  if (!m.createdAt) return 'SIGNATURE_INVALID'
-
-  const keys = await getDeviceKeys(m.userId)
-  if (keys.length === 0) return 'SIGNATURE_KEY_UNKNOWN'
-
-  // Mêmes octets que ceux signés par le client (packages/chat/src/signature.ts).
-  // toISOString redonne la chaîne envoyée : le client envoie lui-même un toISOString().
+async function signMsg(
+  priv: Uint8Array,
+  fields: {
+    id: string
+    channelId: string
+    authorId: string
+    content: string
+    parentId?: string | null
+    createdAt: Date
+  },
+) {
   const payload = signingPayload({
     v: 1,
-    id: m.id,
-    channelId: m.channelId,
-    authorId: m.userId,
-    content: m.content,
-    parentId: m.parentId ?? null,
-    createdAt: m.createdAt.toISOString(),
+    id: fields.id,
+    channelId: fields.channelId,
+    authorId: fields.authorId,
+    content: fields.content,
+    parentId: fields.parentId ?? null,
+    createdAt: fields.createdAt.toISOString(),
+  })
+  return ed.signAsync(payload, priv)
+}
+
+// MESSAGE est figé au typage (as const) mais modifiable à l'exécution : les cas
+// « signature obligatoire » basculent l'interrupteur, et afterEach le remet à false.
+const setSignatureRequired = (value: boolean) => {
+  ;(MESSAGE as { SIGNATURE_REQUIRED: boolean }).SIGNATURE_REQUIRED = value
+}
+
+describe('message signature verification', () => {
+  const userId = '11111111-1111-4111-8111-111111111111'
+  const otherUserId = '22222222-2222-4222-8222-222222222222'
+  const channelId = '33333333-3333-4333-8333-333333333333'
+  const messageId = '44444444-4444-4444-8444-444444444444'
+  const orgId = '55555555-5555-4555-8555-555555555555'
+  const parentId = '66666666-6666-4666-8666-666666666666'
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    invalidateEvent.mockResolvedValue(undefined)
   })
 
-  for (const key of keys) {
-    if (await verifies(m.signature, payload, key)) return null
-  }
-  return 'SIGNATURE_INVALID'
-}
-```
+  afterEach(() => setSignatureRequired(false))
 
-```ts
-// apps/web/src/services/message/database/message.mutations.ts (remplace createMessage, lignes 11-68, commentaire compris ; ajouter aux imports : `import { checkSignature } from './message.signature'` et `type MessageRefusal` à l'import existant de '../policy')
-// Enregistre un message de façon idempotente.
-//
-// Pourquoi : un client (en ligne ou hors ligne) renvoie ses messages jusqu'à
-// confirmation. Rejouer le même id (même auteur, même canal) ne crée donc pas de
-// doublon : la base ignore l'insert (ON CONFLICT DO NOTHING) et on répond succès
-// avec created: false. Le contenu et la date du rejeu sont ignorés : la ligne
-// d'origine fait foi.
-//
-// Le client connaît déjà son message et son auteur : on renvoie l'id, created
-// et createdAt (pour aligner le cache et la diffusion temps réel sur l'heure retenue).
-//
-//   { id, created: true, createdAt }  -> nouvelle insertion, cache invalidé
-//   { id, created: false, createdAt } -> déjà existant, date d'origine retournée
-//
-// L'id est fourni par le client (obligatoire, validé en amont).
-// userId et orgId viennent de la session, jamais de l'entrée client.
-//
-// Signature : vérifiée avant l'insertion (parent d'abord, puis signature). Un message déjà
-// enregistré n'est jamais refusé pour cela : un rejeu passe même si l'appareil a été révoqué
-// entre-temps. Une signature valide est stockée avec le message ; absente, elle reste null.
-//
-// createMany est utilisé uniquement parce que c'est le seul create* de Prisma
-// qui supporte skipDuplicates.
-//
-// Cache : invalidé seulement si une ligne a réellement été insérée. Un rejeu
-// ne change rien au contenu du canal.
-export async function createMessage({
-  orgId,
-  ...data
-}: CreateMessageOutput & { userId: string; orgId: string }) {
-  const now = new Date()
-  // R3 : la date du client n'est retenue que si elle est plausible, sinon heure du serveur
-  const createdAt = data.createdAt && isTrustedCreatedAt(data.createdAt, now) ? data.createdAt : now
+  describe('checkSignature', () => {
+    it('accepte une signature valide de l auteur', async () => {
+      const { priv, pubBase64 } = await makeKeyPair()
+      const createdAt = new Date()
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Bonjour le canal',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([pubBase64])
 
-  // Un rejeu légitime passe d'abord (ack perdu, parent supprimé ou appareil révoqué entre-temps)
-  const refuse = async (refusal: MessageRefusal) => {
-    const own = await findOwn(data)
-    if (own) return { id: data.id, created: false, createdAt: own.createdAt }
-    const e = MESSAGE.ERRORS[refusal]
-    throw new AppError({ message: e.error, code: e.code })
-  }
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Bonjour le canal',
+        createdAt,
+        signature,
+      })
 
-  if (data.parentId) {
-    const parent = await prisma.message.findUnique({
-      where: { id: data.parentId },
-      select: { channelId: true, deletedAt: true },
+      expect(refusal).toBeNull()
+      expect(getDeviceKeys).toHaveBeenCalledWith(userId)
     })
-    const refusal = checkParent(parent, data.channelId)
-    if (refusal) return refuse(refusal)
-  }
 
-  // data.createdAt (avant plafonnement) : c'est la date que le client a signée
-  const signatureRefusal = await checkSignature(data)
-  if (signatureRefusal) return refuse(signatureRefusal)
+    it('accepte si l une des clés non révoquées de l auteur correspond', async () => {
+      const otherDevice = await makeKeyPair()
+      const signingDevice = await makeKeyPair()
+      const createdAt = new Date()
+      const signature = await signMsg(signingDevice.priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Multi-appareil',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([otherDevice.pubBase64, signingDevice.pubBase64])
 
-  const { count } = await tryConstraint(
-    prisma.message.createMany({ data: [{ ...data, createdAt }], skipDuplicates: true }),
-  )
-  if (count > 0) {
-    await invalidateEvent('MESSAGE_CREATED', orgId, data.channelId)
-    return { id: data.id, created: true, createdAt }
-  }
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Multi-appareil',
+        createdAt,
+        signature,
+      })
 
-  // Rejeu : la ligne d'origine fait foi, date comprise
-  const own = await findOwn(data)
-  if (!own) throw new AppError({ message: ERRORS.UNIQUE.ID, code: ERROR_CODES.CONFLICT })
-  return { id: data.id, created: false, createdAt: own.createdAt }
-}
-```
+      expect(refusal).toBeNull()
+    })
 
-```tsx
-//apps\web\src\modules\chat\ChatSyncProvider.tsx
-'use client'
+    it('refuse un mauvais auteur (signature valide pour un autre userId)', async () => {
+      const { priv, pubBase64 } = await makeKeyPair()
+      const createdAt = new Date()
+      // Signé avec authorId = userId, mais vérifié côté serveur avec userId = otherUserId
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Usurpation',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([pubBase64])
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
-import { onlineManager, useQueryClient } from '@tanstack/react-query'
-import {
-  createChatSync,
-  createInbox,
-  createLanTransport,
-  createOutbox,
-  decodePairing,
-  encodePairing,
-  type ChatSync,
-  type Envelope,
-  type Inbox,
-  type InboxRecord,
-  type Outbox,
-  type OutboxItem,
-  type Pairing,
-  type SendResult,
-  type Signer,
-  type TransportStatus,
-  type WebSocketCtor,
-} from '@attendancy/chat'
-import { idbStore } from '@attendancy/chat/idb'
-import { createMessageAction } from '@/services/message/actions'
-import { MESSAGE } from '@/services/message/policy'
-import { ERROR_CODES } from '@/config/constants'
-import { notifyChannelMembersAction } from '@/services/notification'
-import { messageEntityPatch, mapMessageUser } from '@/hooks/data/messages/utils'
-import type { PresenceUser } from '@attendancy/user'
-import { insertMessage } from './cache'
-import { broadcastSent } from './realtime-registry'
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId: otherUserId,
+        content: 'Usurpation',
+        createdAt,
+        signature,
+      })
 
-const LAN_KEY = 'attendancy-chat-lan'
-export type LanState = {
-  status: TransportStatus
-  failure: string | null
-  pairing: Pairing | null
-  omitted: number // messages plus anciens non reçus au dernier welcome (0 = historique complet)
-}
-const LAN_IDLE: LanState = { status: 'idle', failure: null, pairing: null, omitted: 0 }
+      expect(refusal).toBe('SIGNATURE_INVALID')
+    })
 
-type SavedLan = { link: string; channels?: string[] }
-const MAX_SAVED_CHANNELS = 64
+    it('refuse si la signature vient d une autre clé privée', async () => {
+      const attacker = await makeKeyPair()
+      const victim = await makeKeyPair()
+      const createdAt = new Date()
+      const signature = await signMsg(attacker.priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Falsifié',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([victim.pubBase64])
 
-function saveLan(p: Pairing, channels: string[] | null) {
-  try {
-    const value: SavedLan = { link: encodePairing(p), ...(channels ? { channels } : {}) }
-    sessionStorage.setItem(LAN_KEY, JSON.stringify(value))
-  } catch {
-    /* indisponible */
-  }
-}
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Falsifié',
+        createdAt,
+        signature,
+      })
 
-function loadLan(): { pairing: Pairing; channels: string[] | null } | null {
-  try {
-    const raw = sessionStorage.getItem(LAN_KEY)
-    if (!raw) return null
-    let link = raw // ancien format : le lien seul
-    let channels: string[] | null = null
-    if (raw.startsWith('{')) {
-      const saved = JSON.parse(raw) as Partial<SavedLan>
-      link = String(saved.link ?? '')
-      if (Array.isArray(saved.channels)) {
-        channels = saved.channels.filter((c): c is string => typeof c === 'string').slice(0, MAX_SAVED_CHANNELS)
+      expect(refusal).toBe('SIGNATURE_INVALID')
+    })
+
+    it('retourne SIGNATURE_KEY_UNKNOWN si l auteur n a aucune clé enregistrée', async () => {
+      const { priv } = await makeKeyPair()
+      const createdAt = new Date()
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Sans clé en base',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([])
+
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Sans clé en base',
+        createdAt,
+        signature,
+      })
+
+      expect(refusal).toBe('SIGNATURE_KEY_UNKNOWN')
+    })
+
+    it('refuse une signature fournie sans date déclarée (createdAt absent)', async () => {
+      const { priv } = await makeKeyPair()
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Sans date',
+        createdAt: new Date(),
+      })
+
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Sans date',
+        signature,
+      })
+
+      expect(refusal).toBe('SIGNATURE_INVALID')
+      expect(getDeviceKeys).not.toHaveBeenCalled()
+    })
+
+    it('accepte un message non signé pendant la transition (SIGNATURE_REQUIRED = false)', async () => {
+      const refusal = await checkSignature({
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Message web non signé',
+        createdAt: new Date(),
+      })
+
+      expect(refusal).toBeNull()
+      expect(getDeviceKeys).not.toHaveBeenCalled()
+    })
+
+    describe('altération d un champ signé', () => {
+      // Date fixe : l'altération de date vaut une milliseconde, sans dépendre de l'horloge
+      const createdAt = new Date('2026-12-05T10:00:00.000Z')
+      const original = {
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Contenu d’origine',
+        parentId: parentId as string | null,
+        createdAt,
       }
-    }
-    const pairing = decodePairing(link) // revalide format et hôte local
-    return pairing ? { pairing, channels: channels?.length ? channels : null } : null
-  } catch {
-    return null
-  }
-}
 
-type Ctx = {
-  engine: ChatSync
-  outbox: Outbox
-  inbox: Inbox
-  version: number // incrémenté à chaque changement d'outbox ou d'inbox
-  lan: LanState
-  confirm: (ids: string[]) => Promise<void>
-  connectLan: (p: Pairing, opts?: { channels?: string[] }) => void
-  disconnectLan: () => void
-}
+      // Chaque champ couvert par la signature : le modifier après coup doit invalider
+      const tampered: Array<[string, Partial<typeof original>]> = [
+        ['le contenu', { content: 'Contenu altéré' }],
+        ['le parent', { parentId: '77777777-7777-4777-8777-777777777777' }],
+        ['le parent retiré', { parentId: null }],
+        ['la date', { createdAt: new Date(createdAt.getTime() + 1) }],
+        ['l id', { id: '88888888-8888-4888-8888-888888888888' }],
+        ['le canal', { channelId: '99999999-9999-4999-8999-999999999999' }],
+      ]
 
-const ChatSyncContext = createContext<Ctx | null>(null)
-export const useChatSync = () => useContext(ChatSyncContext)
+      it('accepte le message intact (témoin des cas suivants)', async () => {
+        const { priv, pubBase64 } = await makeKeyPair()
+        const signature = await signMsg(priv, { ...original, authorId: userId })
+        getDeviceKeys.mockResolvedValue([pubBase64])
 
-const withTimeout = <T,>(p: Promise<T>, ms: number) =>
-  Promise.race([
-    p,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('timeout')), ms)
-    ),
-  ])
+        expect(await checkSignature({ ...original, signature })).toBeNull()
+      })
 
-// Codes d'erreur transitoires : le message reste pending et sera rejoué automatiquement
-const RETRYABLE_CODES = new Set<string>([
-  ERROR_CODES.UNAUTHORIZED, // token expiré après une session hors-ligne prolongée
-  ERROR_CODES.SERVER, // panne réseau/serveur temporaire
-  ...(MESSAGE.RETRYABLE_CODES as readonly string[]), // ex: PARENT_MISSING, SIGNATURE_KEY_UNKNOWN
-])
+      it.each(tampered)('refuse quand %s est altéré', async (_field, change) => {
+        const { priv, pubBase64 } = await makeKeyPair()
+        const signature = await signMsg(priv, { ...original, authorId: userId })
+        getDeviceKeys.mockResolvedValue([pubBase64])
 
-export function ChatSyncProvider({
-  user,
-  channelIds,
-  webSocketImpl,
-  sign,
-  children,
-}: {
-  user: PresenceUser
-  channelIds: string[]
-  // Client WebSocket du LAN. Absent = celui du navigateur. L'app Tauri passe l'adaptateur du
-  // plugin : le WebSocket du navigateur n'est pas fiable pour ws:// vers un appareil local.
-  webSocketImpl?: WebSocketCtor
-  // Signeur des messages de l'utilisateur (clé de l'appareil, fournie par l'app qui la détient).
-  // Absent = messages non signés (sig null), comportement actuel.
-  sign?: Signer
-  children: ReactNode
-}) {
-  const queryClient = useQueryClient()
-  const [version, setVersion] = useState(0)
-  const [lan, setLan] = useState<LanState>(LAN_IDLE)
-  const [ctx, setCtx] = useState<Omit<Ctx, 'version' | 'lan'> | null>(null)
-  const userRef = useRef(user)
-  const channelsRef = useRef(channelIds)
-  const webSocketRef = useRef(webSocketImpl)
-  const signRef = useRef(sign)
-  const resumeRef = useRef<(() => void) | null>(null)
-  useEffect(() => {
-    userRef.current = user
-    channelsRef.current = channelIds
-    webSocketRef.current = webSocketImpl
-    signRef.current = sign
+        const refusal = await checkSignature({ ...original, ...change, signature })
+
+        expect(refusal).toBe('SIGNATURE_INVALID')
+      })
+
+      it('traite un parent absent comme un parent null', async () => {
+        const { priv, pubBase64 } = await makeKeyPair()
+        const root = { ...original, parentId: null }
+        const signature = await signMsg(priv, { ...root, authorId: userId })
+        getDeviceKeys.mockResolvedValue([pubBase64])
+
+        const { parentId: _omitted, ...withoutParent } = root
+
+        expect(await checkSignature({ ...withoutParent, signature })).toBeNull()
+      })
+    })
+
+    describe('clé ou signature mal formée', () => {
+      const createdAt = new Date('2026-12-05T10:00:00.000Z')
+      const fields = { id: messageId, channelId, userId, content: 'Message', createdAt }
+
+      it('refuse sans exception quand la clé enregistrée est mal formée', async () => {
+        const { priv } = await makeKeyPair()
+        const signature = await signMsg(priv, { ...fields, authorId: userId })
+        // Pas du base64, vide, trop courte : aucune ne doit faire lever checkSignature
+        getDeviceKeys.mockResolvedValue(['pas-une-clé!', '', Buffer.from([1, 2, 3]).toString('base64')])
+
+        await expect(checkSignature({ ...fields, signature })).resolves.toBe('SIGNATURE_INVALID')
+      })
+
+      it('une clé mal formée ne masque pas la bonne clé qui la suit', async () => {
+        const { priv, pubBase64 } = await makeKeyPair()
+        const signature = await signMsg(priv, { ...fields, authorId: userId })
+        getDeviceKeys.mockResolvedValue(['pas-une-clé!', pubBase64])
+
+        await expect(checkSignature({ ...fields, signature })).resolves.toBeNull()
+      })
+
+      it('refuse sans exception une signature de longueur inattendue', async () => {
+        const { pubBase64 } = await makeKeyPair()
+        getDeviceKeys.mockResolvedValue([pubBase64])
+
+        await expect(
+          checkSignature({ ...fields, signature: new Uint8Array(10) }),
+        ).resolves.toBe('SIGNATURE_INVALID')
+      })
+    })
+
+    describe('SIGNATURE_REQUIRED = true', () => {
+      const createdAt = new Date('2026-12-05T10:00:00.000Z')
+      const fields = { id: messageId, channelId, userId, content: 'Message', createdAt }
+
+      it('refuse un message sans signature (SIGNATURE_MISSING)', async () => {
+        setSignatureRequired(true)
+
+        const refusal = await checkSignature(fields)
+
+        expect(refusal).toBe('SIGNATURE_MISSING')
+        expect(getDeviceKeys).not.toHaveBeenCalled()
+      })
+
+      it('accepte toujours un message correctement signé', async () => {
+        setSignatureRequired(true)
+        const { priv, pubBase64 } = await makeKeyPair()
+        const signature = await signMsg(priv, { ...fields, authorId: userId })
+        getDeviceKeys.mockResolvedValue([pubBase64])
+
+        expect(await checkSignature({ ...fields, signature })).toBeNull()
+      })
+
+      it('createMessage refuse un nouveau message non signé, sans rien écrire', async () => {
+        setSignatureRequired(true)
+        messageFindFirst.mockResolvedValue(null)
+
+        await expect(createMessage({ ...fields, orgId })).rejects.toMatchObject({
+          constructor: AppError,
+          message: MESSAGE.ERRORS.SIGNATURE_MISSING.error,
+          code: MESSAGE.ERRORS.SIGNATURE_MISSING.code,
+        })
+        expect(messageCreateMany).not.toHaveBeenCalled()
+      })
+
+      it('createMessage laisse passer le rejeu d un message non signé déjà enregistré', async () => {
+        setSignatureRequired(true)
+        messageFindFirst.mockResolvedValue({ createdAt })
+
+        const res = await createMessage({ ...fields, orgId })
+
+        expect(res).toEqual({ id: messageId, created: false, createdAt })
+        expect(messageCreateMany).not.toHaveBeenCalled()
+      })
+    })
   })
 
-  useEffect(() => {
-    const bump = () => setVersion((v) => v + 1)
-    // Inbox propre à chaque compte : les messages de pairs ne se retrouvent pas chez le suivant
-    const inbox = createInbox({
-      store: idbStore<InboxRecord>(
-        `attendancy-chat-inbox:${user.id}`
-      ),
-    })
-    const outbox = createOutbox({
-      store: idbStore<OutboxItem>('attendancy-chat-outbox'),
-      userId: user.id,
-      crossTab: true,
-    })
-
-    const sendToServer = async (item: OutboxItem): Promise<SendResult> => {
-      const vars = {
-        id: item.id,
-        channelId: item.channelId,
-        content: item.content,
-        parentId: item.parentId,
-        createdAt: item.createdAt,
-      }
-      // Exception (réseau KO, délai dépassé) = reste pending. Un renvoi est idempotent côté serveur.
-      // La signature part avec l'action mais pas dans `vars` : vars alimente aussi le cache local,
-      // où elle n'a rien à faire. Absente (message non signé) : undefined, le serveur l'accepte.
-      const res = await withTimeout(
-        createMessageAction({ ...vars, signature: item.sig ?? undefined }),
-        20_000,
-      )
-      if (!('data' in res) || !res.data) {
-        const code = 'code' in res && res.code ? String(res.code) : ''
-        return {
-          error: ('error' in res && res.error) || 'Refusé',
-          retryable: RETRYABLE_CODES.has(code),
-        }
-      }
-      // Cache AVANT de rendre la main : le moteur vide l'outbox juste après, sans clignotement
-      const { created: _created, ...server } = res.data
-      insertMessage(queryClient, item.channelId, {
-        ...(mapMessageUser(userRef.current) ?? {}),
-        ...messageEntityPatch(vars),
-        ...server,
-      } as { id: string })
-      return { data: res.data }
-    }
-
-    // Source unique des canaux actifs : hello, known et acceptsChannel. Les canaux imposés par
-    // connectLan (profil métier) priment sur la liste du provider, utilisée en repli.
-    let imposed: string[] | null = null
-    const activeChannels = () => imposed ?? channelsRef.current
-
-    const engine = createChatSync({
-      userId: user.id,
-      userName: user.name ?? null,
-      outbox,
-      inbox,
-      sendToServer,
-      onChange: bump,
-      acceptsChannel: (id) => activeChannels().includes(id),
-      // Signeur fourni par l'app : lu via la ref pour ne pas recréer le moteur s'il change.
-      // Sans signeur à la création, le moteur reste sans signature (sig null).
-      sign: signRef.current ? (payload) => (signRef.current as Signer)(payload) : undefined,
-      // Une seule fois par message retiré de l'outbox : diffusion temps réel avec la date officielle, puis notification push.
-      // S'exécute à chaque onSent (y compris en cas de rejeu avec created: false si l'ack précédent s'était perdu).
-      onSent: (item, data) => {
-        const { createdAt } = (data ?? {}) as { createdAt?: string | Date }
-        const createdAtIso = createdAt ? new Date(createdAt).toISOString() : item.createdAt
-        void broadcastSent(item.channelId, {
-          id: item.id,
-          content: item.content,
-          parentId: item.parentId,
-          createdAt: createdAtIso,
-        })?.catch(() => {})
-        notifyChannelMembersAction({
-          channelId: item.channelId,
-          messageId: item.id,
-        }).catch(() => {})
-      },
-    })
-
-    const forget = () => {
-      try {
-        sessionStorage.removeItem(LAN_KEY)
-      } catch {
-        /* indisponible */
-      }
-    }
-
-    let detachLan: (() => void) | undefined
-    const connectLan = (p: Pairing, opts?: { channels?: string[] }) => {
-      detachLan?.()
-      detachLan = undefined // sans cela, resume() croirait une séance encore active
-      imposed = opts?.channels?.length ? [...opts.channels] : null
-
-      // Même garde que resume() : sans canal, le relais refuserait le hello (not_member, définitif)
-      // et la séance serait effacée à tort. On la mémorise : resume() la reprendra à l'arrivée de la liste.
-      const channels = activeChannels()
-      if (!channels.length) {
-        saveLan(p, imposed)
-        setLan({ status: 'closed', failure: 'no_channels', pairing: p, omitted: 0 })
-        return
-      }
-
-      // Sauvegardée AVANT attach : un refus immédiat (`unsupported`) appelle forget() pendant
-      // attach, et ce forget() doit avoir le dernier mot.
-      saveLan(p, imposed)
-
-      const transport = createLanTransport({
-        url: p.url,
-        token: p.token,
-        userId: user.id,
-        name: userRef.current.name,
-        channels,
-        known: () => inbox.knownIds(activeChannels()),
-        WebSocketImpl: webSocketRef.current,
+  describe('createMessage — rejeu après révocation', () => {
+    it('laisse passer un rejeu déjà enregistré même si l appareil a été révoqué depuis', async () => {
+      const { priv } = await makeKeyPair()
+      const originalCreatedAt = new Date(Date.now() - 60_000)
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Message déjà synchronisé',
+        createdAt: originalCreatedAt,
       })
-      // Abonné AVANT attach : le premier « connecting » n'est pas manqué
-      const offStatus = transport.onStatus((status) => {
-        const failure = transport.failure?.() ?? null
-        if (failure) {
-          forget() // un code refusé ne doit pas être rejoué au rechargement
-          imposed = null // la séance est morte : les canaux imposés ne filtrent plus rien
-        }
-        setLan({ status, failure, pairing: p, omitted: transport.omitted?.() ?? 0 })
+      // Appareil révoqué -> plus aucune clé active en base
+      getDeviceKeys.mockResolvedValue([])
+      // Mais le message existe déjà en base pour cet auteur/canal
+      messageFindFirst.mockResolvedValue({ createdAt: originalCreatedAt })
+
+      const res = await createMessage({
+        id: messageId,
+        channelId,
+        userId,
+        orgId,
+        content: 'Message déjà synchronisé',
+        createdAt: originalCreatedAt,
+        signature,
       })
-      const detach = engine.attach(transport)
-      detachLan = () => {
-        offStatus()
-        detach()
+
+      expect(res).toEqual({
+        id: messageId,
+        created: false,
+        createdAt: originalCreatedAt,
+      })
+      expect(messageCreateMany).not.toHaveBeenCalled()
+      expect(invalidateEvent).not.toHaveBeenCalled()
+    })
+
+    it('refuse un nouveau message si l appareil a été révoqué (aucune clé active)', async () => {
+      const { priv } = await makeKeyPair()
+      const createdAt = new Date()
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Nouveau message après révocation',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([])
+      messageFindFirst.mockResolvedValue(null)
+
+      await expect(
+        createMessage({
+          id: messageId,
+          channelId,
+          userId,
+          orgId,
+          content: 'Nouveau message après révocation',
+          createdAt,
+          signature,
+        }),
+      ).rejects.toMatchObject({
+        constructor: AppError,
+        message: MESSAGE.ERRORS.SIGNATURE_KEY_UNKNOWN.error,
+        code: MESSAGE.ERRORS.SIGNATURE_KEY_UNKNOWN.code,
+      })
+      expect(messageCreateMany).not.toHaveBeenCalled()
+    })
+
+    it('stocke la signature vérifiée pour un nouveau message valide', async () => {
+      const { priv, pubBase64 } = await makeKeyPair()
+      const createdAt = new Date()
+      const signature = await signMsg(priv, {
+        id: messageId,
+        channelId,
+        authorId: userId,
+        content: 'Message signé',
+        createdAt,
+      })
+      getDeviceKeys.mockResolvedValue([pubBase64])
+      messageCreateMany.mockResolvedValue({ count: 1 })
+
+      const res = await createMessage({
+        id: messageId,
+        channelId,
+        userId,
+        orgId,
+        content: 'Message signé',
+        createdAt,
+        signature,
+      })
+
+      expect(res).toEqual({
+        id: messageId,
+        created: true,
+        createdAt,
+      })
+      expect(messageCreateMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ id: messageId, signature })],
+        skipDuplicates: true,
+      })
+      expect(invalidateEvent).toHaveBeenCalledWith('MESSAGE_CREATED', orgId, channelId)
+    })
+  })
+
+  describe('createMessageSchema', () => {
+    it('décode une signature Ed25519 base64 (88 car.) en Uint8Array de 64 octets', () => {
+      const rawSig = new Uint8Array(64).fill(7)
+      const sigBase64 = Buffer.from(rawSig).toString('base64')
+      expect(sigBase64).toHaveLength(88)
+
+      const parsed = v.safeParse(createMessageSchema, {
+        id: messageId,
+        channelId,
+        content: 'Salut',
+        createdAt: new Date().toISOString(),
+        signature: sigBase64,
+      })
+
+      expect(parsed.success).toBe(true)
+      if (parsed.success) {
+        expect(parsed.output.signature).toBeInstanceOf(Uint8Array)
+        expect(parsed.output.signature).toHaveLength(64)
+        expect(Array.from(parsed.output.signature!)).toEqual(Array.from(rawSig))
       }
-      // État réel du transport (un refus synchrone a déjà posé sa cause), jamais écrasé par du neuf
-      setLan({
-        status: transport.status(),
-        failure: transport.failure?.() ?? null,
-        pairing: p,
-        omitted: transport.omitted?.() ?? 0,
+    })
+
+    it('rejette une signature de longueur invalide ou non base64', () => {
+      const tooShort = v.safeParse(createMessageSchema, {
+        id: messageId,
+        channelId,
+        content: 'Salut',
+        signature: 'abc',
       })
-    }
+      expect(tooShort.success).toBe(false)
 
-    const disconnectLan = () => {
-      detachLan?.()
-      detachLan = undefined
-      imposed = null
-      forget()
-      setLan(LAN_IDLE)
-    }
-
-    const offOutbox = outbox.subscribe(bump)
-    // Retour en ligne (réseau revenu OU Internet réactivé par l'utilisateur) : envoi immédiat de
-    // l'outbox, sans attendre le minuteur du moteur. onlineManager remplace l'écouteur `online`
-    // du navigateur : il intègre l'interrupteur Internet.
-    const offOnline = onlineManager.subscribe((online) => {
-      if (online) void engine.flush()
+      const badChars = v.safeParse(createMessageSchema, {
+        id: messageId,
+        channelId,
+        content: 'Salut',
+        signature: '!'.repeat(88),
+      })
+      expect(badChars.success).toBe(false)
     })
-    engine.start() // envoie aussi ce qui attendait avant la fermeture de l'app
-
-    // Reprise après rechargement. Sans aucun canal (démarrage à froid, liste pas encore chargée),
-    // le relais refuserait le hello (not_member, définitif) : on attend que la liste arrive.
-    const resume = () => {
-      if (detachLan) return
-      const saved = loadLan()
-      if (!saved || !(saved.channels ?? channelsRef.current).length) return
-      connectLan(saved.pairing, saved.channels ? { channels: saved.channels } : undefined)
-    }
-    resumeRef.current = resume
-    resume()
-
-    setCtx({
-      engine,
-      outbox,
-      inbox,
-      connectLan,
-      disconnectLan,
-      confirm: async (ids) => {
-        await inbox.confirm(ids)
-        bump()
-      },
-    })
-    return () => {
-      resumeRef.current = null
-      offOnline()
-      offOutbox()
-      detachLan?.()
-      engine.stop()
-      outbox.close()
-      setLan(LAN_IDLE)
-      setCtx(null)
-    }
-  }, [user.id, queryClient]) // userRef/channelsRef : valeurs courantes, sans recréer le moteur
-
-  // La liste des canaux arrive après le montage : reprise d'une séance locale en attente
-  useEffect(() => {
-    resumeRef.current?.()
-  }, [channelIds.length])
-
-  return (
-    <ChatSyncContext.Provider value={ctx ? { ...ctx, version, lan } : null}>
-      {children}
-    </ChatSyncContext.Provider>
-  )
-}
+  })
+})
 ```
 
-**À vérifier de ton côté (rien n'a été exécuté)**
-- `createMessageAction` passe `input` tel quel à `v.safeParse` (lu) et `parsed.output` à `createMessage` (lu). `signature` y arrive donc décodée en `Uint8Array`, sans toucher à `message.mutations.ts` côté action.
-- `createMessage` passe `data` entier à `checkSignature`, qui n'utilise que les champs listés. Si TypeScript se plaint du type, `parentId: string | null | undefined` est déjà accepté.
-- `Buffer` n'existe que côté serveur, ce qui convient pour `validation.ts` tant qu'il n'est importé que par des actions serveur. S'il est aussi importé côté client, remplace par `Uint8Array.from(atob(s), (c) => c.charCodeAt(0))`.
-- Si `v.base64` n'existe pas dans ta version de valibot, supprime cette ligne : `v.length(88)` plus l'échec de décodage à la vérification donnent le même résultat.
+Points à connaître avant de lancer :
 
- les tests: (`checkSignature` : signature valide, mauvais auteur, clé inconnue, rejeu après révocation).
+- **A et B** : ils ne reposent que sur `packages/chat/src` (signature, engine, outbox, store) et suivent le style de `engine.push.test.ts`. Aucune clé réelle n'est utilisée. B remplace le signeur par un faux qui renvoie le payload décodé, ce qui permet de lire dans la signature l'auteur, le parent et la date effectivement signés.
+- **C** : j'ai ajouté
+  - le tableau d'altérations (contenu, parent modifié ou retiré, date à une milliseconde près, id, canal) et un témoin intact ;
+  - un parent absent traité comme un parent `null` ;
+  - les clés ou signatures mal formées, sans exception ;
+  - le bloc `SIGNATURE_REQUIRED = true`, y compris le rejeu d'un message non signé déjà enregistré, qui reste accepté.
+- **Interrupteur** : `MESSAGE` est figé par `as const` côté types seulement. Un cast permet de basculer `SIGNATURE_REQUIRED`, et `afterEach` le remet à `false`.
+- **Fichier modifié** : c'est le seul fichier existant touché. Ajoutez les deux nouveaux et remplacez celui-là.
+
+Dis-moi quand les trois passent (ou ce qui casse), et je te donne le plan détaillé du lot 2 pour validation avant tout code.

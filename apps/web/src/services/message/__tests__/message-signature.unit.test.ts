@@ -1,5 +1,5 @@
 // src/services/message/__tests__/message-signature.unit.test.ts
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as ed from '@noble/ed25519'
 import * as v from 'valibot'
 import { signingPayload } from '@attendancy/chat'
@@ -69,17 +69,26 @@ async function signMsg(
   return ed.signAsync(payload, priv)
 }
 
+// MESSAGE est figé au typage (as const) mais modifiable à l'exécution : les cas
+// « signature obligatoire » basculent l'interrupteur, et afterEach le remet à false.
+const setSignatureRequired = (value: boolean) => {
+  ;(MESSAGE as { SIGNATURE_REQUIRED: boolean }).SIGNATURE_REQUIRED = value
+}
+
 describe('message signature verification', () => {
   const userId = '11111111-1111-4111-8111-111111111111'
   const otherUserId = '22222222-2222-4222-8222-222222222222'
   const channelId = '33333333-3333-4333-8333-333333333333'
   const messageId = '44444444-4444-4444-8444-444444444444'
   const orgId = '55555555-5555-4555-8555-555555555555'
+  const parentId = '66666666-6666-4666-8666-666666666666'
 
   beforeEach(() => {
     vi.clearAllMocks()
     invalidateEvent.mockResolvedValue(undefined)
   })
+
+  afterEach(() => setSignatureRequired(false))
 
   describe('checkSignature', () => {
     it('accepte une signature valide de l auteur', async () => {
@@ -239,6 +248,134 @@ describe('message signature verification', () => {
 
       expect(refusal).toBeNull()
       expect(getDeviceKeys).not.toHaveBeenCalled()
+    })
+
+    describe('altération d un champ signé', () => {
+      // Date fixe : l'altération de date vaut une milliseconde, sans dépendre de l'horloge
+      const createdAt = new Date('2026-12-05T10:00:00.000Z')
+      const original = {
+        id: messageId,
+        channelId,
+        userId,
+        content: 'Contenu d’origine',
+        parentId: parentId as string | null,
+        createdAt,
+      }
+
+      // Chaque champ couvert par la signature : le modifier après coup doit invalider
+      const tampered: Array<[string, Partial<typeof original>]> = [
+        ['le contenu', { content: 'Contenu altéré' }],
+        ['le parent', { parentId: '77777777-7777-4777-8777-777777777777' }],
+        ['le parent retiré', { parentId: null }],
+        ['la date', { createdAt: new Date(createdAt.getTime() + 1) }],
+        ['l id', { id: '88888888-8888-4888-8888-888888888888' }],
+        ['le canal', { channelId: '99999999-9999-4999-8999-999999999999' }],
+      ]
+
+      it('accepte le message intact (témoin des cas suivants)', async () => {
+        const { priv, pubBase64 } = await makeKeyPair()
+        const signature = await signMsg(priv, { ...original, authorId: userId })
+        getDeviceKeys.mockResolvedValue([pubBase64])
+
+        expect(await checkSignature({ ...original, signature })).toBeNull()
+      })
+
+      it.each(tampered)('refuse quand %s est altéré', async (_field, change) => {
+        const { priv, pubBase64 } = await makeKeyPair()
+        const signature = await signMsg(priv, { ...original, authorId: userId })
+        getDeviceKeys.mockResolvedValue([pubBase64])
+
+        const refusal = await checkSignature({ ...original, ...change, signature })
+
+        expect(refusal).toBe('SIGNATURE_INVALID')
+      })
+
+      it('traite un parent absent comme un parent null', async () => {
+        const { priv, pubBase64 } = await makeKeyPair()
+        const root = { ...original, parentId: null }
+        const signature = await signMsg(priv, { ...root, authorId: userId })
+        getDeviceKeys.mockResolvedValue([pubBase64])
+
+        const { parentId: _omitted, ...withoutParent } = root
+
+        expect(await checkSignature({ ...withoutParent, signature })).toBeNull()
+      })
+    })
+
+    describe('clé ou signature mal formée', () => {
+      const createdAt = new Date('2026-12-05T10:00:00.000Z')
+      const fields = { id: messageId, channelId, userId, content: 'Message', createdAt }
+
+      it('refuse sans exception quand la clé enregistrée est mal formée', async () => {
+        const { priv } = await makeKeyPair()
+        const signature = await signMsg(priv, { ...fields, authorId: userId })
+        // Pas du base64, vide, trop courte : aucune ne doit faire lever checkSignature
+        getDeviceKeys.mockResolvedValue(['pas-une-clé!', '', Buffer.from([1, 2, 3]).toString('base64')])
+
+        await expect(checkSignature({ ...fields, signature })).resolves.toBe('SIGNATURE_INVALID')
+      })
+
+      it('une clé mal formée ne masque pas la bonne clé qui la suit', async () => {
+        const { priv, pubBase64 } = await makeKeyPair()
+        const signature = await signMsg(priv, { ...fields, authorId: userId })
+        getDeviceKeys.mockResolvedValue(['pas-une-clé!', pubBase64])
+
+        await expect(checkSignature({ ...fields, signature })).resolves.toBeNull()
+      })
+
+      it('refuse sans exception une signature de longueur inattendue', async () => {
+        const { pubBase64 } = await makeKeyPair()
+        getDeviceKeys.mockResolvedValue([pubBase64])
+
+        await expect(
+          checkSignature({ ...fields, signature: new Uint8Array(10) }),
+        ).resolves.toBe('SIGNATURE_INVALID')
+      })
+    })
+
+    describe('SIGNATURE_REQUIRED = true', () => {
+      const createdAt = new Date('2026-12-05T10:00:00.000Z')
+      const fields = { id: messageId, channelId, userId, content: 'Message', createdAt }
+
+      it('refuse un message sans signature (SIGNATURE_MISSING)', async () => {
+        setSignatureRequired(true)
+
+        const refusal = await checkSignature(fields)
+
+        expect(refusal).toBe('SIGNATURE_MISSING')
+        expect(getDeviceKeys).not.toHaveBeenCalled()
+      })
+
+      it('accepte toujours un message correctement signé', async () => {
+        setSignatureRequired(true)
+        const { priv, pubBase64 } = await makeKeyPair()
+        const signature = await signMsg(priv, { ...fields, authorId: userId })
+        getDeviceKeys.mockResolvedValue([pubBase64])
+
+        expect(await checkSignature({ ...fields, signature })).toBeNull()
+      })
+
+      it('createMessage refuse un nouveau message non signé, sans rien écrire', async () => {
+        setSignatureRequired(true)
+        messageFindFirst.mockResolvedValue(null)
+
+        await expect(createMessage({ ...fields, orgId })).rejects.toMatchObject({
+          constructor: AppError,
+          message: MESSAGE.ERRORS.SIGNATURE_MISSING.error,
+          code: MESSAGE.ERRORS.SIGNATURE_MISSING.code,
+        })
+        expect(messageCreateMany).not.toHaveBeenCalled()
+      })
+
+      it('createMessage laisse passer le rejeu d un message non signé déjà enregistré', async () => {
+        setSignatureRequired(true)
+        messageFindFirst.mockResolvedValue({ createdAt })
+
+        const res = await createMessage({ ...fields, orgId })
+
+        expect(res).toEqual({ id: messageId, created: false, createdAt })
+        expect(messageCreateMany).not.toHaveBeenCalled()
+      })
     })
   })
 
