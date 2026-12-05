@@ -13,7 +13,7 @@ export async function getChannelsAction() {
   const { orgId } = auth.data
 
   try {
-    return{data: mockGetChannels}
+    // return{data: mockGetChannels}
     return { data: await getChannels(orgId) }
   } catch (e) {
     return { error: e instanceof Error ? e.message : ERRORS.SERVER }
