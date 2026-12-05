@@ -25,9 +25,10 @@ export async function login({
   try {
     // Si la clé est indisponible (crypto ou stockage), la connexion continue et l'appareil
     // est enregistré sans clé : publicKey est optionnelle côté serveur.
+    // La clé est celle de CET utilisateur sur cet appareil (une par compte, jamais partagée).
     let publicKey: string | undefined;
     try {
-      publicKey = await getDevicePublicKey();
+      publicKey = await getDevicePublicKey(data.user.id);
     } catch (error) {
       console.warn("[login] clé d'appareil indisponible:", error);
     }

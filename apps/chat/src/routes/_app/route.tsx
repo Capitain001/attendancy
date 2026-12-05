@@ -18,7 +18,6 @@ export const Route = createFileRoute("/_app")({
 // Dans l'app Tauri, le LAN passe par le plugin natif. Hors Tauri (vite seul, en développement),
 // on garde le WebSocket du navigateur.
 const webSocketImpl = isTauri() ? createTauriWebSocketCtor(WebSocket) : undefined;
-const deviceSigner = createDeviceSigner();
 
 function AppLayout() {
   const user = useAuthUser();
@@ -26,6 +25,14 @@ function AppLayout() {
   const presenceUser = useMemo(
     () => (user ? toPresenceUser(user) : null),
     [user],
+  );
+  // Un signeur par utilisateur : chaque compte signe avec sa propre clé (jamais celle d'un autre
+  // compte de l'appareil). Même identité tant que l'id ne change pas, comme presenceUser.
+  // Le salon LAN pur (/lan) est hors de ce layout : il ne signe pas.
+  const userId = presenceUser?.id;
+  const deviceSigner = useMemo(
+    () => (userId ? createDeviceSigner(userId) : undefined),
+    [userId],
   );
   const { data } = useChannels({ enabled: !!presenceUser });
   const channelIds = useMemo(
