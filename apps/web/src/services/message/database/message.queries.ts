@@ -92,10 +92,11 @@ export async function getOlderMessages(
 // Exception assumée au scoping orgId : on cherche justement si un id est DÉJÀ
 // pris, où que ce soit (la PK est globale). Le résultat n'est jamais exposé tel
 // quel : policy R1/R2 le compare au canal et à l'auteur déjà validés.
+// createdAt : la date d'origine, rendue à l'appelant quand l'id correspond à un rejeu (R2).
 export const getMessageById = (messageId: string) =>
   prisma.message.findUnique({
     where: { id: messageId },
-    select: { id: true, channelId: true, parentId: true, user: { select: { id: true } } },
+    select: { id: true, channelId: true, parentId: true, createdAt: true, user: { select: { id: true } } },
   })
 
 

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { tryConstraint } from '@/utils/server/prisma'
 import { AppError } from '@/utils/server/error'
 import { invalidateEvent } from '@/cache/server/graph'
+import { isChannelMember } from '@/services/channel-member/server'
 import { ERRORS, ERROR_CODES } from '@/config'
 import type { CreateMessageOutput, UpdateMessageDataOutput } from '../validation'
 import { findOwn, messageSelect, toMessageDto } from './message.queries'
@@ -26,9 +27,14 @@ import { checkSignature } from './message.signature'
 // L'id est fourni par le client (obligatoire, validé en amont).
 // userId et orgId viennent de la session, jamais de l'entrée client.
 //
+// Appartenance : la session doit être membre du canal (isChannelMember vérifie aussi que le
+// canal est de son organisation et non supprimé). Contrôlée en premier : un non-membre ne
+// apprend rien sur le parent ni sur la signature.
+//
 // Signature : vérifiée avant l'insertion (parent d'abord, puis signature). Un message déjà
 // enregistré n'est jamais refusé pour cela : un rejeu passe même si l'appareil a été révoqué
-// entre-temps. Une signature valide est stockée avec le message ; absente, elle reste null.
+// entre-temps (ou si l'auteur a quitté le canal). Une signature valide est stockée avec le
+// message ; absente, elle reste null.
 //
 // createMany est utilisé uniquement parce que c'est le seul create* de Prisma
 // qui supporte skipDuplicates.
@@ -49,6 +55,10 @@ export async function createMessage({
     if (own) return { id: data.id, created: false, createdAt: own.createdAt }
     const e = MESSAGE.ERRORS[refusal]
     throw new AppError({ message: e.error, code: e.code })
+  }
+
+  if (!(await isChannelMember({ channelId: data.channelId, userId: data.userId, orgId }))) {
+    return refuse('NOT_MEMBER')
   }
 
   if (data.parentId) {

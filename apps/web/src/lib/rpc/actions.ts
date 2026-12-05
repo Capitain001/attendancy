@@ -37,6 +37,7 @@ import {
   getMessagesAction,
   getOlderMessagesAction,
   createMessageAction,
+  createRelayedMessagesAction,
   updateMessageAction,
   removeMessageAction,
 } from "@/services/message";
@@ -97,6 +98,7 @@ export const ACTIONS = {
   getMessagesAction,
   getOlderMessagesAction,
   createMessageAction,
+  createRelayedMessagesAction,
   updateMessageAction,
   removeMessageAction,
   startSessionAction,

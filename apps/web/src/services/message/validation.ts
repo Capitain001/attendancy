@@ -1,7 +1,35 @@
-// src/services/chat/validation.ts
+// src/services/message/validation.ts
 import * as v from 'valibot'
 import { validateWithId } from '@/utils/server/validation'
 import type { CreateMessageData, UpdateMessageData } from './types'
+
+// Champs partagés par l'envoi normal et l'envoi relayé : mêmes bornes, mêmes décodages.
+
+// 4000 caractères max : borne la taille des messages stockés et relayés.
+const contentField = v.pipe(
+  v.string(),
+  v.trim(),
+  v.minLength(1, 'Le message ne peut pas être vide'),
+  v.maxLength(4000, 'Message trop long'),
+)
+
+// Date déclarée par le client, ISO -> Date.
+const createdAtField = v.pipe(
+  v.string(),
+  v.isoTimestamp('Date invalide'),
+  v.transform((s) => new Date(s)),
+  // Garde-fou : une chaîne bien formée peut quand même donner une date invalide.
+  v.check((d) => !Number.isNaN(d.getTime()), 'Date invalide'),
+)
+
+// Signature Ed25519 de l'auteur : 64 octets, soit 88 caractères en base64 avec remplissage.
+// Décodée ici ; la vérification se fait dans createMessage, une fois le rejeu écarté.
+const signatureField = v.pipe(
+  v.string(),
+  v.length(88, 'Signature invalide'),
+  v.base64('Signature invalide'),
+  v.transform((s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))),
+)
 
 // Entrée client pour l'envoi d'un message.
 //
@@ -18,39 +46,48 @@ import type { CreateMessageData, UpdateMessageData } from './types'
 // session) ; signature : signature de l'auteur, vérifiée côté serveur.
 export const createMessageSchema = v.object({
   id: v.pipe(v.string(), v.uuid('ID de message invalide')),
-  createdAt: v.optional(
-    v.pipe(
-      v.string(),
-      v.isoTimestamp('Date invalide'),
-      v.transform((s) => new Date(s)),
-      // Garde-fou : une chaîne bien formée peut quand même donner une date invalide.
-      v.check((d) => !Number.isNaN(d.getTime()), 'Date invalide'),
-    ),
-  ),
-  // 4000 caractères max : borne la taille des messages stockés et relayés.
-  content: v.pipe(
-    v.string(),
-    v.trim(),
-    v.minLength(1, 'Le message ne peut pas être vide'),
-    v.maxLength(4000, 'Message trop long'),
-  ),
+  createdAt: v.optional(createdAtField),
+  content: contentField,
   channelId: v.pipe(v.string(), v.uuid('ID de canal invalide')),
   // Réponse dans un fil : null ou absent = message racine.
   parentId: v.optional(v.nullable(v.pipe(v.string(), v.uuid('ID parent invalide')))),
-  // Signature Ed25519 de l'auteur : 64 octets, soit 88 caractères en base64 avec remplissage.
-  // Décodée ici ; la vérification se fait dans createMessage, une fois le rejeu écarté.
-  signature: v.optional(
-    v.pipe(
-      v.string(),
-      v.length(88, 'Signature invalide'),
-      v.base64('Signature invalide'),
-      v.transform((s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))),
-    ),
-  ),
+  signature: v.optional(signatureField),
 } satisfies Record<keyof CreateMessageData, unknown>)
 
 export type CreateMessageInput = v.InferInput<typeof createMessageSchema>
 export type CreateMessageOutput = v.InferOutput<typeof createMessageSchema>
+
+// Entrée d'UN message relayé par un pont (voir createRelayedMessagesAction).
+//
+// Deux différences avec createMessageSchema :
+// - `authorId` est déclaré par le message : l'envoyeur (la session) n'est pas l'auteur, et seule
+//   la signature prouve l'auteur ;
+// - `signature` et `createdAt` sont OBLIGATOIRES : sans signature rien ne prouve l'auteur, et la
+//   date déclarée fait partie des champs signés.
+export const relayedMessageSchema = v.object({
+  id: v.pipe(v.string(), v.uuid('ID de message invalide')),
+  channelId: v.pipe(v.string(), v.uuid('ID de canal invalide')),
+  authorId: v.pipe(v.string(), v.uuid("ID d'auteur invalide")),
+  content: contentField,
+  parentId: v.optional(v.nullable(v.pipe(v.string(), v.uuid('ID parent invalide')))),
+  createdAt: createdAtField,
+  signature: signatureField,
+})
+
+export type RelayedMessageInput = v.InferInput<typeof relayedMessageSchema>
+export type RelayedMessageOutput = v.InferOutput<typeof relayedMessageSchema>
+
+// Lot relayé : le pont envoie environ toutes les 10 s, jamais un flot illimité.
+// Le schéma ne borne que le tableau : chaque message est validé à part par l'action, pour qu'un
+// message mal formé ait son propre résultat d'erreur sans bloquer les autres du lot.
+export const MAX_RELAYED_BATCH = 100
+
+export const relayedBatchSchema = v.pipe(
+  v.array(v.unknown(), 'Lot invalide'),
+  v.maxLength(MAX_RELAYED_BATCH, 'Lot trop grand'),
+)
+
+export type RelayedBatchInput = v.InferInput<typeof relayedBatchSchema>
 
 export const updateMessageDataSchema = v.object({
   content: v.optional(

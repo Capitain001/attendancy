@@ -6,12 +6,14 @@ import { signingPayload } from '@attendancy/chat'
 
 const {
   getDeviceKeys,
+  isChannelMember,
   messageCreateMany,
   messageFindFirst,
   messageFindUnique,
   invalidateEvent,
 } = vi.hoisted(() => ({
   getDeviceKeys: vi.fn(),
+  isChannelMember: vi.fn(),
   messageCreateMany: vi.fn(),
   messageFindFirst: vi.fn(),
   messageFindUnique: vi.fn(),
@@ -20,6 +22,7 @@ const {
 
 vi.mock('server-only', () => ({}))
 vi.mock('@/services/device/server', () => ({ getDeviceKeys }))
+vi.mock('@/services/channel-member/server', () => ({ isChannelMember }))
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     message: {
@@ -86,6 +89,8 @@ describe('message signature verification', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     invalidateEvent.mockResolvedValue(undefined)
+    // Par défaut la session est membre du canal : les cas ci-dessous testent la signature
+    isChannelMember.mockResolvedValue(true)
   })
 
   afterEach(() => setSignatureRequired(false))
@@ -376,6 +381,52 @@ describe('message signature verification', () => {
         expect(res).toEqual({ id: messageId, created: false, createdAt })
         expect(messageCreateMany).not.toHaveBeenCalled()
       })
+    })
+
+    describe('option required (messages relayés)', () => {
+      it('impose la signature même quand SIGNATURE_REQUIRED est à false', async () => {
+        const fields = { id: messageId, channelId, userId, content: 'Message', createdAt: new Date() }
+
+        expect(MESSAGE.SIGNATURE_REQUIRED).toBe(false)
+        await expect(checkSignature(fields)).resolves.toBeNull()
+        await expect(checkSignature(fields, { required: true })).resolves.toBe('SIGNATURE_MISSING')
+        expect(getDeviceKeys).not.toHaveBeenCalled()
+      })
+    })
+  })
+
+  describe('createMessage — appartenance au canal', () => {
+    const fields = { id: messageId, channelId, userId, content: 'Message', createdAt: new Date() }
+
+    it('vérifie l appartenance de la session dans l organisation de la session', async () => {
+      messageCreateMany.mockResolvedValue({ count: 1 })
+
+      await createMessage({ ...fields, orgId })
+
+      expect(isChannelMember).toHaveBeenCalledWith({ channelId, userId, orgId })
+    })
+
+    it('refuse un non-membre (NOT_MEMBER), sans rien écrire', async () => {
+      isChannelMember.mockResolvedValue(false)
+      messageFindFirst.mockResolvedValue(null)
+
+      await expect(createMessage({ ...fields, orgId })).rejects.toMatchObject({
+        constructor: AppError,
+        message: MESSAGE.ERRORS.NOT_MEMBER.error,
+        code: MESSAGE.ERRORS.NOT_MEMBER.code,
+      })
+      expect(getDeviceKeys).not.toHaveBeenCalled()
+      expect(messageCreateMany).not.toHaveBeenCalled()
+    })
+
+    it('laisse passer le rejeu d un message déjà enregistré même si l auteur a quitté le canal', async () => {
+      isChannelMember.mockResolvedValue(false)
+      messageFindFirst.mockResolvedValue({ createdAt: fields.createdAt })
+
+      const res = await createMessage({ ...fields, orgId })
+
+      expect(res).toEqual({ id: messageId, created: false, createdAt: fields.createdAt })
+      expect(messageCreateMany).not.toHaveBeenCalled()
     })
   })
 

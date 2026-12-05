@@ -18,19 +18,26 @@ async function verifies(signature: Uint8Array, payload: Uint8Array, publicKey: s
   }
 }
 
-export async function checkSignature(m: {
-  id: string
-  channelId: string
-  // Auteur : vient de la session, jamais de l'entrée. C'est lui qui est signé : un message
-  // signé au nom d'un autre échoue donc ici, sans contrôle séparé.
-  userId: string
-  content: string
-  parentId?: string | null
-  // Date déclarée par le client, avant le plafonnement R3 (c'est elle qui a été signée)
-  createdAt?: Date
-  signature?: Uint8Array
-}): Promise<MessageRefusal | null> {
-  if (!m.signature) return MESSAGE.SIGNATURE_REQUIRED ? 'SIGNATURE_MISSING' : null
+export async function checkSignature(
+  m: {
+    id: string
+    channelId: string
+    // Auteur dont les clés vérifient la signature. Message normal : la session, jamais l'entrée.
+    // Message relayé : l'auteur déclaré par le message, que SEULE sa signature prouve. Dans les
+    // deux cas c'est lui qui est signé : un message signé au nom d'un autre échoue donc ici,
+    // sans contrôle séparé.
+    userId: string
+    content: string
+    parentId?: string | null
+    // Date déclarée par le client, avant le plafonnement R3 (c'est elle qui a été signée)
+    createdAt?: Date
+    signature?: Uint8Array
+  },
+  // `required` : l'appelant exige la signature, quel que soit MESSAGE.SIGNATURE_REQUIRED.
+  // Messages relayés : sans signature, rien ne prouve l'auteur.
+  options: { required?: boolean } = {},
+): Promise<MessageRefusal | null> {
+  if (!m.signature) return options.required || MESSAGE.SIGNATURE_REQUIRED ? 'SIGNATURE_MISSING' : null
   // Le client signe toujours une date : sans elle, rien à vérifier
   if (!m.createdAt) return 'SIGNATURE_INVALID'
 
