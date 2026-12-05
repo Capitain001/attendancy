@@ -1099,8 +1099,21 @@ declare const createMessageSchema: v.ObjectSchema<{
     content: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.TrimAction, v.MinLengthAction<string, 1, "Le message ne peut pas être vide">, v.MaxLengthAction<string, 4000, "Message trop long">]>;
     channelId: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.UuidAction<string, "ID de canal invalide">]>;
     parentId: v.OptionalSchema<v.NullableSchema<v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.UuidAction<string, "ID parent invalide">]>, undefined>, undefined>;
+    signature: v.OptionalSchema<v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.LengthAction<string, 88, "Signature invalide">, v.Base64Action<string, "Signature invalide">, v.TransformAction<string, Uint8Array<ArrayBuffer>>]>, undefined>;
 }, undefined>;
 type CreateMessageInput = v.InferInput<typeof createMessageSchema>;
+declare const relayedMessageSchema: v.ObjectSchema<{
+    readonly id: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.UuidAction<string, "ID de message invalide">]>;
+    readonly channelId: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.UuidAction<string, "ID de canal invalide">]>;
+    readonly authorId: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.UuidAction<string, "ID d'auteur invalide">]>;
+    readonly content: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.TrimAction, v.MinLengthAction<string, 1, "Le message ne peut pas être vide">, v.MaxLengthAction<string, 4000, "Message trop long">]>;
+    readonly parentId: v.OptionalSchema<v.NullableSchema<v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.UuidAction<string, "ID parent invalide">]>, undefined>, undefined>;
+    readonly createdAt: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.IsoTimestampAction<string, "Date invalide">, v.TransformAction<string, Date>, v.CheckAction<Date, "Date invalide">]>;
+    readonly signature: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.LengthAction<string, 88, "Signature invalide">, v.Base64Action<string, "Signature invalide">, v.TransformAction<string, Uint8Array<ArrayBuffer>>]>;
+}, undefined>;
+type RelayedMessageOutput = v.InferOutput<typeof relayedMessageSchema>;
+declare const relayedBatchSchema: v.SchemaWithPipe<readonly [v.ArraySchema<v.UnknownSchema, "Lot invalide">, v.MaxLengthAction<unknown[], 100, "Lot trop grand">]>;
+type RelayedBatchInput = v.InferInput<typeof relayedBatchSchema>;
 declare const updateMessageDataSchema: v.ObjectSchema<{
     content: v.OptionalSchema<v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.TrimAction, v.MinLengthAction<string, 1, "Le message ne peut pas être vide">, v.MaxLengthAction<string, 4000, "Message trop long">]>, undefined>;
 }, undefined>;
@@ -1301,6 +1314,37 @@ declare function getMessages(channelId: string, orgId: string, limit?: number): 
         lastName: string | null;
     } | null;
 }[]>;
+
+declare function createRelayedMessage({ orgId, uploaderId, ...message }: RelayedMessageOutput & {
+    uploaderId: string;
+    orgId: string;
+}): Promise<{
+    id: string;
+    created: boolean;
+    createdAt: Date;
+}>;
+
+type RelayedResult = {
+    id: string;
+    data: Awaited<ReturnType<typeof createRelayedMessage>>;
+} | {
+    id: string | null;
+    error: string;
+    code: string;
+};
+declare function createRelayedMessagesAction(input: RelayedBatchInput): Promise<{
+    error: string;
+    code: "UNAUTHORIZED" | "FORBIDDEN" | "SERVER" | "ORG_NOT_FOUND";
+    data?: undefined;
+} | {
+    error: string;
+    code: "VALIDATION";
+    data?: undefined;
+} | {
+    data: RelayedResult[];
+    error?: undefined;
+    code?: undefined;
+}>;
 
 type GetMessagesDto = Awaited<ReturnType<typeof getMessages>>;
 
@@ -1622,6 +1666,7 @@ declare const ACTIONS: {
     readonly getMessagesAction: typeof getMessagesAction;
     readonly getOlderMessagesAction: typeof getOlderMessagesAction;
     readonly createMessageAction: typeof createMessageAction;
+    readonly createRelayedMessagesAction: typeof createRelayedMessagesAction;
     readonly updateMessageAction: typeof updateMessageAction;
     readonly removeMessageAction: typeof removeMessageAction;
     readonly startSessionAction: typeof startSessionAction;

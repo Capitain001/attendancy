@@ -15,6 +15,7 @@ pub fn run() {
             lan::lan_host_stop,
             lan::lan_host_current,
             lan::lan_host_post,
+            lan::lan_host_post_relayed,
             lan::lan_host_snapshot,
             lan::lan_host_peers,
             lan::lan_discover_start,

@@ -1,3 +1,4 @@
+<!-- crates\chat\relay\tests\MUTATIONS.md -->
 # Catalogue des tests par mutation (`chat-relay`)
 
 Ce document recense les mutations (casses volontaires) permettant de vérifier que chaque garde-fou de `crates/chat/relay` fait bien échouer un test précis.
@@ -56,3 +57,19 @@ Ce document recense les mutations (casses volontaires) permettant de vérifier q
 | D4 | `src/beacon.rs` | Remplacer le `retain` de `RoomTable::expire` par `retain(\|_, _\| true)` | `beacon::tests::table_expiration_et_prolongation`, `beacon::tests::l_invite_voit_le_salon_puis_le_perd_quand_l_hote_se_tait` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::table_expiration_et_prolongation` |
 | D5 | `src/beacon.rs` | Accepter le masque `/32` (`mask == u32::MAX`) dans `broadcast_of` | `beacon::tests::diffusion_du_sous_reseau`, `beacon::tests::une_interface_sans_diffusion_possible_est_ignoree` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::diffusion_du_sous_reseau` |
 | D6 | `src/beacon.rs` | Remplacer `if !accept(*from.ip())` par `if false` dans `run_listener` | `beacon::tests::source_refusee_et_datagrammes_invalides_ignores` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::source_refusee_et_datagrammes_invalides_ignores` |
+
+---
+
+## 5. `src/hub.rs` (Pont — Étape 2 : messages relayés, `post_relayed`)
+
+Tests dans `tests/relayed.rs`.
+
+| # | Fichier | Mutation (casse volontaire) | Test qui doit échouer | Commande de vérification |
+|---|---|---|---|---|
+| E1 | `src/hub.rs` | Retirer `check_author(&env)?;` dans `HubHandle::post_relayed` | `auteur_vide_ou_trop_long_refuse_bad_author` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed auteur_vide_ou_trop_long` |
+| E2 | `src/hub.rs` | Retirer le bloc `if let Some(members) = &self.cfg.members { if !members.contains_key(&env.channel_id) { ... } }` dans `post_relayed` | `canal_hors_members_refuse_mais_auteur_hors_members_accepte` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed canal_hors_members_refuse` |
+| E3 | `src/hub.rs` | Dans `post_relayed`, remplacer `&Origin::Bridge` par `&Origin::Client(0)` (le message est alors émis sur `subscribe`) | `le_message_relaye_n_est_pas_emis_sur_subscribe` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed le_message_relaye_n_est_pas_emis` |
+| E4 | `src/hub.rs` | Retirer `check_content(&self.cfg, &env)?;` dans `post_relayed` | `forme_et_contenu_sont_controles_comme_pour_l_hote` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed forme_et_contenu_sont_controles` |
+| E5 | `src/hub.rs` | Retirer `check_shape(&env)?;` dans `post_relayed` | `forme_et_contenu_sont_controles_comme_pour_l_hote` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed forme_et_contenu_sont_controles` |
+| E6 | `src/hub.rs` | Dans `ingest`, retirer le contrôle `if env.author_id != user_id { return refuse("author_mismatch"); }` (la nouvelle entrée n'a pas affaibli l'ancienne) | `un_client_reseau_ne_peut_toujours_pas_changer_d_auteur` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed un_client_reseau_ne_peut_toujours_pas` |
+| E7 | `src/host.rs` | Dans `HostService::post_relayed`, appeler `h.post_as_host(env)` au lieu de `h.post_relayed(env)` | `un_message_d_un_autre_auteur_est_insere_et_diffuse_aux_clients_du_canal` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed un_message_d_un_autre_auteur` |

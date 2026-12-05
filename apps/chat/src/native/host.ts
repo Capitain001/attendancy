@@ -64,6 +64,20 @@ export const tauriHostBridge: HostBridge = {
   },
 }
 
+// Descente du pont : insère dans le salon LAN un message d'un AUTRE auteur, venu du serveur
+// central. Distinct de HostBridge (les messages de l'hôte lui-même) : l'auteur reste celui du
+// message, l'identité du pont n'est jamais celle d'un auteur. Le relais ne rend pas ces messages
+// par `onMessage` : le pont ne les remonte donc pas au serveur.
+// true = nouveau message, false = déjà connu. Rejette avec { code } : raison du relais
+// (`not_member`, `bad_author`, `bad_content`...) ou `NotRunning`.
+export type HostRelayedBridge = {
+  postRelayed(env: Envelope): Promise<boolean>
+}
+
+export const tauriHostRelayed: HostRelayedBridge = {
+  postRelayed: (env) => invoke<boolean>('lan_host_post_relayed', { env }),
+}
+
 // Nombre d'appareils connectés au relais (l'hôte n'est pas un client). Lecture ponctuelle :
 // le relais ne diffuse pas ce nombre.
 export const tauriHostPeers = () => invoke<number>('lan_host_peers')

@@ -37,7 +37,8 @@ pub enum HostError {
     HostNotInMembers(String),
     BadOptions(String),
     Start(StartError),
-    /// Refus de `post_as_host` : la raison du relais (`not_member`, `bad_content`, `no_host`…)
+    /// Refus de `post_as_host` ou de `post_relayed` : la raison du relais (`not_member`,
+    /// `bad_content`, `bad_author`, `no_host`…)
     Rejected(&'static str),
 }
 
@@ -96,7 +97,8 @@ struct Active {
 
 /// Un seul relais à la fois. `start` et `stop` sont sérialisés (`lifecycle`) : deux `start`
 /// simultanés n'en laissent passer qu'un, et `stop` attend la fin d'un `start` en cours.
-/// `post`, `snapshot` et `subscribe` sont synchrones et ne prennent que le verrou d'état.
+/// `post`, `post_relayed`, `snapshot` et `subscribe` sont synchrones et ne prennent que le
+/// verrou d'état.
 #[derive(Default)]
 pub struct HostService {
     lifecycle: tokio::sync::Mutex<()>,
@@ -204,6 +206,13 @@ impl HostService {
         self.with(|h| h.post_as_host(env))?.map_err(HostError::Rejected)
     }
 
+    /// Message d'un AUTRE auteur que le pont fait descendre du serveur central : inséré et
+    /// rediffusé aux clients du canal, jamais rendu par `subscribe` (voir `HubHandle::post_relayed`).
+    /// Ok(true) = nouveau message, Ok(false) = déjà connu.
+    pub fn post_relayed(&self, env: Envelope) -> Result<bool, HostError> {
+        self.with(|h| h.post_relayed(env))?.map_err(HostError::Rejected)
+    }
+
     pub fn snapshot(&self) -> Result<Vec<Envelope>, HostError> {
         self.with(|h| h.snapshot())
     }
@@ -214,7 +223,8 @@ impl HostService {
         self.with(|h| h.peer_count())
     }
 
-    /// Messages acceptés depuis le réseau (jamais ceux de l'hôte). Se ferme (`Closed`) à l'arrêt.
+    /// Messages acceptés depuis le réseau (jamais ceux de l'hôte, ni ceux du pont).
+    /// Se ferme (`Closed`) à l'arrêt.
     pub fn subscribe(&self) -> Result<broadcast::Receiver<Envelope>, HostError> {
         self.with(|h| h.subscribe())
     }

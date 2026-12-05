@@ -1,1706 +1,2013 @@
-Le lot 2 est livré en un seul envoi : 12 fichiers complets, dont 3 nouveaux. Je n'ai lancé aucun test ni build.
+L'étape 2 est livrée en un seul envoi : 7 fichiers complets, dont 1 nouveau (`tests/relayed.rs`). Je n'ai lancé aucun build ni test.
 
-Avant de lancer, régénère le client RPC : `bun --filter @attendancy/rpc gen` (fait aussi par `dev` et `build`). Il faut aussi relancer `message-signature.unit.test.ts`, car le fichier de test existant a dû être mis à jour (mock d'appartenance).
+Écarts avec le plan :
+- **TypeScript** : `HostBridge` reste inchangé, car ses faux de tests deviendraient invalides si on y ajoutait une méthode obligatoire. `postRelayed` est exposé par un type séparé, `HostRelayedBridge`, dans `apps/chat/src/native/host.ts`.
+- **Tauri** : aucune permission à déclarer. `build.rs` n'a pas de manifeste d'application, donc les commandes de l'app sont autorisées par défaut.
 
-```ts
-// src/services/message/validation.ts
-import * as v from 'valibot'
-import { validateWithId } from '@/utils/server/validation'
-import type { CreateMessageData, UpdateMessageData } from './types'
+```rust
+//crates\chat\relay\src\hub.rs
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::fmt;
+use std::io;
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-// Champs partagés par l'envoi normal et l'envoi relayé : mêmes bornes, mêmes décodages.
+use futures_util::{Sink, SinkExt, StreamExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::mpsc::error::TrySendError;
+use tokio::sync::{broadcast, mpsc, watch, Notify};
+use tokio::task::{JoinHandle, JoinSet};
+use tokio::time::{timeout_at, Instant};
+use tokio_tungstenite::accept_async_with_config;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
+use tokio_tungstenite::tungstenite::Message;
 
-// 4000 caractères max : borne la taille des messages stockés et relayés.
-const contentField = v.pipe(
-  v.string(),
-  v.trim(),
-  v.minLength(1, 'Le message ne peut pas être vide'),
-  v.maxLength(4000, 'Message trop long'),
-)
+use crate::backlog::select_backlog;
+use crate::protocol::{ClientFrame, Envelope, ServerFrame};
+use crate::rate::Bucket;
 
-// Date déclarée par le client, ISO -> Date.
-const createdAtField = v.pipe(
-  v.string(),
-  v.isoTimestamp('Date invalide'),
-  v.transform((s) => new Date(s)),
-  // Garde-fou : une chaîne bien formée peut quand même donner une date invalide.
-  v.check((d) => !Number.isNaN(d.getTime()), 'Date invalide'),
-)
+/// Longueur maximale d'un identifiant (message, canal, utilisateur) : des UUID en pratique.
+const MAX_ID_LEN: usize = 64;
 
-// Signature Ed25519 de l'auteur : 64 octets, soit 88 caractères en base64 avec remplissage.
-// Décodée ici ; la vérification se fait dans createMessage, une fois le rejeu écarté.
-const signatureField = v.pipe(
-  v.string(),
-  v.length(88, 'Signature invalide'),
-  v.base64('Signature invalide'),
-  v.transform((s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))),
-)
-
-// Entrée client pour l'envoi d'un message.
-//
-// le client génère lui-même l'id (crypto.randomUUID()) et la
-// date de rédaction. L'id est obligatoire : il sert de clé d'idempotence pour
-// TOUS les envois, en ligne comme hors ligne. Renvoyer le même message après un
-// timeout réseau ne crée jamais de doublon (voir createMessage).
-//
-// createdAt est une donnée déclarée par le client : elle est validée ici sur la
-// forme, et bornée par la policy R3 (ni futur, ni trop ancienne) pour ne pas
-// fausser l'ordre du canal. Absente : la base met now().
-//
-// Ne figurent volontairement PAS dans l'entrée : userId et orgId (issus de la
-// session) ; signature : signature de l'auteur, vérifiée côté serveur.
-export const createMessageSchema = v.object({
-  id: v.pipe(v.string(), v.uuid('ID de message invalide')),
-  createdAt: v.optional(createdAtField),
-  content: contentField,
-  channelId: v.pipe(v.string(), v.uuid('ID de canal invalide')),
-  // Réponse dans un fil : null ou absent = message racine.
-  parentId: v.optional(v.nullable(v.pipe(v.string(), v.uuid('ID parent invalide')))),
-  signature: v.optional(signatureField),
-} satisfies Record<keyof CreateMessageData, unknown>)
-
-export type CreateMessageInput = v.InferInput<typeof createMessageSchema>
-export type CreateMessageOutput = v.InferOutput<typeof createMessageSchema>
-
-// Entrée d'UN message relayé par un pont (voir createRelayedMessagesAction).
-//
-// Deux différences avec createMessageSchema :
-// - `authorId` est déclaré par le message : l'envoyeur (la session) n'est pas l'auteur, et seule
-//   la signature prouve l'auteur ;
-// - `signature` et `createdAt` sont OBLIGATOIRES : sans signature rien ne prouve l'auteur, et la
-//   date déclarée fait partie des champs signés.
-export const relayedMessageSchema = v.object({
-  id: v.pipe(v.string(), v.uuid('ID de message invalide')),
-  channelId: v.pipe(v.string(), v.uuid('ID de canal invalide')),
-  authorId: v.pipe(v.string(), v.uuid("ID d'auteur invalide")),
-  content: contentField,
-  parentId: v.optional(v.nullable(v.pipe(v.string(), v.uuid('ID parent invalide')))),
-  createdAt: createdAtField,
-  signature: signatureField,
-})
-
-export type RelayedMessageInput = v.InferInput<typeof relayedMessageSchema>
-export type RelayedMessageOutput = v.InferOutput<typeof relayedMessageSchema>
-
-// Lot relayé : le pont envoie environ toutes les 10 s, jamais un flot illimité.
-// Le schéma ne borne que le tableau : chaque message est validé à part par l'action, pour qu'un
-// message mal formé ait son propre résultat d'erreur sans bloquer les autres du lot.
-export const MAX_RELAYED_BATCH = 100
-
-export const relayedBatchSchema = v.pipe(
-  v.array(v.unknown(), 'Lot invalide'),
-  v.maxLength(MAX_RELAYED_BATCH, 'Lot trop grand'),
-)
-
-export type RelayedBatchInput = v.InferInput<typeof relayedBatchSchema>
-
-export const updateMessageDataSchema = v.object({
-  content: v.optional(
-    v.pipe(
-      v.string(),
-      v.trim(),
-      v.minLength(1, 'Le message ne peut pas être vide'),
-      v.maxLength(4000, 'Message trop long'),
-    ),
-  ),
-} satisfies Record<keyof UpdateMessageData, unknown>)
-
-export type UpdateMessageDataInput = v.InferInput<typeof updateMessageDataSchema>
-export type UpdateMessageDataOutput = v.InferOutput<typeof updateMessageDataSchema>
-
-export const updateMessageSchema = validateWithId('messageId', updateMessageDataSchema)
-
-export type UpdateMessageInput = v.InferInput<typeof updateMessageSchema>
-export type UpdateMessageOutput = v.InferOutput<typeof updateMessageSchema>
-
-export const getMessagesSchema = v.object({
-  channelId: v.pipe(v.string(), v.uuid('ID de canal invalide')),
-})
-
-export type GetMessagesInput = v.InferInput<typeof getMessagesSchema>
-export type GetMessagesOutput = v.InferOutput<typeof getMessagesSchema>
-
-
-export const getOlderMessagesSchema = v.object({
-  channelId: v.pipe(v.string(), v.uuid('ID de canal invalide')),
-  // Curseur composite (createdAt, id) : le message le plus ancien déjà chargé
-  before: v.object({
-    createdAt: v.pipe(
-      v.string(),
-      v.isoTimestamp('Date de curseur invalide'),
-      v.transform((s) => new Date(s)),
-      v.check((d) => !Number.isNaN(d.getTime()), 'Date de curseur invalide'),
-    ),
-    id: v.pipe(v.string(), v.uuid('ID de curseur invalide')),
-  }),
-})
-
-export type GetOlderMessagesInput = v.InferInput<typeof getOlderMessagesSchema>
-export type GetOlderMessagesOutput = v.InferOutput<typeof getOlderMessagesSchema>
-```
-
-```ts
-// src/services/message/database/message.signature.ts
-import * as ed from '@noble/ed25519'
-import { signingPayload } from '@attendancy/chat'
-import { getDeviceKeys } from '@/services/device/server'
-import { MESSAGE, type MessageRefusal } from '../policy'
-
-// Vérifie la signature d'un message contre les clés publiques de son auteur.
-// L'enveloppe ne porte pas de deviceId : on essaie chaque clé non révoquée de l'utilisateur.
-// Limite connue : un appareil révoqué n'est plus accepté, y compris pour un message signé
-// avant sa révocation et synchronisé après.
-
-// Clé ou signature mal formée = signature fausse, jamais une exception
-async function verifies(signature: Uint8Array, payload: Uint8Array, publicKey: string) {
-  try {
-    return await ed.verifyAsync(signature, payload, new Uint8Array(Buffer.from(publicKey, 'base64')))
-  } catch {
-    return false
-  }
+#[derive(Clone)]
+pub struct HubConfig {
+    /// Jeton de séance, affiché dans le QR code de l'enseignant.
+    pub token: String,
+    /// canal -> utilisateurs autorisés. `None` = tout porteur du jeton est accepté.
+    /// ATTENTION : filtre une identité DÉCLARÉE dans le `hello`, pas un contrôle d'accès.
+    pub members: Option<HashMap<String, HashSet<String>>>,
+    /// Identité de l'utilisateur qui héberge le relais (même processus). Aucun client réseau ne
+    /// peut la porter (`author_reserved`) : ses messages passent par `HubHandle::post_as_host`.
+    pub host_user_id: Option<String>,
+    pub max_backlog: usize,
+    pub max_content_len: usize,
+    /// Taille maximale d'un message WebSocket, en octets. Doit rester supérieure à
+    /// `6 * max_content_len + 1024` (pire cas : caractères de contrôle échappés en JSON).
+    /// L'envoi de fichiers changera cette valeur, pas le code.
+    pub max_message_bytes: usize,
+    /// Taille maximale du `welcome` (backlog sérialisé), en octets. Au-delà, les messages les
+    /// plus anciens sont omis (`omitted`) et rattrapés à la reconnexion via `known`.
+    /// Doit rester supérieure à un message pire cas (`6 * max_content_len + 1024`).
+    pub max_welcome_bytes: usize,
+    /// Bornes du `hello` : un client légitime déclare quelques canaux et ~200 ids connus.
+    pub max_hello_channels: usize,
+    pub max_known: usize,
+    /// Nombre de canaux distincts gardés en mémoire (sans `members`, un porteur du jeton peut
+    /// sinon en créer à volonté).
+    pub max_channels: usize,
+    pub max_connections: usize,
+    /// Connexions qui n'ont pas encore envoyé leur `hello` : chacune retient une tâche.
+    pub max_pending_hello: usize,
+    /// Délai pour terminer la poignée de main WebSocket ET envoyer le `hello`.
+    pub hello_timeout: Duration,
+    /// Débit par client : `rate_burst` messages d'un coup, puis `rate_per_sec` par seconde.
+    /// Large : un usage normal (frappe, renvoi d'une file) ne doit jamais l'atteindre.
+    pub rate_burst: u32,
+    pub rate_per_sec: f64,
+    /// Refus consécutifs au-delà desquels la connexion est coupée (inondation, pas rafale).
+    pub max_strikes: u32,
+    /// Temps laissé aux connexions pour se fermer à l'arrêt, avant de les abandonner.
+    pub stop_grace: Duration,
+    /// Inactivité tolérée après le `hello` : aucune trame REÇUE (texte, binaire, ping, pong)
+    /// pendant ce délai et la connexion est fermée (Close 1008 `idle_timeout`). Les trames
+    /// envoyées par le relais ne comptent pas. Un client rattrape par `known` à la reconnexion.
+    /// Un onglet de navigateur en arrière-plan peut espacer ses minuteurs à ~1 min : un client
+    /// coupé à tort se reconnecte sans perte.
+    pub idle_timeout: Duration,
+    /// Plafond de chaque écriture vers un client (message, Close, fermeture). Au-delà, la tâche
+    /// s'arrête et la socket est abandonnée : un client qui ne lit plus ne retient rien.
+    pub write_timeout: Duration,
+    /// Messages en attente d'envoi par client. File pleine = client lent : il est retiré
+    /// tout de suite (mémoire bornée) puis reçoit un Close 1013 `slow_consumer`, au mieux
+    /// (si sa socket n'accepte plus d'écriture, `write_timeout` le coupe sans Close).
+    pub out_queue_capacity: usize,
 }
 
-export async function checkSignature(
-  m: {
-    id: string
-    channelId: string
-    // Auteur dont les clés vérifient la signature. Message normal : la session, jamais l'entrée.
-    // Message relayé : l'auteur déclaré par le message, que SEULE sa signature prouve. Dans les
-    // deux cas c'est lui qui est signé : un message signé au nom d'un autre échoue donc ici,
-    // sans contrôle séparé.
-    userId: string
-    content: string
-    parentId?: string | null
-    // Date déclarée par le client, avant le plafonnement R3 (c'est elle qui a été signée)
-    createdAt?: Date
-    signature?: Uint8Array
-  },
-  // `required` : l'appelant exige la signature, quel que soit MESSAGE.SIGNATURE_REQUIRED.
-  // Messages relayés : sans signature, rien ne prouve l'auteur.
-  options: { required?: boolean } = {},
-): Promise<MessageRefusal | null> {
-  if (!m.signature) return options.required || MESSAGE.SIGNATURE_REQUIRED ? 'SIGNATURE_MISSING' : null
-  // Le client signe toujours une date : sans elle, rien à vérifier
-  if (!m.createdAt) return 'SIGNATURE_INVALID'
-
-  const keys = await getDeviceKeys(m.userId)
-  if (keys.length === 0) return 'SIGNATURE_KEY_UNKNOWN'
-
-  // Mêmes octets que ceux signés par le client (packages/chat/src/signature.ts).
-  // toISOString redonne la chaîne envoyée : le client envoie lui-même un toISOString().
-  const payload = signingPayload({
-    v: 1,
-    id: m.id,
-    channelId: m.channelId,
-    authorId: m.userId,
-    content: m.content,
-    parentId: m.parentId ?? null,
-    createdAt: m.createdAt.toISOString(),
-  })
-
-  for (const key of keys) {
-    if (await verifies(m.signature, payload, key)) return null
-  }
-  return 'SIGNATURE_INVALID'
-}
-```
-
-```ts
-// apps/web/src/services/message/database/message.queries.ts
-import { CACHE } from '@/cache/server/key'
-import { Prisma } from '@/generated/prisma/browser'
-import { prisma } from '@/lib/prisma'
-import { cacheLife, cacheTag } from 'next/cache'
-import { MESSAGES_PAGE_SIZE } from '../constants'
-import { truncatePreview } from '../utils'
-
-export const messageSelect = {
-  id: true,
-  content: true,
-  createdAt: true,
-  editedAt: true,
-  updatedAt: true,
-  channelId: true,
-  parentId: true,
-  user: { select: { id: true, firstName: true, lastName: true, avatar_url: true } },
-  parent: {
-    select: {
-      id: true,
-      content: true,
-      deletedAt: true,
-      user: { select: { id: true, firstName: true, lastName: true } },
-    },
-  },
-} as const satisfies Prisma.MessageSelect
-
-export type MessageRow = Prisma.MessageGetPayload<{ select: typeof messageSelect }>
-
-// Le contenu d'un parent supprimé ne sort jamais du serveur ; le reste est tronqué.
-export function toMessageDto({ parent, ...message }: MessageRow) {
-  return {
-    ...message,
-    parent: parent
-      ? {
-        id: parent.id,
-        deleted: parent.deletedAt !== null,
-        content: parent.deletedAt ? null : truncatePreview(parent.content),
-        user: parent.user,
-      }
-      : null,
-  }
-}
-
-// Curseur composite : createdAt seul sauterait les messages de même date.
-export type MessageCursor = { createdAt: Date; id: string }
-
-// Les plus RÉCENTS, rendus du plus ancien au plus récent.
-export async function getMessages(channelId: string, orgId: string, limit = MESSAGES_PAGE_SIZE) {
-  'use cache'
-  cacheTag(CACHE.MESSAGE(orgId, channelId))
-  cacheLife('seconds')
-  const rows = await prisma.message.findMany({
-    where: { channelId, deletedAt: null, channel: { orgId } },
-    select: messageSelect,
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: limit,
-  })
-  return rows.reverse().map(toMessageDto)
-}
-
-// Page de messages STRICTEMENT antérieurs au curseur, rendus du plus ancien au plus récent.
-// Volontairement SANS "use cache" : chaque curseur crée une entrée qui sert rarement deux
-// fois, et une page ancienne ne doit pas contenir un message tout juste supprimé.
-// Index conseillé : @@index([channelId, createdAt(sort: Desc), id(sort: Desc)])
-export async function getOlderMessages(
-  channelId: string,
-  orgId: string,
-  before: MessageCursor,
-  limit = MESSAGES_PAGE_SIZE,
-) {
-  const rows = await prisma.message.findMany({
-    where: {
-      channelId,
-      deletedAt: null,
-      channel: { orgId },
-      OR: [
-        { createdAt: { lt: before.createdAt } },
-        { createdAt: before.createdAt, id: { lt: before.id } },
-      ],
-    },
-    select: messageSelect,
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: limit + 1, // +1 : détecte la page suivante sans count(*)
-  })
-  return { items: rows.slice(0, limit).reverse().map(toMessageDto), hasMore: rows.length > limit }
-}
-
-// Lectures de vérification avant écriture : volontairement SANS "use cache".
-// Un cache périmé ferait rater un doublon ou valider un parent disparu.
-
-// Exception assumée au scoping orgId : on cherche justement si un id est DÉJÀ
-// pris, où que ce soit (la PK est globale). Le résultat n'est jamais exposé tel
-// quel : policy R1/R2 le compare au canal et à l'auteur déjà validés.
-// createdAt : la date d'origine, rendue à l'appelant quand l'id correspond à un rejeu (R2).
-export const getMessageById = (messageId: string) =>
-  prisma.message.findUnique({
-    where: { id: messageId },
-    select: { id: true, channelId: true, parentId: true, createdAt: true, user: { select: { id: true } } },
-  })
-
-
-// Lecture de vérification : volontairement sans "use cache" (l'état doit être frais).
-// Un message supprimé n'est pas retrouvé : l'appelant le traite comme inexistant.
-// Exposée aux autres services via server.ts (export * de database/).
-export async function getMessageForNotification(messageId: string) {
-  return prisma.message.findUnique({
-    where: { id: messageId, deletedAt: null },
-    select: {
-      content: true,
-      channelId: true,
-      userId: true,
-      parent: { select: { userId: true, deletedAt: true } },
-    },
-  })
-}
-
-export const findOwn = ({ id, userId, channelId }: { id: string; userId: string; channelId: string }) =>
-  prisma.message.findFirst({ where: { id, userId, channelId }, select: { createdAt: true } })
-```
-
-```ts
-// src/services/chat/database/message.mutations.ts
-import { prisma } from '@/lib/prisma'
-import { tryConstraint } from '@/utils/server/prisma'
-import { AppError } from '@/utils/server/error'
-import { invalidateEvent } from '@/cache/server/graph'
-import { isChannelMember } from '@/services/channel-member/server'
-import { ERRORS, ERROR_CODES } from '@/config'
-import type { CreateMessageOutput, UpdateMessageDataOutput } from '../validation'
-import { findOwn, messageSelect, toMessageDto } from './message.queries'
-import { checkParent, isTrustedCreatedAt, MESSAGE, type MessageRefusal } from '../policy'
-import { checkSignature } from './message.signature'
-
-// Enregistre un message de façon idempotente.
-//
-// Pourquoi : un client (en ligne ou hors ligne) renvoie ses messages jusqu'à
-// confirmation. Rejouer le même id (même auteur, même canal) ne crée donc pas de
-// doublon : la base ignore l'insert (ON CONFLICT DO NOTHING) et on répond succès
-// avec created: false. Le contenu et la date du rejeu sont ignorés : la ligne
-// d'origine fait foi.
-//
-// Le client connaît déjà son message et son auteur : on renvoie l'id, created
-// et createdAt (pour aligner le cache et la diffusion temps réel sur l'heure retenue).
-//
-//   { id, created: true, createdAt }  -> nouvelle insertion, cache invalidé
-//   { id, created: false, createdAt } -> déjà existant, date d'origine retournée
-//
-// L'id est fourni par le client (obligatoire, validé en amont).
-// userId et orgId viennent de la session, jamais de l'entrée client.
-//
-// Appartenance : la session doit être membre du canal (isChannelMember vérifie aussi que le
-// canal est de son organisation et non supprimé). Contrôlée en premier : un non-membre ne
-// apprend rien sur le parent ni sur la signature.
-//
-// Signature : vérifiée avant l'insertion (parent d'abord, puis signature). Un message déjà
-// enregistré n'est jamais refusé pour cela : un rejeu passe même si l'appareil a été révoqué
-// entre-temps (ou si l'auteur a quitté le canal). Une signature valide est stockée avec le
-// message ; absente, elle reste null.
-//
-// createMany est utilisé uniquement parce que c'est le seul create* de Prisma
-// qui supporte skipDuplicates.
-//
-// Cache : invalidé seulement si une ligne a réellement été insérée. Un rejeu
-// ne change rien au contenu du canal.
-export async function createMessage({
-  orgId,
-  ...data
-}: CreateMessageOutput & { userId: string; orgId: string }) {
-  const now = new Date()
-  // R3 : la date du client n'est retenue que si elle est plausible, sinon heure du serveur
-  const createdAt = data.createdAt && isTrustedCreatedAt(data.createdAt, now) ? data.createdAt : now
-
-  // Un rejeu légitime passe d'abord (ack perdu, parent supprimé ou appareil révoqué entre-temps)
-  const refuse = async (refusal: MessageRefusal) => {
-    const own = await findOwn(data)
-    if (own) return { id: data.id, created: false, createdAt: own.createdAt }
-    const e = MESSAGE.ERRORS[refusal]
-    throw new AppError({ message: e.error, code: e.code })
-  }
-
-  if (!(await isChannelMember({ channelId: data.channelId, userId: data.userId, orgId }))) {
-    return refuse('NOT_MEMBER')
-  }
-
-  if (data.parentId) {
-    const parent = await prisma.message.findUnique({
-      where: { id: data.parentId },
-      select: { channelId: true, deletedAt: true },
-    })
-    const refusal = checkParent(parent, data.channelId)
-    if (refusal) return refuse(refusal)
-  }
-
-  // data.createdAt (avant plafonnement) : c'est la date que le client a signée
-  const signatureRefusal = await checkSignature(data)
-  if (signatureRefusal) return refuse(signatureRefusal)
-
-  const { count } = await tryConstraint(
-    prisma.message.createMany({ data: [{ ...data, createdAt }], skipDuplicates: true }),
-  )
-  if (count > 0) {
-    await invalidateEvent('MESSAGE_CREATED', orgId, data.channelId)
-    return { id: data.id, created: true, createdAt }
-  }
-
-  // Rejeu : la ligne d'origine fait foi, date comprise
-  const own = await findOwn(data)
-  if (!own) throw new AppError({ message: ERRORS.UNIQUE.ID, code: ERROR_CODES.CONFLICT })
-  return { id: data.id, created: false, createdAt: own.createdAt }
-}
-
-// Seul l'auteur peut modifier son message 
-export async function updateMessage(messageId: string, userId: string, data: UpdateMessageDataOutput) {
-  const row = await tryConstraint(
-    prisma.message.update({
-      // deletedAt: null : un message supprimé n'est plus modifiable
-      where: { id: messageId, userId, deletedAt: null },
-      data: {
-        content: data.content,
-        // Posé uniquement ici : c'est la version de référence des éditions
-        ...(data.content !== undefined && { editedAt: new Date() }),
-      },
-      select: messageSelect,
-    })
-  )
-  return toMessageDto(row)
-}
-
-// Soft delete
-// Seul l'auteur peut le supprimer.
-export async function removeMessage(messageId: string, userId: string) {
-  return prisma.message.update({
-    where: { id: messageId, userId },
-    data: { deletedAt: new Date() },
-    select: { id: true },
-  })
-}
-```
-
-```ts
-// src/services/message/database/message.relayed.ts
-import { prisma } from '@/lib/prisma'
-import { tryConstraint } from '@/utils/server/prisma'
-import { AppError } from '@/utils/server/error'
-import { invalidateEvent } from '@/cache/server/graph'
-import { isChannelMember } from '@/services/channel-member/server'
-import type { RelayedMessageOutput } from '../validation'
-import { getMessageById } from './message.queries'
-import { checkParent, isReplay, isTrustedCreatedAt, MESSAGE, type MessageRefusal } from '../policy'
-import { checkSignature } from './message.signature'
-
-// Enregistre un message relayé par un pont : l'ENVOYEUR (uploaderId, la session) n'est pas
-// l'AUTEUR (authorId, déclaré par le message). Le pont n'est jamais une identité d'auteur.
-//
-// Ce que le serveur croit, et pourquoi :
-// - l'auteur n'est cru que si la signature est valide contre SES clés (seule preuve possible :
-//   un pont sans la clé privée de l'auteur ne peut pas fabriquer un message en son nom) ;
-// - la signature est OBLIGATOIRE ici, quel que soit MESSAGE.SIGNATURE_REQUIRED ;
-// - l'auteur ET l'envoyeur doivent voir le canal (même orgId, celui de la session de l'envoyeur) :
-//   l'auteur pour ne pas faire parler quelqu'un dans un canal fermé, l'envoyeur pour que le pont
-//   ne pousse rien dans un canal qu'il n'est pas censé connaître.
-//
-// Idempotent par id, comme createMessage, avec une différence : l'id déjà pris par un autre
-// auteur, canal ou parent n'est pas un rejeu mais un conflit (ID_TAKEN), jamais un succès.
-// Un rejeu légitime passe avant tout refus (appareil révoqué, auteur sorti du canal...).
-//
-//   { id, created: true, createdAt }  -> nouvelle insertion, cache invalidé
-//   { id, created: false, createdAt } -> déjà existant, date d'origine retournée
-//
-// R3 : la date déclarée n'est retenue que si elle est plausible ; sinon heure du serveur. La
-// signature se vérifie toujours sur la date DÉCLARÉE (avant plafonnement), car c'est elle qui a
-// été signée : un message resté plus de 7 jours hors ligne est donc accepté, mais daté de sa
-// synchronisation.
-export async function createRelayedMessage({
-  orgId,
-  uploaderId,
-  ...message
-}: RelayedMessageOutput & { uploaderId: string; orgId: string }) {
-  const { id, channelId, authorId, content } = message
-  const parentId = message.parentId ?? null
-  const now = new Date()
-  const createdAt = isTrustedCreatedAt(message.createdAt, now) ? message.createdAt : now
-
-  // Même message, même auteur, même canal, même parent : un vrai rejeu (R2)
-  const findReplay = async () => {
-    const existing = await getMessageById(id)
-    return existing && isReplay(existing, { userId: authorId, channelId, parentId }) ? existing : null
-  }
-
-  const refuse = async (refusal: MessageRefusal) => {
-    const replay = await findReplay()
-    if (replay) return { id, created: false, createdAt: replay.createdAt }
-    const e = MESSAGE.ERRORS[refusal]
-    throw new AppError({ message: e.error, code: e.code })
-  }
-
-  if (!(await isChannelMember({ channelId, userId: authorId, orgId }))) return refuse('NOT_MEMBER')
-  // Un pont qui relaie ses propres messages : un seul contrôle suffit
-  if (uploaderId !== authorId && !(await isChannelMember({ channelId, userId: uploaderId, orgId }))) {
-    return refuse('NOT_MEMBER')
-  }
-
-  // Même contrôle que createMessage : le parent existe, du même canal, non supprimé
-  if (parentId) {
-    const parent = await prisma.message.findUnique({
-      where: { id: parentId },
-      select: { channelId: true, deletedAt: true },
-    })
-    const refusal = checkParent(parent, channelId)
-    if (refusal) return refuse(refusal)
-  }
-
-  // La seule preuve de l'auteur : sa signature, vérifiée contre SES clés, obligatoire ici.
-  // message.createdAt (avant plafonnement) : c'est la date que l'auteur a signée.
-  const signatureRefusal = await checkSignature(
-    { id, channelId, userId: authorId, content, parentId, createdAt: message.createdAt, signature: message.signature },
-    { required: true },
-  )
-  if (signatureRefusal) return refuse(signatureRefusal)
-
-  // Ligne construite champ par champ : ni authorId ni uploaderId ne vont à Prisma
-  const { count } = await tryConstraint(
-    prisma.message.createMany({
-      data: [{ id, channelId, userId: authorId, content, parentId, createdAt, signature: message.signature }],
-      skipDuplicates: true,
-    }),
-  )
-  if (count > 0) {
-    await invalidateEvent('MESSAGE_CREATED', orgId, channelId)
-    return { id, created: true, createdAt }
-  }
-
-  // Doublon : succès seulement si c'est le même message du même auteur, sinon conflit
-  const replay = await findReplay()
-  if (!replay) throw new AppError({ message: MESSAGE.ERRORS.ID_TAKEN.error, code: MESSAGE.ERRORS.ID_TAKEN.code })
-  return { id, created: false, createdAt: replay.createdAt }
-}
-```
-
-```ts
-export * from './message.queries'
-export * from './message.mutations'
-export * from './message.relayed'
-```
-(`apps/web/src/services/message/database/index.ts`, fichier complet ci-dessus)
-
-```ts
-export * from './message.queries'
-export * from './message.mutations'
-export * from './message.relayed'
-```
-(`apps/web/src/services/message/actions/index.ts`, fichier complet ci-dessus)
-
-```ts
-// src/services/message/actions/message.relayed.ts
-'use server'
-import * as v from 'valibot'
-import { authAccess } from '@/services/auth'
-import { ERRORS, ERROR_CODES } from '@/config'
-import { buildError } from '@/utils/server/error'
-import { relayedBatchSchema, relayedMessageSchema } from '../validation'
-import type { RelayedBatchInput } from '../validation'
-import { createRelayedMessage } from '../database'
-
-// Résultat d'UN message du lot : succès ({ data }) ou refus ({ error, code }).
-// `id` est null si l'entrée est trop mal formée pour en avoir un.
-type RelayedResult =
-  | { id: string; data: Awaited<ReturnType<typeof createRelayedMessage>> }
-  | { id: string | null; error: string; code: string }
-
-// Messages relayés par un pont. L'ENVOYEUR (user) et l'organisation viennent de la session ;
-// l'AUTEUR de chaque message vient du message et n'est cru que si sa signature est valide
-// (voir createRelayedMessage). createMessageAction, elle, ne change pas : son auteur reste la session.
-//
-// Un lot refusé en bloc (non authentifié, trop grand, pas un tableau) renvoie { error, code }.
-// Sinon { data } : un résultat par message, dans l'ordre d'envoi. Un refus n'arrête pas le lot.
-export async function createRelayedMessagesAction(input: RelayedBatchInput) {
-  const auth = await authAccess()
-  if (!auth.data) return { error: auth.error, code: auth.code }
-  const { user, orgId } = auth.data
-
-  const batch = v.safeParse(relayedBatchSchema, input)
-  if (!batch.success) {
-    return { error: batch.issues[0]?.message ?? ERRORS.BAD_REQUEST, code: ERROR_CODES.VALIDATION }
-  }
-
-  // Dans l'ordre : un parent relayé dans le même lot est inséré avant sa réponse.
-  const results: RelayedResult[] = []
-  for (const raw of batch.output) {
-    const parsed = v.safeParse(relayedMessageSchema, raw)
-    if (!parsed.success) {
-      const id =
-        typeof raw === 'object' && raw !== null && 'id' in raw && typeof raw.id === 'string' ? raw.id : null
-      results.push({ id, error: parsed.issues[0]?.message ?? ERRORS.BAD_REQUEST, code: ERROR_CODES.VALIDATION })
-      continue
+impl HubConfig {
+    pub fn new(token: impl Into<String>) -> Self {
+        Self {
+            token: token.into(),
+            members: None,
+            host_user_id: None,
+            max_backlog: 500,
+            max_content_len: 4000,
+            max_message_bytes: 64 * 1024,
+            max_welcome_bytes: 256 * 1024,
+            max_hello_channels: 64,
+            max_known: 1000,
+            max_channels: 64,
+            max_connections: 256,
+            max_pending_hello: 32,
+            hello_timeout: Duration::from_secs(5),
+            rate_burst: 100,
+            rate_per_sec: 50.0,
+            max_strikes: 20,
+            stop_grace: Duration::from_secs(2),
+            idle_timeout: Duration::from_secs(60),
+            write_timeout: Duration::from_secs(10),
+            out_queue_capacity: 256,
+        }
     }
-    try {
-      results.push({
-        id: parsed.output.id,
-        data: await createRelayedMessage({ ...parsed.output, uploaderId: user.id, orgId }),
-      })
-    } catch (e) {
-      results.push({ id: parsed.output.id, ...buildError(e) })
+}
+
+/// Échec de l'ouverture du relais, avec de quoi afficher un message à l'enseignant.
+#[derive(Debug)]
+pub enum StartError {
+    PortInUse { bind: String },
+    PermissionDenied { bind: String },
+    AddressNotAvailable { bind: String },
+    Io(io::Error),
+}
+
+impl StartError {
+    /// Code stable lisible par machine ; le texte de `Display` est pour l'humain.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::PortInUse { .. } => "port_in_use",
+            Self::PermissionDenied { .. } => "permission_denied",
+            Self::AddressNotAvailable { .. } => "address_unavailable",
+            Self::Io(_) => "start_failed",
+        }
     }
-  }
-  return { data: results }
-}
-```
 
-```ts
-// src/lib/rpc/actions.ts
-// apps/web/src/lib/rpc/actions.ts
-import {
-  getSchedulesAction,
-  createScheduleAction,
-  updateScheduleAction,
-  deleteScheduleAction,
-  restoreScheduleAction,
-  getScheduleDaysAction,
-  getTeacherSchedulesAction,
-  getTeacherDailyScheduleAction,
-  getTeacherNextScheduleAction,
-} from "@/services/schedule";
-import { getStudentScheduleAction } from "@/services/student";
-import {
-  getPlanningResourcesAction,
-  getOrgPlanningResourcesAction,
-  checkConflictsAction,
-  checkAvailabilityAction,
-} from "@/services/planning";
-import { getClassesAction, getPersonalClassesAction } from "@/services/class";
-import { registerDeviceAction, endSessionAction } from "@/services/device";
-import {
-  getCurrentUserAction,
-  signupPersonalDesktopAction,
-} from "@/services/auth";
-import {
-  getNotifications,
-  getUnread,
-  getUnreadCount,
-  markNotificationAsRead,
-  markAllRead,
-  deleteNotification,
-  notifyChannelMembersAction,
-} from "@/services/notification";
-import {
-  getMessagesAction,
-  getOlderMessagesAction,
-  createMessageAction,
-  createRelayedMessagesAction,
-  updateMessageAction,
-  removeMessageAction,
-} from "@/services/message";
-import {
-  startSessionAction,
-  completeSessionAction,
-  generateTokenAction,
-} from "@/services/session";
-import {
-  getScheduleAttendancesAction,
-  confirmAttendanceAction,
-  confirmAllAttendancesAction,
-} from "@/services/attendance";
-import {
-  getChannelMuteByUserAction,
-  updateChannelMuteByUserAction,
-} from "@/services/channel-member";
-import {
-  getChannelsAction,
-  getChannelAction,
-  createChannelAction,
-  updateChannelAction,
-  removeChannelAction,
-} from "@/services/channel";
-
-// les server action sont réexportées côté frontend sous une couche d'API,
-// on conserve le même typage et la même syntaxe bien que le moteur fasse un appel réseau
-// ce qui facilite la réutilisation des composants et hooks partagés.
-
-export const ACTIONS = {
-  getSchedulesAction,
-  createScheduleAction,
-  updateScheduleAction,
-  deleteScheduleAction,
-  restoreScheduleAction,
-  getScheduleDaysAction,
-  getTeacherSchedulesAction,
-  getTeacherDailyScheduleAction,
-  getTeacherNextScheduleAction,
-  getStudentScheduleAction,
-  getPlanningResourcesAction,
-  getOrgPlanningResourcesAction,
-  checkConflictsAction,
-  checkAvailabilityAction,
-  getClassesAction,
-  getPersonalClassesAction,
-  registerDeviceAction,
-  endSessionAction,
-  getCurrentUserAction,
-  signupPersonalDesktopAction,
-  getNotifications,
-  getUnread,
-  getUnreadCount,
-  markNotificationAsRead,
-  markAllRead,
-  deleteNotification,
-  notifyChannelMembersAction,
-  getMessagesAction,
-  getOlderMessagesAction,
-  createMessageAction,
-  createRelayedMessagesAction,
-  updateMessageAction,
-  removeMessageAction,
-  startSessionAction,
-  completeSessionAction,
-  generateTokenAction,
-  getScheduleAttendancesAction,
-  confirmAttendanceAction,
-  confirmAllAttendancesAction,
-  getChannelMuteByUserAction,
-  updateChannelMuteByUserAction,
-  getChannelsAction,
-  getChannelAction,
-  createChannelAction,
-  updateChannelAction,
-  removeChannelAction,
-} as const;
-```
-
-```ts
-// src/services/message/__tests__/message-signature.unit.test.ts
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import * as ed from '@noble/ed25519'
-import * as v from 'valibot'
-import { signingPayload } from '@attendancy/chat'
-
-const {
-  getDeviceKeys,
-  isChannelMember,
-  messageCreateMany,
-  messageFindFirst,
-  messageFindUnique,
-  invalidateEvent,
-} = vi.hoisted(() => ({
-  getDeviceKeys: vi.fn(),
-  isChannelMember: vi.fn(),
-  messageCreateMany: vi.fn(),
-  messageFindFirst: vi.fn(),
-  messageFindUnique: vi.fn(),
-  invalidateEvent: vi.fn(),
-}))
-
-vi.mock('server-only', () => ({}))
-vi.mock('@/services/device/server', () => ({ getDeviceKeys }))
-vi.mock('@/services/channel-member/server', () => ({ isChannelMember }))
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    message: {
-      createMany: messageCreateMany,
-      findFirst: messageFindFirst,
-      findUnique: messageFindUnique,
-    },
-  },
-}))
-vi.mock('@/cache/server/graph', () => ({ invalidateEvent }))
-
-import { checkSignature } from '../database/message.signature'
-import { createMessage } from '../database/message.mutations'
-import { createMessageSchema } from '../validation'
-import { MESSAGE } from '../policy'
-import { AppError } from '@/utils/server/error'
-
-async function makeKeyPair() {
-  const priv = ed.utils.randomSecretKey()
-  const pub = await ed.getPublicKeyAsync(priv)
-  return {
-    priv,
-    pubBase64: Buffer.from(pub).toString('base64'),
-  }
+    fn from_bind(bind: &str, e: io::Error) -> Self {
+        let bind = bind.to_string();
+        match e.kind() {
+            io::ErrorKind::AddrInUse => Self::PortInUse { bind },
+            io::ErrorKind::PermissionDenied => Self::PermissionDenied { bind },
+            io::ErrorKind::AddrNotAvailable => Self::AddressNotAvailable { bind },
+            _ => Self::Io(e),
+        }
+    }
 }
 
-async function signMsg(
-  priv: Uint8Array,
-  fields: {
-    id: string
-    channelId: string
-    authorId: string
-    content: string
-    parentId?: string | null
-    createdAt: Date
-  },
+impl fmt::Display for StartError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::PortInUse { bind } => write!(
+                f,
+                "Le port de {bind} est déjà utilisé par un autre programme. Fermez-le ou choisissez un autre port."
+            ),
+            Self::PermissionDenied { bind } => write!(f, "Le système refuse l'ouverture de {bind}."),
+            Self::AddressNotAvailable { bind } => {
+                write!(f, "L'adresse {bind} n'existe pas sur cet appareil.")
+            }
+            Self::Io(e) => write!(f, "Impossible d'ouvrir le serveur local : {e}"),
+        }
+    }
+}
+
+impl std::error::Error for StartError {}
+
+struct Client {
+    channels: HashSet<String>,
+    /// File de sortie BORNÉE : `try_send` sous le verrou, jamais d'attente.
+    tx: mpsc::Sender<Message>,
+    /// Signal d'éviction : une file pleine ne peut plus recevoir de Close, il faut donc un
+    /// canal à part pour réveiller la tâche du client. `notify_one` garde un permis si la
+    /// tâche n'attend pas encore : le signal n'est jamais perdu.
+    evict: Arc<Notify>,
+}
+
+struct Stored {
+    /// Rang d'insertion dans le relais (global, croissant) : sert à couper le `welcome`.
+    seq: u64,
+    env: Envelope,
+}
+
+#[derive(Default)]
+struct Channel {
+    order: VecDeque<String>,
+    by_id: HashMap<String, Stored>,
+}
+
+struct State {
+    next_id: u64,
+    next_seq: u64,
+    pre_hello: usize,
+    clients: HashMap<u64, Client>,
+    channels: HashMap<String, Channel>,
+    /// Messages acceptés depuis le réseau, pour l'hôte (`HubHandle::subscribe`).
+    events: broadcast::Sender<Envelope>,
+}
+
+/// Une connexion qui n'a pas encore envoyé son `hello` occupe une place, rendue à coup sûr
+/// (refus, délai dépassé, tâche abandonnée) grâce à `Drop`.
+struct PreHello {
+    state: Arc<Mutex<State>>,
+    active: bool,
+}
+
+impl PreHello {
+    fn new(state: Arc<Mutex<State>>) -> Self {
+        Self { state, active: true }
+    }
+
+    /// À appeler avec le verrou déjà pris (enregistrement du client, au même instant).
+    fn release_in(&mut self, s: &mut State) {
+        if self.active {
+            s.pre_hello = s.pre_hello.saturating_sub(1);
+            self.active = false;
+        }
+    }
+}
+
+impl Drop for PreHello {
+    fn drop(&mut self) {
+        if self.active {
+            if let Ok(mut s) = self.state.lock() {
+                s.pre_hello = s.pre_hello.saturating_sub(1);
+            }
+        }
+    }
+}
+
+pub struct HubHandle {
+    pub addr: SocketAddr,
+    state: Arc<Mutex<State>>,
+    cfg: Arc<HubConfig>,
+    shutdown: watch::Sender<bool>,
+    task: Option<JoinHandle<()>>,
+}
+
+impl HubHandle {
+    /// Tous les messages gardés par le hub (pour inspection ou export).
+    pub fn snapshot(&self) -> Vec<Envelope> {
+        let state = self.state.lock().unwrap();
+        state
+            .channels
+            .values()
+            .flat_map(|c| {
+                c.order
+                    .iter()
+                    .filter_map(|id| c.by_id.get(id).map(|st| st.env.clone()))
+            })
+            .collect()
+    }
+
+    pub fn peer_count(&self) -> usize {
+        self.state.lock().unwrap().clients.len()
+    }
+
+    /// Messages acceptés depuis le réseau (jamais ceux de l'hôte lui-même, ni ceux que le pont
+    /// y insère par `post_relayed` : l'hôte les connaît déjà).
+    /// Un récepteur trop lent perd les plus anciens (`RecvError::Lagged`).
+    pub fn subscribe(&self) -> broadcast::Receiver<Envelope> {
+        self.state.lock().unwrap().events.subscribe()
+    }
+
+    /// Entrée des messages de l'hôte, sans passer par une socket.
+    /// Ok(true) = nouveau message, Ok(false) = déjà connu. Err = raison du refus
+    /// (`no_host`, `author_mismatch`, `not_member`, `bad_*`, `channel_limit`).
+    pub fn post_as_host(&self, env: Envelope) -> Result<bool, &'static str> {
+        let Some(host) = self.cfg.host_user_id.as_deref() else {
+            return Err("no_host");
+        };
+        check_shape(&env)?;
+        if env.author_id != host {
+            return Err("author_mismatch");
+        }
+        if let Some(members) = &self.cfg.members {
+            if !members.get(&env.channel_id).map_or(false, |u| u.contains(host)) {
+                return Err("not_member");
+            }
+        }
+        check_content(&self.cfg, &env)?;
+        store_and_fan_out(&self.state, &self.cfg, &Origin::Host, env)
+    }
+
+    /// Entrée des messages d'AUTRES auteurs que le pont fait descendre du serveur central :
+    /// l'hôte les insère dans ce salon, aucun client réseau ne peut atteindre cette méthode.
+    /// L'identité du pont n'est jamais celle de l'auteur : `author_id` reste celui du message.
+    ///
+    /// Ce que le relais contrôle, et ce qu'il ne contrôle pas :
+    /// - forme, auteur borné (`bad_author`) et contenu, comme pour les autres entrées ;
+    /// - le canal doit être connu de ce salon (`not_member`) quand `members` est défini ;
+    /// - l'auteur n'est PAS comparé à `members` ni au `hello` : il vient d'un autre réseau.
+    ///   Le serveur central a déjà vérifié son appartenance au canal et sa signature, le relais
+    ///   ne lit pas `sig` et ne prétend pas l'authentifier.
+    ///
+    /// Le message est gardé dans l'historique et rediffusé aux clients du canal, mais PAS rendu à
+    /// l'hôte par `subscribe` : sinon le pont remonterait au serveur ce qu'il vient de descendre.
+    /// Un message déjà connu (même id) n'est pas rediffusé, y compris quand son auteur est
+    /// l'hôte (un message de l'hôte revenu du serveur).
+    /// Ok(true) = nouveau message, Ok(false) = déjà connu. Err = raison du refus
+    /// (`not_member`, `bad_author`, `bad_*`, `channel_limit`).
+    pub fn post_relayed(&self, env: Envelope) -> Result<bool, &'static str> {
+        check_shape(&env)?;
+        check_author(&env)?;
+        if let Some(members) = &self.cfg.members {
+            if !members.contains_key(&env.channel_id) {
+                return Err("not_member");
+            }
+        }
+        check_content(&self.cfg, &env)?;
+        store_and_fan_out(&self.state, &self.cfg, &Origin::Bridge, env)
+    }
+
+    /// Ferme chaque connexion (trame Close), libère le port et attend la fin des tâches,
+    /// dans la limite de `stop_grace`.
+    pub async fn stop(mut self) {
+        let _ = self.shutdown.send(true);
+        if let Some(task) = self.task.take() {
+            let _ = task.await;
+        }
+    }
+}
+
+/// Abandonner le handle déclenche l'arrêt, sans l'attendre (`Drop` ne peut pas être asynchrone).
+/// Pour attendre la fin, appeler `stop().await`.
+impl Drop for HubHandle {
+    fn drop(&mut self) {
+        let _ = self.shutdown.send(true);
+    }
+}
+
+pub async fn start(cfg: HubConfig, bind: &str) -> Result<HubHandle, StartError> {
+    let listener = TcpListener::bind(bind)
+        .await
+        .map_err(|e| StartError::from_bind(bind, e))?;
+    let addr = listener.local_addr().map_err(StartError::Io)?;
+
+    let (events, _) = broadcast::channel(256);
+    let state = Arc::new(Mutex::new(State {
+        next_id: 0,
+        next_seq: 0,
+        pre_hello: 0,
+        clients: HashMap::new(),
+        channels: HashMap::new(),
+        events,
+    }));
+    let cfg = Arc::new(cfg);
+    let (shutdown, shutdown_rx) = watch::channel(false);
+
+    let task = tokio::spawn(accept_loop(listener, cfg.clone(), state.clone(), shutdown_rx));
+
+    Ok(HubHandle {
+        addr,
+        state,
+        cfg,
+        shutdown,
+        task: Some(task),
+    })
+}
+
+async fn accept_loop(
+    listener: TcpListener,
+    cfg: Arc<HubConfig>,
+    state: Arc<Mutex<State>>,
+    mut shutdown: watch::Receiver<bool>,
 ) {
-  const payload = signingPayload({
-    v: 1,
-    id: fields.id,
-    channelId: fields.channelId,
-    authorId: fields.authorId,
-    content: fields.content,
-    parentId: fields.parentId ?? null,
-    createdAt: fields.createdAt.toISOString(),
-  })
-  return ed.signAsync(payload, priv)
+    let mut tasks: JoinSet<()> = JoinSet::new();
+
+    while !*shutdown.borrow() {
+        tokio::select! {
+            _ = shutdown.changed() => break,
+            accepted = listener.accept() => {
+                let Ok((stream, _)) = accepted else {
+                    // Descripteurs épuisés, par exemple : ne pas tourner à vide
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                    continue;
+                };
+                let admitted = {
+                    let mut s = state.lock().unwrap();
+                    let total = s.clients.len() + s.pre_hello;
+                    if s.pre_hello >= cfg.max_pending_hello || total >= cfg.max_connections {
+                        false
+                    } else {
+                        s.pre_hello += 1;
+                        true
+                    }
+                };
+                if !admitted {
+                    drop(stream);
+                    continue;
+                }
+                tasks.spawn(handle(
+                    stream,
+                    cfg.clone(),
+                    state.clone(),
+                    shutdown.clone(),
+                    PreHello::new(state.clone()),
+                ));
+            }
+            Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
+        }
+    }
+
+    // Le port est rendu tout de suite : on peut rouvrir un relais pendant que les clients se ferment
+    drop(listener);
+
+    // Chaque connexion voit le signal et envoie sa trame Close ; on leur laisse un délai
+    let _ = tokio::time::timeout(cfg.stop_grace, async {
+        while tasks.join_next().await.is_some() {}
+    })
+    .await;
+    // Les retardataires (poignée de main bloquée, par exemple) sont abandonnés
+    tasks.shutdown().await;
 }
 
-// MESSAGE est figé au typage (as const) mais modifiable à l'exécution : les cas
-// « signature obligatoire » basculent l'interrupteur, et afterEach le remet à false.
-const setSignatureRequired = (value: boolean) => {
-  ;(MESSAGE as { SIGNATURE_REQUIRED: boolean }).SIGNATURE_REQUIRED = value
+fn text(frame: &ServerFrame) -> Message {
+    Message::Text(serde_json::to_string(frame).unwrap())
 }
 
-describe('message signature verification', () => {
-  const userId = '11111111-1111-4111-8111-111111111111'
-  const otherUserId = '22222222-2222-4222-8222-222222222222'
-  const channelId = '33333333-3333-4333-8333-333333333333'
-  const messageId = '44444444-4444-4444-8444-444444444444'
-  const orgId = '55555555-5555-4555-8555-555555555555'
-  const parentId = '66666666-6666-4666-8666-666666666666'
+fn close_frame(code: CloseCode, reason: &'static str) -> Message {
+    Message::Close(Some(CloseFrame {
+        code,
+        reason: reason.into(),
+    }))
+}
 
-  beforeEach(() => {
-    vi.clearAllMocks()
-    invalidateEvent.mockResolvedValue(undefined)
-    // Par défaut la session est membre du canal : les cas ci-dessous testent la signature
-    isChannelMember.mockResolvedValue(true)
-  })
+/// Écriture bornée par `limit` : Err si la socket n'accepte pas la trame à temps, ou si elle
+/// est fermée. Sans ce plafond, un client qui ne lit plus (tampons TCP pleins) bloquerait sa
+/// tâche indéfiniment, sourde à l'arrêt, aux trames entrantes et à l'éviction.
+async fn send_within<S>(sink: &mut S, msg: Message, limit: Duration) -> Result<(), ()>
+where
+    S: Sink<Message> + Unpin,
+{
+    match tokio::time::timeout(limit, sink.send(msg)).await {
+        Ok(Ok(())) => Ok(()),
+        _ => Err(()),
+    }
+}
 
-  afterEach(() => setSignatureRequired(false))
+/// Envoie une trame Close puis ferme, chaque étape bornée par `limit`. Au mieux : si la socket
+/// n'accepte plus d'écriture, rien ne part et la connexion est simplement abandonnée.
+async fn close_with<S>(sink: &mut S, code: CloseCode, reason: &'static str, limit: Duration)
+where
+    S: Sink<Message> + Unpin,
+{
+    if send_within(sink, close_frame(code, reason), limit).await.is_ok() {
+        let _ = tokio::time::timeout(limit, sink.close()).await;
+    }
+}
 
-  describe('checkSignature', () => {
-    it('accepte une signature valide de l auteur', async () => {
-      const { priv, pubBase64 } = await makeKeyPair()
-      const createdAt = new Date()
-      const signature = await signMsg(priv, {
-        id: messageId,
-        channelId,
-        authorId: userId,
-        content: 'Bonjour le canal',
-        createdAt,
-      })
-      getDeviceKeys.mockResolvedValue([pubBase64])
+fn token_matches(a: &str, b: &str) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
 
-      const refusal = await checkSignature({
-        id: messageId,
-        channelId,
-        userId,
-        content: 'Bonjour le canal',
-        createdAt,
-        signature,
-      })
+fn ws_config(cfg: &HubConfig) -> WebSocketConfig {
+    let mut c = WebSocketConfig::default();
+    c.max_message_size = Some(cfg.max_message_bytes);
+    c.max_frame_size = Some(cfg.max_message_bytes);
+    c
+}
 
-      expect(refusal).toBeNull()
-      expect(getDeviceKeys).toHaveBeenCalledWith(userId)
-    })
+async fn refuse<S>(sink: &mut S, reason: &str, limit: Duration)
+where
+    S: Sink<Message> + Unpin,
+{
+    if send_within(sink, text(&ServerFrame::reject(None, reason)), limit)
+        .await
+        .is_ok()
+    {
+        let _ = tokio::time::timeout(limit, sink.close()).await;
+    }
+}
 
-    it('accepte si l une des clés non révoquées de l auteur correspond', async () => {
-      const otherDevice = await makeKeyPair()
-      const signingDevice = await makeKeyPair()
-      const createdAt = new Date()
-      const signature = await signMsg(signingDevice.priv, {
-        id: messageId,
-        channelId,
-        authorId: userId,
-        content: 'Multi-appareil',
-        createdAt,
-      })
-      getDeviceKeys.mockResolvedValue([otherDevice.pubBase64, signingDevice.pubBase64])
+fn hello_out_of_bounds(cfg: &HubConfig, user_id: &str, channels: &[String], known: &[String]) -> bool {
+    user_id.is_empty()
+        || user_id.len() > MAX_ID_LEN
+        || channels.len() > cfg.max_hello_channels
+        || known.len() > cfg.max_known
+        || channels.iter().chain(known.iter()).any(|s| s.len() > MAX_ID_LEN)
+}
 
-      const refusal = await checkSignature({
-        id: messageId,
-        channelId,
-        userId,
-        content: 'Multi-appareil',
-        createdAt,
-        signature,
-      })
+async fn handle(
+    stream: TcpStream,
+    cfg: Arc<HubConfig>,
+    state: Arc<Mutex<State>>,
+    mut shutdown: watch::Receiver<bool>,
+    mut pre: PreHello,
+) {
+    // Un seul délai pour la poignée de main ET le hello : sans lui, une connexion ouverte
+    // qui ne dit rien retiendrait une tâche indéfiniment.
+    let deadline = Instant::now() + cfg.hello_timeout;
 
-      expect(refusal).toBeNull()
-    })
+    let Ok(Ok(ws)) = timeout_at(deadline, accept_async_with_config(stream, Some(ws_config(&cfg)))).await
+    else {
+        return;
+    };
+    let (mut sink, mut incoming) = ws.split();
 
-    it('refuse un mauvais auteur (signature valide pour un autre userId)', async () => {
-      const { priv, pubBase64 } = await makeKeyPair()
-      const createdAt = new Date()
-      // Signé avec authorId = userId, mais vérifié côté serveur avec userId = otherUserId
-      const signature = await signMsg(priv, {
-        id: messageId,
-        channelId,
-        authorId: userId,
-        content: 'Usurpation',
-        createdAt,
-      })
-      getDeviceKeys.mockResolvedValue([pubBase64])
+    let Ok(Some(Ok(Message::Text(raw)))) = timeout_at(deadline, incoming.next()).await else {
+        return;
+    };
 
-      const refusal = await checkSignature({
-        id: messageId,
-        channelId,
-        userId: otherUserId,
-        content: 'Usurpation',
-        createdAt,
-        signature,
-      })
+    let Ok(ClientFrame::Hello {
+        token,
+        user_id,
+        channels,
+        known,
+        ..
+    }) = serde_json::from_str::<ClientFrame>(&raw)
+    else {
+        refuse(&mut sink, "bad_hello", cfg.write_timeout).await;
+        return;
+    };
 
-      expect(refusal).toBe('SIGNATURE_INVALID')
-    })
+    if !token_matches(&token, &cfg.token) {
+        refuse(&mut sink, "bad_token", cfg.write_timeout).await;
+        return;
+    }
+    if hello_out_of_bounds(&cfg, &user_id, &channels, &known) {
+        refuse(&mut sink, "bad_hello", cfg.write_timeout).await;
+        return;
+    }
+    if cfg.host_user_id.as_deref() == Some(user_id.as_str()) {
+        refuse(&mut sink, "author_reserved", cfg.write_timeout).await;
+        return;
+    }
 
-    it('refuse si la signature vient d une autre clé privée', async () => {
-      const attacker = await makeKeyPair()
-      const victim = await makeKeyPair()
-      const createdAt = new Date()
-      const signature = await signMsg(attacker.priv, {
-        id: messageId,
-        channelId,
-        authorId: userId,
-        content: 'Falsifié',
-        createdAt,
-      })
-      getDeviceKeys.mockResolvedValue([victim.pubBase64])
-
-      const refusal = await checkSignature({
-        id: messageId,
-        channelId,
-        userId,
-        content: 'Falsifié',
-        createdAt,
-        signature,
-      })
-
-      expect(refusal).toBe('SIGNATURE_INVALID')
-    })
-
-    it('retourne SIGNATURE_KEY_UNKNOWN si l auteur n a aucune clé enregistrée', async () => {
-      const { priv } = await makeKeyPair()
-      const createdAt = new Date()
-      const signature = await signMsg(priv, {
-        id: messageId,
-        channelId,
-        authorId: userId,
-        content: 'Sans clé en base',
-        createdAt,
-      })
-      getDeviceKeys.mockResolvedValue([])
-
-      const refusal = await checkSignature({
-        id: messageId,
-        channelId,
-        userId,
-        content: 'Sans clé en base',
-        createdAt,
-        signature,
-      })
-
-      expect(refusal).toBe('SIGNATURE_KEY_UNKNOWN')
-    })
-
-    it('refuse une signature fournie sans date déclarée (createdAt absent)', async () => {
-      const { priv } = await makeKeyPair()
-      const signature = await signMsg(priv, {
-        id: messageId,
-        channelId,
-        authorId: userId,
-        content: 'Sans date',
-        createdAt: new Date(),
-      })
-
-      const refusal = await checkSignature({
-        id: messageId,
-        channelId,
-        userId,
-        content: 'Sans date',
-        signature,
-      })
-
-      expect(refusal).toBe('SIGNATURE_INVALID')
-      expect(getDeviceKeys).not.toHaveBeenCalled()
-    })
-
-    it('accepte un message non signé pendant la transition (SIGNATURE_REQUIRED = false)', async () => {
-      const refusal = await checkSignature({
-        id: messageId,
-        channelId,
-        userId,
-        content: 'Message web non signé',
-        createdAt: new Date(),
-      })
-
-      expect(refusal).toBeNull()
-      expect(getDeviceKeys).not.toHaveBeenCalled()
-    })
-
-    describe('altération d un champ signé', () => {
-      // Date fixe : l'altération de date vaut une milliseconde, sans dépendre de l'horloge
-      const createdAt = new Date('2026-12-05T10:00:00.000Z')
-      const original = {
-        id: messageId,
-        channelId,
-        userId,
-        content: 'Contenu d’origine',
-        parentId: parentId as string | null,
-        createdAt,
-      }
-
-      // Chaque champ couvert par la signature : le modifier après coup doit invalider
-      const tampered: Array<[string, Partial<typeof original>]> = [
-        ['le contenu', { content: 'Contenu altéré' }],
-        ['le parent', { parentId: '77777777-7777-4777-8777-777777777777' }],
-        ['le parent retiré', { parentId: null }],
-        ['la date', { createdAt: new Date(createdAt.getTime() + 1) }],
-        ['l id', { id: '88888888-8888-4888-8888-888888888888' }],
-        ['le canal', { channelId: '99999999-9999-4999-8999-999999999999' }],
-      ]
-
-      it('accepte le message intact (témoin des cas suivants)', async () => {
-        const { priv, pubBase64 } = await makeKeyPair()
-        const signature = await signMsg(priv, { ...original, authorId: userId })
-        getDeviceKeys.mockResolvedValue([pubBase64])
-
-        expect(await checkSignature({ ...original, signature })).toBeNull()
-      })
-
-      it.each(tampered)('refuse quand %s est altéré', async (_field, change) => {
-        const { priv, pubBase64 } = await makeKeyPair()
-        const signature = await signMsg(priv, { ...original, authorId: userId })
-        getDeviceKeys.mockResolvedValue([pubBase64])
-
-        const refusal = await checkSignature({ ...original, ...change, signature })
-
-        expect(refusal).toBe('SIGNATURE_INVALID')
-      })
-
-      it('traite un parent absent comme un parent null', async () => {
-        const { priv, pubBase64 } = await makeKeyPair()
-        const root = { ...original, parentId: null }
-        const signature = await signMsg(priv, { ...root, authorId: userId })
-        getDeviceKeys.mockResolvedValue([pubBase64])
-
-        const { parentId: _omitted, ...withoutParent } = root
-
-        expect(await checkSignature({ ...withoutParent, signature })).toBeNull()
-      })
-    })
-
-    describe('clé ou signature mal formée', () => {
-      const createdAt = new Date('2026-12-05T10:00:00.000Z')
-      const fields = { id: messageId, channelId, userId, content: 'Message', createdAt }
-
-      it('refuse sans exception quand la clé enregistrée est mal formée', async () => {
-        const { priv } = await makeKeyPair()
-        const signature = await signMsg(priv, { ...fields, authorId: userId })
-        // Pas du base64, vide, trop courte : aucune ne doit faire lever checkSignature
-        getDeviceKeys.mockResolvedValue(['pas-une-clé!', '', Buffer.from([1, 2, 3]).toString('base64')])
-
-        await expect(checkSignature({ ...fields, signature })).resolves.toBe('SIGNATURE_INVALID')
-      })
-
-      it('une clé mal formée ne masque pas la bonne clé qui la suit', async () => {
-        const { priv, pubBase64 } = await makeKeyPair()
-        const signature = await signMsg(priv, { ...fields, authorId: userId })
-        getDeviceKeys.mockResolvedValue(['pas-une-clé!', pubBase64])
-
-        await expect(checkSignature({ ...fields, signature })).resolves.toBeNull()
-      })
-
-      it('refuse sans exception une signature de longueur inattendue', async () => {
-        const { pubBase64 } = await makeKeyPair()
-        getDeviceKeys.mockResolvedValue([pubBase64])
-
-        await expect(
-          checkSignature({ ...fields, signature: new Uint8Array(10) }),
-        ).resolves.toBe('SIGNATURE_INVALID')
-      })
-    })
-
-    describe('SIGNATURE_REQUIRED = true', () => {
-      const createdAt = new Date('2026-12-05T10:00:00.000Z')
-      const fields = { id: messageId, channelId, userId, content: 'Message', createdAt }
-
-      it('refuse un message sans signature (SIGNATURE_MISSING)', async () => {
-        setSignatureRequired(true)
-
-        const refusal = await checkSignature(fields)
-
-        expect(refusal).toBe('SIGNATURE_MISSING')
-        expect(getDeviceKeys).not.toHaveBeenCalled()
-      })
-
-      it('accepte toujours un message correctement signé', async () => {
-        setSignatureRequired(true)
-        const { priv, pubBase64 } = await makeKeyPair()
-        const signature = await signMsg(priv, { ...fields, authorId: userId })
-        getDeviceKeys.mockResolvedValue([pubBase64])
-
-        expect(await checkSignature({ ...fields, signature })).toBeNull()
-      })
-
-      it('createMessage refuse un nouveau message non signé, sans rien écrire', async () => {
-        setSignatureRequired(true)
-        messageFindFirst.mockResolvedValue(null)
-
-        await expect(createMessage({ ...fields, orgId })).rejects.toMatchObject({
-          constructor: AppError,
-          message: MESSAGE.ERRORS.SIGNATURE_MISSING.error,
-          code: MESSAGE.ERRORS.SIGNATURE_MISSING.code,
+    let allowed: HashSet<String> = channels
+        .into_iter()
+        .filter(|c| match &cfg.members {
+            Some(m) => m.get(c).map_or(false, |users| users.contains(&user_id)),
+            None => true,
         })
-        expect(messageCreateMany).not.toHaveBeenCalled()
-      })
+        .collect();
 
-      it('createMessage laisse passer le rejeu d un message non signé déjà enregistré', async () => {
-        setSignatureRequired(true)
-        messageFindFirst.mockResolvedValue({ createdAt })
+    if allowed.is_empty() {
+        refuse(&mut sink, "not_member", cfg.write_timeout).await;
+        return;
+    }
 
-        const res = await createMessage({ ...fields, orgId })
+    // `max(1)` : une capacité nulle ferait paniquer `mpsc::channel`
+    let (tx, mut rx) = mpsc::channel::<Message>(cfg.out_queue_capacity.max(1));
+    let evict = Arc::new(Notify::new());
+    let known: HashSet<String> = known.into_iter().collect();
 
-        expect(res).toEqual({ id: messageId, created: false, createdAt })
-        expect(messageCreateMany).not.toHaveBeenCalled()
-      })
-    })
+    let (client_id, backlog, omitted, peers) = {
+        let mut s = state.lock().unwrap();
+        pre.release_in(&mut s);
+        s.next_id += 1;
+        let id = s.next_id;
 
-    describe('option required (messages relayés)', () => {
-      it('impose la signature même quand SIGNATURE_REQUIRED est à false', async () => {
-        const fields = { id: messageId, channelId, userId, content: 'Message', createdAt: new Date() }
+        let (backlog, omitted) = {
+            let mut candidates: Vec<(u64, &Envelope)> = Vec::new();
+            for ch in &allowed {
+                if let Some(c) = s.channels.get(ch) {
+                    for mid in &c.order {
+                        if known.contains(mid) {
+                            continue;
+                        }
+                        if let Some(st) = c.by_id.get(mid) {
+                            candidates.push((st.seq, &st.env));
+                        }
+                    }
+                }
+            }
+            select_backlog(candidates, cfg.max_welcome_bytes)
+        };
 
-        expect(MESSAGE.SIGNATURE_REQUIRED).toBe(false)
-        await expect(checkSignature(fields)).resolves.toBeNull()
-        await expect(checkSignature(fields, { required: true })).resolves.toBe('SIGNATURE_MISSING')
-        expect(getDeviceKeys).not.toHaveBeenCalled()
-      })
-    })
-  })
+        s.clients.insert(
+            id,
+            Client {
+                channels: allowed.clone(),
+                tx,
+                evict: evict.clone(),
+            },
+        );
+        let peers = s.clients.len();
+        (id, backlog, omitted, peers)
+    };
 
-  describe('createMessage — appartenance au canal', () => {
-    const fields = { id: messageId, channelId, userId, content: 'Message', createdAt: new Date() }
-
-    it('vérifie l appartenance de la session dans l organisation de la session', async () => {
-      messageCreateMany.mockResolvedValue({ count: 1 })
-
-      await createMessage({ ...fields, orgId })
-
-      expect(isChannelMember).toHaveBeenCalledWith({ channelId, userId, orgId })
-    })
-
-    it('refuse un non-membre (NOT_MEMBER), sans rien écrire', async () => {
-      isChannelMember.mockResolvedValue(false)
-      messageFindFirst.mockResolvedValue(null)
-
-      await expect(createMessage({ ...fields, orgId })).rejects.toMatchObject({
-        constructor: AppError,
-        message: MESSAGE.ERRORS.NOT_MEMBER.error,
-        code: MESSAGE.ERRORS.NOT_MEMBER.code,
-      })
-      expect(getDeviceKeys).not.toHaveBeenCalled()
-      expect(messageCreateMany).not.toHaveBeenCalled()
-    })
-
-    it('laisse passer le rejeu d un message déjà enregistré même si l auteur a quitté le canal', async () => {
-      isChannelMember.mockResolvedValue(false)
-      messageFindFirst.mockResolvedValue({ createdAt: fields.createdAt })
-
-      const res = await createMessage({ ...fields, orgId })
-
-      expect(res).toEqual({ id: messageId, created: false, createdAt: fields.createdAt })
-      expect(messageCreateMany).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('createMessage — rejeu après révocation', () => {
-    it('laisse passer un rejeu déjà enregistré même si l appareil a été révoqué depuis', async () => {
-      const { priv } = await makeKeyPair()
-      const originalCreatedAt = new Date(Date.now() - 60_000)
-      const signature = await signMsg(priv, {
-        id: messageId,
-        channelId,
-        authorId: userId,
-        content: 'Message déjà synchronisé',
-        createdAt: originalCreatedAt,
-      })
-      // Appareil révoqué -> plus aucune clé active en base
-      getDeviceKeys.mockResolvedValue([])
-      // Mais le message existe déjà en base pour cet auteur/canal
-      messageFindFirst.mockResolvedValue({ createdAt: originalCreatedAt })
-
-      const res = await createMessage({
-        id: messageId,
-        channelId,
-        userId,
-        orgId,
-        content: 'Message déjà synchronisé',
-        createdAt: originalCreatedAt,
-        signature,
-      })
-
-      expect(res).toEqual({
-        id: messageId,
-        created: false,
-        createdAt: originalCreatedAt,
-      })
-      expect(messageCreateMany).not.toHaveBeenCalled()
-      expect(invalidateEvent).not.toHaveBeenCalled()
-    })
-
-    it('refuse un nouveau message si l appareil a été révoqué (aucune clé active)', async () => {
-      const { priv } = await makeKeyPair()
-      const createdAt = new Date()
-      const signature = await signMsg(priv, {
-        id: messageId,
-        channelId,
-        authorId: userId,
-        content: 'Nouveau message après révocation',
-        createdAt,
-      })
-      getDeviceKeys.mockResolvedValue([])
-      messageFindFirst.mockResolvedValue(null)
-
-      await expect(
-        createMessage({
-          id: messageId,
-          channelId,
-          userId,
-          orgId,
-          content: 'Nouveau message après révocation',
-          createdAt,
-          signature,
+    if send_within(
+        &mut sink,
+        text(&ServerFrame::Welcome {
+            backlog,
+            peers,
+            omitted,
         }),
-      ).rejects.toMatchObject({
-        constructor: AppError,
-        message: MESSAGE.ERRORS.SIGNATURE_KEY_UNKNOWN.error,
-        code: MESSAGE.ERRORS.SIGNATURE_KEY_UNKNOWN.code,
-      })
-      expect(messageCreateMany).not.toHaveBeenCalled()
+        cfg.write_timeout,
+    )
+    .await
+    .is_err()
+    {
+        state.lock().unwrap().clients.remove(&client_id);
+        return;
+    }
+
+    let mut bucket = Bucket::new(cfg.rate_burst, cfg.rate_per_sec, Instant::now());
+    let mut strikes: u32 = 0;
+
+    // Inactivité : poussé à chaque trame reçue. Ne démarre qu'après le `hello`, qui a déjà
+    // son propre délai.
+    let idle = tokio::time::sleep(cfg.idle_timeout);
+    tokio::pin!(idle);
+
+    loop {
+        // `biased` : l'ordre ci-dessous est l'ordre de priorité. L'arrêt et l'éviction passent
+        // avant la file de sortie (sinon une file pleine masquerait le signal), la file avant
+        // les trames entrantes (elle est bornée, donc ne peut pas affamer le reste).
+        tokio::select! {
+            biased;
+            _ = shutdown.changed() => {
+                close_with(&mut sink, CloseCode::Away, "relay_stopped", cfg.write_timeout).await;
+                break;
+            }
+            _ = evict.notified() => {
+                // Déjà retiré de `clients` par `store_and_fan_out` : la file est abandonnée,
+                // le client rattrape par `known` à sa reconnexion.
+                close_with(&mut sink, CloseCode::Again, "slow_consumer", cfg.write_timeout).await;
+                break;
+            }
+            _ = &mut idle => {
+                close_with(&mut sink, CloseCode::Policy, "idle_timeout", cfg.write_timeout).await;
+                break;
+            }
+            out = rx.recv() => match out {
+                Some(out) => {
+                    if send_within(&mut sink, out, cfg.write_timeout).await.is_err() {
+                        break;
+                    }
+                }
+                None => break,
+            },
+            frame = incoming.next() => {
+                // Toute trame reçue prouve que le client est vivant
+                if matches!(frame, Some(Ok(_))) {
+                    idle.as_mut().reset(Instant::now() + cfg.idle_timeout);
+                }
+                match frame {
+                    Some(Ok(Message::Text(raw))) => {
+                        let limited = bucket.take(Instant::now()).err();
+                        let reply = match (serde_json::from_str::<ClientFrame>(&raw), limited) {
+                            (Ok(ClientFrame::Msg { env }), Some(ms)) => ServerFrame::Reject {
+                                id: Some(env.id),
+                                reason: "rate_limited".into(),
+                                retry_after_ms: Some(ms),
+                            },
+                            (_, Some(ms)) => ServerFrame::Reject {
+                                id: None,
+                                reason: "rate_limited".into(),
+                                retry_after_ms: Some(ms),
+                            },
+                            (Ok(ClientFrame::Msg { env }), None) => {
+                                ingest(&state, &cfg, client_id, &user_id, &allowed, env)
+                            }
+                            (Ok(ClientFrame::Ping), None) => ServerFrame::Pong,
+                            (_, None) => ServerFrame::reject(None, "bad_frame"),
+                        };
+
+                        let throttled = matches!(
+                            &reply,
+                            ServerFrame::Reject { reason, .. } if reason.as_str() == "rate_limited"
+                        );
+                        strikes = if throttled { strikes + 1 } else { 0 };
+
+                        if send_within(&mut sink, text(&reply), cfg.write_timeout).await.is_err() {
+                            break;
+                        }
+                        if strikes > cfg.max_strikes {
+                            close_with(&mut sink, CloseCode::Policy, "rate_limited", cfg.write_timeout).await;
+                            break;
+                        }
+                    }
+                    Some(Ok(Message::Binary(_))) => {
+                        // Aucun usage prévu : on ne répond pas, mais on compte pour que
+                        // l'inondation de trames binaires soit coupée comme les autres.
+                        if bucket.take(Instant::now()).is_err() {
+                            strikes += 1;
+                            if strikes > cfg.max_strikes {
+                                close_with(&mut sink, CloseCode::Policy, "rate_limited", cfg.write_timeout).await;
+                                break;
+                            }
+                        }
+                    }
+                    Some(Ok(Message::Ping(p))) => {
+                        if send_within(&mut sink, Message::Pong(p), cfg.write_timeout).await.is_err() {
+                            break;
+                        }
+                    }
+                    Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    // No-op si le client a déjà été évincé par `store_and_fan_out`
+    state.lock().unwrap().clients.remove(&client_id);
+}
+
+/// D'où vient un message qui entre dans le relais.
+enum Origin {
+    /// Un client réseau, sous l'identité déclarée à son `hello`.
+    Client(u64),
+    /// L'hôte, sous son identité (`post_as_host`).
+    Host,
+    /// Le pont : message d'un AUTRE auteur, descendu du serveur central (`post_relayed`).
+    Bridge,
+}
+
+fn check_shape(env: &Envelope) -> Result<(), &'static str> {
+    if env.v != 1 {
+        return Err("bad_version");
+    }
+    if env.id.is_empty()
+        || env.id.len() > MAX_ID_LEN
+        || env.parent_id.as_deref().map_or(false, |p| p.len() > MAX_ID_LEN)
+    {
+        return Err("bad_id");
+    }
+    if env.channel_id.is_empty() || env.channel_id.len() > MAX_ID_LEN {
+        return Err("bad_channel");
+    }
+    Ok(())
+}
+
+/// Auteur d'un message relayé : seule borne possible, puisqu'il ne se compare ni au `hello`
+/// ni à l'hôte (les autres entrées le comparent à une identité déjà bornée).
+fn check_author(env: &Envelope) -> Result<(), &'static str> {
+    if env.author_id.is_empty() || env.author_id.len() > MAX_ID_LEN {
+        return Err("bad_author");
+    }
+    Ok(())
+}
+
+fn check_content(cfg: &HubConfig, env: &Envelope) -> Result<(), &'static str> {
+    let len = env.content.chars().count();
+    if env.content.trim().is_empty() || len > cfg.max_content_len {
+        return Err("bad_content");
+    }
+    Ok(())
+}
+
+/// Entrée d'un message venu du réseau. Ordre des contrôles : forme, canal, identité, contenu.
+fn ingest(
+    state: &Mutex<State>,
+    cfg: &HubConfig,
+    client_id: u64,
+    user_id: &str,
+    allowed: &HashSet<String>,
+    env: Envelope,
+) -> ServerFrame {
+    let id = env.id.clone();
+    let refuse = |reason: &'static str| ServerFrame::reject(Some(id.clone()), reason);
+
+    if let Err(r) = check_shape(&env) {
+        return refuse(r);
+    }
+    if !allowed.contains(&env.channel_id) {
+        return refuse("not_member");
+    }
+    if cfg.host_user_id.as_deref() == Some(env.author_id.as_str()) {
+        return refuse("author_reserved");
+    }
+    // Compare à l'identité DÉCLARÉE au hello : empêche l'incohérence, pas l'usurpation.
+    if env.author_id != user_id {
+        return refuse("author_mismatch");
+    }
+    if let Err(r) = check_content(cfg, &env) {
+        return refuse(r);
+    }
+
+    match store_and_fan_out(state, cfg, &Origin::Client(client_id), env) {
+        Ok(created) => ServerFrame::Ack {
+            id: id.clone(),
+            dup: !created,
+        },
+        Err(r) => refuse(r),
+    }
+}
+
+/// Garde le message et le relaie. Ok(true) = nouveau, Ok(false) = doublon (rien n'est rediffusé).
+/// Un client dont la file est pleine est évincé : retiré de `clients` sur-le-champ (mémoire
+/// bornée, `peer_count` juste) et prévenu par `evict` pour que sa tâche tente un Close.
+fn store_and_fan_out(
+    state: &Mutex<State>,
+    cfg: &HubConfig,
+    origin: &Origin,
+    env: Envelope,
+) -> Result<bool, &'static str> {
+    let mut guard = state.lock().unwrap();
+    let s = &mut *guard; // références disjointes sur les champs (canal et compteur)
+
+    if !s.channels.contains_key(&env.channel_id) && s.channels.len() >= cfg.max_channels {
+        return Err("channel_limit");
+    }
+    let channel = s.channels.entry(env.channel_id.clone()).or_default();
+    if channel.by_id.contains_key(&env.id) {
+        return Ok(false);
+    }
+
+    let seq = s.next_seq;
+    s.next_seq += 1;
+    channel.order.push_back(env.id.clone());
+    channel.by_id.insert(
+        env.id.clone(),
+        Stored {
+            seq,
+            env: env.clone(),
+        },
+    );
+    while channel.order.len() > cfg.max_backlog {
+        if let Some(old) = channel.order.pop_front() {
+            channel.by_id.remove(&old);
+        }
+    }
+
+    let out = text(&ServerFrame::Msg { env: env.clone() });
+    // Seul l'émetteur réseau est exclu de la diffusion : l'hôte et le pont ne sont pas des clients
+    let skip = match origin {
+        Origin::Client(id) => Some(*id),
+        Origin::Host | Origin::Bridge => None,
+    };
+
+    // On ne peut pas retirer de `clients` pendant qu'on l'itère : on collecte, on retire après
+    let mut evicted: Vec<u64> = Vec::new();
+    for (id, client) in s.clients.iter() {
+        if Some(*id) != skip && client.channels.contains(&env.channel_id) {
+            match client.tx.try_send(out.clone()) {
+                Ok(()) => {}
+                Err(TrySendError::Full(_)) => {
+                    client.evict.notify_one();
+                    evicted.push(*id);
+                }
+                // La tâche du client est déjà terminée : juste nettoyer
+                Err(TrySendError::Closed(_)) => evicted.push(*id),
+            }
+        }
+    }
+    for id in evicted {
+        s.clients.remove(&id);
+    }
+
+    // L'hôte reçoit ce que disent les autres ; ses propres messages ne lui reviennent pas, ni
+    // ceux que le pont vient de descendre (il les remonterait au serveur : boucle).
+    if matches!(origin, Origin::Client(_)) {
+        let _ = s.events.send(env);
+    }
+    Ok(true)
+}
+```
+
+```rust
+//crates\chat\relay\src\host.rs
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize, Serializer};
+use tokio::sync::broadcast;
+
+use crate::hub::{start, HubConfig, HubHandle, StartError};
+use crate::protocol::Envelope;
+
+/// Paramètres de l'hôte. Aucune notion métier : le profil (classe, salle, DM) les calcule en amont.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HostOptions {
+    pub token: String,
+    pub host_user_id: Option<String>,
+    pub members: Option<HashMap<String, Vec<String>>>,
+    /// 0 = port libre
+    pub port: u16,
+    /// Défaut 0.0.0.0 : les autres appareils doivent pouvoir joindre l'hôte
+    pub bind: Option<String>,
+    pub max_connections: Option<usize>,
+    pub max_pending_hello: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Running {
+    pub host: String,
+    pub port: u16,
+}
+
+#[derive(Debug)]
+pub enum HostError {
+    AlreadyStarted,
+    NotRunning,
+    HostNotInMembers(String),
+    BadOptions(String),
+    Start(StartError),
+    /// Refus de `post_as_host` ou de `post_relayed` : la raison du relais (`not_member`,
+    /// `bad_content`, `bad_author`, `no_host`…)
+    Rejected(&'static str),
+}
+
+impl HostError {
+    /// Code stable lisible par machine, identique à `RelayHostError` côté TypeScript.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::AlreadyStarted => "AlreadyStarted",
+            Self::NotRunning => "NotRunning",
+            Self::HostNotInMembers(_) => "HostNotInMembers",
+            Self::BadOptions(_) => "BadOptions",
+            Self::Start(StartError::PortInUse { .. }) => "PortInUse",
+            Self::Start(StartError::PermissionDenied { .. }) => "PermissionDenied",
+            Self::Start(StartError::AddressNotAvailable { .. }) => "AddressNotAvailable",
+            Self::Start(StartError::Io(_)) => "StartFailed",
+            Self::Rejected(reason) => reason,
+        }
+    }
+}
+
+impl fmt::Display for HostError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::AlreadyStarted => write!(f, "Un serveur local est déjà ouvert."),
+            Self::NotRunning => write!(f, "Aucun serveur local n'est ouvert."),
+            Self::HostNotInMembers(h) => write!(f, "L'hôte « {h} » ne figure dans aucun canal autorisé."),
+            Self::BadOptions(m) => write!(f, "Paramètres invalides : {m}"),
+            Self::Start(e) => write!(f, "{e}"),
+            Self::Rejected(r) => write!(f, "Message refusé : {r}"),
+        }
+    }
+}
+
+impl std::error::Error for HostError {}
+
+/// Forme transmise à l'interface : `{ code, message }`.
+impl Serialize for HostError {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        #[derive(Serialize)]
+        struct Dto {
+            code: &'static str,
+            message: String,
+        }
+        Dto {
+            code: self.code(),
+            message: self.to_string(),
+        }
+        .serialize(s)
+    }
+}
+
+struct Active {
+    handle: HubHandle,
+    running: Running,
+}
+
+/// Un seul relais à la fois. `start` et `stop` sont sérialisés (`lifecycle`) : deux `start`
+/// simultanés n'en laissent passer qu'un, et `stop` attend la fin d'un `start` en cours.
+/// `post`, `post_relayed`, `snapshot` et `subscribe` sont synchrones et ne prennent que le
+/// verrou d'état.
+#[derive(Default)]
+pub struct HostService {
+    lifecycle: tokio::sync::Mutex<()>,
+    active: Mutex<Option<Active>>,
+}
+
+fn validate(o: &HostOptions) -> Result<(), HostError> {
+    let bad = |m: &str| HostError::BadOptions(m.into());
+    if o.token.is_empty() {
+        return Err(bad("jeton vide"));
+    }
+    if o.max_connections == Some(0) {
+        return Err(bad("max_connections doit être >= 1"));
+    }
+    if o.max_pending_hello == Some(0) {
+        return Err(bad("max_pending_hello doit être >= 1"));
+    }
+    if o.host_user_id.as_deref() == Some("") {
+        return Err(bad("identifiant d'hôte vide"));
+    }
+    // Refus avant lancement : sinon chaque `post` échouerait plus tard en `not_member`
+    if let (Some(host), Some(members)) = (&o.host_user_id, &o.members) {
+        if !members.values().any(|users| users.contains(host)) {
+            return Err(HostError::HostNotInMembers(host.clone()));
+        }
+    }
+    Ok(())
+}
+
+impl HostService {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub async fn start(&self, o: HostOptions) -> Result<Running, HostError> {
+        let _life = self.lifecycle.lock().await;
+        if self.active.lock().unwrap().is_some() {
+            return Err(HostError::AlreadyStarted);
+        }
+        validate(&o)?;
+
+        let HostOptions {
+            token,
+            host_user_id,
+            members,
+            port,
+            bind,
+            max_connections,
+            max_pending_hello,
+        } = o;
+
+        let mut cfg = HubConfig::new(token);
+        cfg.host_user_id = host_user_id;
+        cfg.members = members.map(|m| {
+            m.into_iter()
+                .map(|(channel, users)| (channel, users.into_iter().collect::<HashSet<_>>()))
+                .collect()
+        });
+        if let Some(n) = max_connections {
+            cfg.max_connections = n;
+        }
+        if let Some(n) = max_pending_hello {
+            cfg.max_pending_hello = n;
+        }
+
+        let bind = bind.unwrap_or_else(|| "0.0.0.0".into());
+        let handle = start(cfg, &format!("{bind}:{port}"))
+            .await
+            .map_err(HostError::Start)?;
+
+        let running = Running {
+            host: handle.addr.ip().to_string(),
+            port: handle.addr.port(),
+        };
+        *self.active.lock().unwrap() = Some(Active {
+            handle,
+            running: running.clone(),
+        });
+        Ok(running)
+    }
+
+    /// Idempotent : sans effet si rien n'est ouvert. Rend le port avant de retourner.
+    pub async fn stop(&self) {
+        let _life = self.lifecycle.lock().await;
+        let active = self.active.lock().unwrap().take();
+        if let Some(a) = active {
+            a.handle.stop().await;
+        }
+    }
+
+    pub fn current(&self) -> Option<Running> {
+        self.active.lock().unwrap().as_ref().map(|a| a.running.clone())
+    }
+
+    fn with<T>(&self, f: impl FnOnce(&HubHandle) -> T) -> Result<T, HostError> {
+        let guard = self.active.lock().unwrap();
+        guard
+            .as_ref()
+            .map(|a| f(&a.handle))
+            .ok_or(HostError::NotRunning)
+    }
+
+    /// Ok(true) = nouveau message, Ok(false) = déjà connu.
+    pub fn post(&self, env: Envelope) -> Result<bool, HostError> {
+        self.with(|h| h.post_as_host(env))?.map_err(HostError::Rejected)
+    }
+
+    /// Message d'un AUTRE auteur que le pont fait descendre du serveur central : inséré et
+    /// rediffusé aux clients du canal, jamais rendu par `subscribe` (voir `HubHandle::post_relayed`).
+    /// Ok(true) = nouveau message, Ok(false) = déjà connu.
+    pub fn post_relayed(&self, env: Envelope) -> Result<bool, HostError> {
+        self.with(|h| h.post_relayed(env))?.map_err(HostError::Rejected)
+    }
+
+    pub fn snapshot(&self) -> Result<Vec<Envelope>, HostError> {
+        self.with(|h| h.snapshot())
+    }
+
+    /// Nombre d'appareils connectés au relais. L'hôte n'est pas un client : il passe par
+    /// l'API locale et n'est pas compté.
+    pub fn peer_count(&self) -> Result<usize, HostError> {
+        self.with(|h| h.peer_count())
+    }
+
+    /// Messages acceptés depuis le réseau (jamais ceux de l'hôte, ni ceux du pont).
+    /// Se ferme (`Closed`) à l'arrêt.
+    pub fn subscribe(&self) -> Result<broadcast::Receiver<Envelope>, HostError> {
+        self.with(|h| h.subscribe())
+    }
+}
+```
+
+```rust
+//crates\chat\relay\tests\relayed.rs
+use std::collections::HashMap;
+use std::time::Duration;
+
+use chat_relay::{Envelope, HostOptions, HostService, Running};
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{json, Value};
+use tokio::net::TcpStream;
+use tokio::sync::broadcast::error::TryRecvError;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
+
+// Messages d'autres auteurs que le pont fait descendre du serveur central (`post_relayed`).
+
+type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
+
+fn opts() -> HostOptions {
+    HostOptions {
+        token: "tok".into(),
+        bind: Some("127.0.0.1".into()),
+        host_user_id: Some("prof".into()),
+        ..Default::default()
+    }
+}
+
+fn env(id: &str, channel: &str, author: &str) -> Envelope {
+    Envelope {
+        v: 1,
+        id: id.into(),
+        channel_id: channel.into(),
+        author_id: author.into(),
+        author_name: None,
+        content: "salut".into(),
+        parent_id: None,
+        created_at: "2026-12-05T10:00:00.000Z".into(),
+        sig: None,
+    }
+}
+
+fn members(pairs: &[(&str, &[&str])]) -> HashMap<String, Vec<String>> {
+    pairs
+        .iter()
+        .map(|(c, us)| (c.to_string(), us.iter().map(|u| u.to_string()).collect()))
+        .collect()
+}
+
+async fn send(ws: &mut Ws, v: Value) {
+    ws.send(Message::Text(v.to_string())).await.unwrap();
+}
+
+async fn next(ws: &mut Ws) -> Value {
+    loop {
+        let m = tokio::time::timeout(Duration::from_secs(3), ws.next())
+            .await
+            .expect("délai")
+            .expect("flux fermé")
+            .expect("erreur de socket");
+        if let Message::Text(t) = m {
+            return serde_json::from_str(&t).unwrap();
+        }
+    }
+}
+
+/// Rien ne arrive pendant un court délai
+async fn silent(ws: &mut Ws) -> bool {
+    tokio::time::timeout(Duration::from_millis(300), ws.next())
+        .await
+        .is_err()
+}
+
+async fn connect(run: &Running) -> Ws {
+    let url = format!("ws://127.0.0.1:{}", run.port);
+    tokio::time::timeout(Duration::from_secs(3), connect_async(url.as_str()))
+        .await
+        .expect("délai de connexion")
+        .expect("connexion")
+        .0
+}
+
+/// Ouvre une connexion, dit bonjour, rend la socket ET le `welcome`
+async fn join_with_welcome(run: &Running, user: &str, channels: &[&str]) -> (Ws, Value) {
+    let mut ws = connect(run).await;
+    send(
+        &mut ws,
+        json!({"t":"hello","token":"tok","userId":user,"channels":channels,"known":[]}),
+    )
+    .await;
+    let welcome = next(&mut ws).await;
+    assert_eq!(welcome["t"], "welcome", "{welcome}");
+    (ws, welcome)
+}
+
+async fn join(run: &Running, user: &str, channels: &[&str]) -> Ws {
+    join_with_welcome(run, user, channels).await.0
+}
+
+#[tokio::test]
+async fn un_message_d_un_autre_auteur_est_insere_et_diffuse_aux_clients_du_canal() {
+    let host = HostService::new();
+    let run = host.start(opts()).await.unwrap();
+    let mut a = join(&run, "a", &["c1"]).await;
+    let mut b = join(&run, "b", &["c2"]).await;
+
+    assert!(host.post_relayed(env("r1", "c1", "autre-lan")).unwrap());
+
+    let m = next(&mut a).await;
+    assert_eq!(m["t"], "msg");
+    assert_eq!(m["env"]["id"], "r1");
+    assert_eq!(m["env"]["authorId"], "autre-lan", "l'auteur reste celui du message");
+    assert!(silent(&mut b).await, "un client d'un autre canal ne reçoit rien");
+    host.stop().await;
+}
+
+#[tokio::test]
+async fn le_message_relaye_n_est_pas_emis_sur_subscribe() {
+    let host = HostService::new();
+    let run = host.start(opts()).await.unwrap();
+    let mut rx = host.subscribe().unwrap();
+    let mut a = join(&run, "a", &["c1"]).await;
+
+    assert!(host.post_relayed(env("r1", "c1", "autre-lan")).unwrap());
+    assert_eq!(next(&mut a).await["env"]["id"], "r1");
+
+    // Un message réseau, lui, est bien rendu à l'hôte : le premier reçu est donc le sien
+    send(
+        &mut a,
+        json!({"t":"msg","env":{"v":1,"id":"a1","channelId":"c1","authorId":"a","content":"salut","createdAt":"2026-12-05T10:00:00.000Z"}}),
+    )
+    .await;
+    assert_eq!(next(&mut a).await["t"], "ack");
+    let got = tokio::time::timeout(Duration::from_secs(3), rx.recv())
+        .await
+        .expect("délai")
+        .unwrap();
+    assert_eq!(got.id, "a1");
+    assert!(matches!(rx.try_recv(), Err(TryRecvError::Empty)), "r1 n'a jamais été émis");
+    host.stop().await;
+}
+
+#[tokio::test]
+async fn un_doublon_n_est_ni_reinsere_ni_rediffuse() {
+    let host = HostService::new();
+    let run = host.start(opts()).await.unwrap();
+    let mut a = join(&run, "a", &["c1"]).await;
+
+    assert!(host.post_relayed(env("r1", "c1", "autre-lan")).unwrap());
+    assert!(!host.post_relayed(env("r1", "c1", "autre-lan")).unwrap(), "doublon : Ok(false)");
+
+    assert_eq!(next(&mut a).await["env"]["id"], "r1");
+    assert!(silent(&mut a).await, "le doublon n'est pas rediffusé");
+    assert_eq!(host.snapshot().unwrap().len(), 1);
+    host.stop().await;
+}
+
+#[tokio::test]
+async fn un_nouvel_arrivant_recoit_le_message_relaye_dans_son_welcome() {
+    let host = HostService::new();
+    let run = host.start(opts()).await.unwrap();
+    assert!(host.post_relayed(env("r1", "c1", "autre-lan")).unwrap());
+
+    let (_a, welcome) = join_with_welcome(&run, "a", &["c1"]).await;
+
+    let ids: Vec<&str> = welcome["backlog"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, vec!["r1"]);
+    host.stop().await;
+}
+
+#[tokio::test]
+async fn canal_hors_members_refuse_mais_auteur_hors_members_accepte() {
+    let host = HostService::new();
+    host.start(HostOptions {
+        members: Some(members(&[("c1", &["prof", "a"])])),
+        ..opts()
     })
+    .await
+    .unwrap();
 
-    it('stocke la signature vérifiée pour un nouveau message valide', async () => {
-      const { priv, pubBase64 } = await makeKeyPair()
-      const createdAt = new Date()
-      const signature = await signMsg(priv, {
-        id: messageId,
-        channelId,
-        authorId: userId,
-        content: 'Message signé',
-        createdAt,
-      })
-      getDeviceKeys.mockResolvedValue([pubBase64])
-      messageCreateMany.mockResolvedValue({ count: 1 })
+    // Le canal doit être connu du salon...
+    assert_eq!(host.post_relayed(env("r1", "c2", "autre-lan")).unwrap_err().code(), "not_member");
+    // ... mais l'auteur, venu d'un autre réseau, n'a pas à figurer dans `members`
+    assert!(host.post_relayed(env("r2", "c1", "autre-lan")).unwrap());
+    host.stop().await;
+}
 
-      const res = await createMessage({
-        id: messageId,
-        channelId,
-        userId,
-        orgId,
-        content: 'Message signé',
-        createdAt,
-        signature,
-      })
+#[tokio::test]
+async fn auteur_vide_ou_trop_long_refuse_bad_author() {
+    let host = HostService::new();
+    host.start(opts()).await.unwrap();
 
-      expect(res).toEqual({
-        id: messageId,
-        created: true,
-        createdAt,
-      })
-      expect(messageCreateMany).toHaveBeenCalledWith({
-        data: [expect.objectContaining({ id: messageId, signature })],
-        skipDuplicates: true,
-      })
-      expect(invalidateEvent).toHaveBeenCalledWith('MESSAGE_CREATED', orgId, channelId)
+    assert_eq!(host.post_relayed(env("r1", "c1", "")).unwrap_err().code(), "bad_author");
+    assert_eq!(
+        host.post_relayed(env("r2", "c1", &"x".repeat(65))).unwrap_err().code(),
+        "bad_author"
+    );
+    assert!(host.post_relayed(env("r3", "c1", &"x".repeat(64))).unwrap(), "64 caractères : accepté");
+    host.stop().await;
+}
+
+#[tokio::test]
+async fn forme_et_contenu_sont_controles_comme_pour_l_hote() {
+    let host = HostService::new();
+    host.start(opts()).await.unwrap();
+
+    let mut bad_version = env("r1", "c1", "autre-lan");
+    bad_version.v = 2;
+    assert_eq!(host.post_relayed(bad_version).unwrap_err().code(), "bad_version");
+
+    assert_eq!(host.post_relayed(env("", "c1", "autre-lan")).unwrap_err().code(), "bad_id");
+    assert_eq!(host.post_relayed(env("r2", "", "autre-lan")).unwrap_err().code(), "bad_channel");
+
+    let mut blank = env("r3", "c1", "autre-lan");
+    blank.content = "   ".into();
+    assert_eq!(host.post_relayed(blank).unwrap_err().code(), "bad_content");
+
+    let mut long = env("r4", "c1", "autre-lan");
+    long.content = "x".repeat(4001);
+    assert_eq!(host.post_relayed(long).unwrap_err().code(), "bad_content");
+
+    assert!(host.snapshot().unwrap().is_empty(), "rien n'a été gardé");
+    host.stop().await;
+}
+
+#[tokio::test]
+async fn un_message_de_l_hote_revenu_du_serveur_est_dedoublonne() {
+    let host = HostService::new();
+    host.start(opts()).await.unwrap();
+
+    assert!(host.post(env("h1", "c1", "prof")).unwrap());
+    // Même id : l'écho de son propre message, renvoyé par le serveur
+    assert!(!host.post_relayed(env("h1", "c1", "prof")).unwrap());
+    // Un autre appareil de l'hôte : nouveau message, accepté
+    assert!(host.post_relayed(env("h2", "c1", "prof")).unwrap());
+    assert_eq!(host.snapshot().unwrap().len(), 2);
+    host.stop().await;
+}
+
+#[tokio::test]
+async fn un_client_reseau_ne_peut_toujours_pas_changer_d_auteur() {
+    let host = HostService::new();
+    let run = host.start(opts()).await.unwrap();
+    let mut a = join(&run, "a", &["c1"]).await;
+
+    send(
+        &mut a,
+        json!({"t":"msg","env":{"v":1,"id":"x1","channelId":"c1","authorId":"autre-lan","content":"salut","createdAt":"2026-12-05T10:00:00.000Z"}}),
+    )
+    .await;
+
+    let reply = next(&mut a).await;
+    assert_eq!(reply["t"], "reject");
+    assert_eq!(reply["reason"], "author_mismatch");
+    host.stop().await;
+}
+
+#[tokio::test]
+async fn sans_relais_ouvert_le_refus_est_not_running() {
+    let host = HostService::new();
+    assert_eq!(host.post_relayed(env("r1", "c1", "autre-lan")).unwrap_err().code(), "NotRunning");
+}
+```
+
+```rust
+//apps\chat\src-tauri\src\lib.rs
+mod keepalive;
+mod lan;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        // Client WebSocket natif du LAN (adaptateur createTauriWebSocketCtor côté interface)
+        .plugin(tauri_plugin_websocket::init())
+        // Service de premier plan Android qui garde le relais en vie (sans effet sur bureau)
+        .plugin(keepalive::init())
+        .manage(lan::LanState::default())
+        .invoke_handler(tauri::generate_handler![
+            lan::lan_host_start,
+            lan::lan_host_stop,
+            lan::lan_host_current,
+            lan::lan_host_post,
+            lan::lan_host_post_relayed,
+            lan::lan_host_snapshot,
+            lan::lan_host_peers,
+            lan::lan_discover_start,
+            lan::lan_discover_stop,
+            lan::lan_keepalive_status,
+            lan::lan_open_battery_settings,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Attendancy Chat");
+}
+```
+
+```rust
+//apps\chat\src-tauri\src\lan.rs
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+use crate::keepalive::{KeepAlive, KeepAliveStatus};
+use chat_relay::{
+    beacon_targets, bind_listener, is_pairable, pick_addresses, run_announcer, run_listener, Beacon,
+    Envelope, HostError, HostOptions, HostService, Iface, NetIface, ANNOUNCE_INTERVAL, BEACON_PORT, ROOM_TTL,
+};
+use serde::{Deserialize, Serialize, Serializer};
+use tauri::async_runtime::JoinHandle;
+use tauri::{AppHandle, Emitter, State};
+use tokio::sync::broadcast::{self, error::RecvError};
+
+// Noms d'événements : identiques côté interface (src/native/host.ts et discovery.ts)
+const EVENT_MESSAGE: &str = "lan-host-message";
+const EVENT_RESYNC: &str = "lan-host-resync";
+const EVENT_ROOMS: &str = "lan-rooms";
+
+/// Session en cours : le jeton et l'identifiant de séance (pour `lan_host_current`, afin que le
+/// lien et le QR restent identiques tant que le relais reste ouvert), la tâche qui relaie les
+/// messages du réseau vers l'interface, et celle qui annonce le salon sur le réseau (balise UDP).
+struct Session {
+    token: String,
+    session_id: String,
+    pump: JoinHandle<()>,
+    beacon: Option<JoinHandle<()>>,
+}
+
+impl Session {
+    fn stop_tasks(&self) {
+        self.pump.abort();
+        if let Some(beacon) = &self.beacon {
+            beacon.abort();
+        }
+    }
+}
+
+/// État géré par Tauri : le service d'hébergement (un seul relais à la fois), sa session, et
+/// l'écoute des salons annoncés par les autres appareils (côté invité, une seule à la fois).
+#[derive(Default)]
+pub struct LanState {
+    service: HostService,
+    session: Mutex<Option<Session>>,
+    discover: Mutex<Option<JoinHandle<()>>>,
+}
+
+/// Erreur transmise à l'interface sous la forme `{ code, message }`.
+#[derive(Debug)]
+pub enum LanError {
+    Host(HostError),
+    /// Aucune adresse joignable par les autres appareils : le code d'appairage serait inutilisable
+    NoAddress,
+    /// Écoute des salons impossible (port UDP déjà pris, réseau indisponible...)
+    Discover(String),
+    KeepAlive(String),
+}
+
+impl From<HostError> for LanError {
+    fn from(e: HostError) -> Self {
+        Self::Host(e)
+    }
+}
+
+impl LanError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Host(e) => e.code(),
+            Self::NoAddress => "NoAddress",
+            Self::Discover(_) => "DiscoverUnavailable",
+            Self::KeepAlive(_) => "KeepAliveUnavailable",
+        }
+    }
+
+    fn message(&self) -> String {
+        match self {
+            Self::Host(e) => e.to_string(),
+            Self::NoAddress => {
+                "Aucune adresse réseau locale : connectez l'appareil à un réseau Wi-Fi ou activez le partage de connexion."
+                    .into()
+            }
+            Self::Discover(e) => format!("L'écoute des salons du réseau est indisponible : {e}"),
+            Self::KeepAlive(e) => format!("Le service de maintien Android est indisponible : {e}"),
+        }
+    }
+}
+
+impl From<String> for LanError {
+    fn from(e: String) -> Self {
+        Self::KeepAlive(e)
+    }
+}
+
+impl Serialize for LanError {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        #[derive(Serialize)]
+        struct Dto {
+            code: &'static str,
+            message: String,
+        }
+        Dto {
+            code: self.code(),
+            message: self.message(),
+        }
+        .serialize(s)
+    }
+}
+
+/// Annonce du salon sur le réseau : le nom affiché et l'identifiant du salon. Absente = aucune
+/// balise (séance ouverte depuis /local : on y passe par le QR, pas par la découverte).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnnounceArgs {
+    name: String,
+    room: String,
+}
+
+/// Options reçues de l'interface (HubStartOptions). `bind` n'y figure pas : toujours 0.0.0.0,
+/// les autres appareils doivent pouvoir joindre l'hôte.
+/// `session_id` naît à l'ouverture avec le jeton ; le relais n'en a pas besoin, il est seulement
+/// gardé pour être rendu par `lan_host_current`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartArgs {
+    token: String,
+    session_id: String,
+    port: Option<u16>,
+    host_user_id: Option<String>,
+    members: Option<HashMap<String, Vec<String>>>,
+    max_connections: Option<usize>,
+    max_pending_hello: Option<usize>,
+    announce: Option<AnnounceArgs>,
+}
+
+impl From<StartArgs> for HostOptions {
+    fn from(a: StartArgs) -> Self {
+        HostOptions {
+            token: a.token,
+            host_user_id: a.host_user_id,
+            members: a.members,
+            port: a.port.unwrap_or(0),
+            bind: None,
+            max_connections: a.max_connections,
+            max_pending_hello: a.max_pending_hello,
+        }
+    }
+}
+
+/// `host` = la meilleure adresse ; `addresses` = tous les choix, la meilleure en premier.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartInfo {
+    host: String,
+    port: u16,
+    addresses: Vec<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrentInfo {
+    host: String,
+    port: u16,
+    token: String,
+    session_id: String,
+    addresses: Vec<String>,
+}
+
+/// Interfaces IPv4 de l'appareil, relues à chaque appel : le réseau peut changer entre deux
+/// (Wi-Fi perdu, partage de connexion activé).
+fn local_ifaces() -> Vec<NetIface> {
+    if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|i| match i.addr {
+            if_addrs::IfAddr::V4(v4) => Some(NetIface {
+                name: i.name,
+                ip: v4.ip,
+                netmask: v4.netmask,
+            }),
+            if_addrs::IfAddr::V6(_) => None,
+        })
+        .collect()
+}
+
+/// Adresses à publier (lien, QR, saisie manuelle), la meilleure d'abord
+fn local_addresses() -> Vec<String> {
+    let ifaces: Vec<Iface> = local_ifaces()
+        .into_iter()
+        .map(|i| Iface {
+            name: i.name,
+            ip: i.ip,
+        })
+        .collect();
+    pick_addresses(&ifaces)
+        .into_iter()
+        .map(|c| c.ip.to_string())
+        .collect()
+}
+
+/// Relaie les messages acceptés depuis le réseau vers l'interface. Un récepteur en retard
+/// (`Lagged`) a perdu des messages : on le dit à l'interface, qui relit l'instantané.
+/// La tâche s'arrête seule quand le relais est fermé.
+async fn pump_events(app: AppHandle, mut rx: broadcast::Receiver<Envelope>) {
+    loop {
+        match rx.recv().await {
+            Ok(env) => {
+                let _ = app.emit(EVENT_MESSAGE, env);
+            }
+            Err(RecvError::Lagged(_)) => {
+                let _ = app.emit(EVENT_RESYNC, ());
+            }
+            Err(RecvError::Closed) => break,
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn lan_host_start(
+    app: AppHandle,
+    state: State<'_, LanState>,
+    keepalive: State<'_, KeepAlive>,
+    mut options: StartArgs,
+) -> Result<StartInfo, LanError> {
+    // Vérifié AVANT d'ouvrir le port : sans adresse joignable, rien à publier
+    let addresses = local_addresses();
+    let Some(host) = addresses.first().cloned() else {
+        return Err(LanError::NoAddress);
+    };
+
+    let token = options.token.clone();
+    let session_id = options.session_id.clone();
+    let announce = options.announce.take();
+    let _ = keepalive.start();
+    let running = match state.service.start(options.into()).await {
+        Ok(running) => running,
+        Err(error) => {
+            let _ = keepalive.stop();
+            return Err(error.into());
+        }
+    };
+
+    // S'abonne tout de suite : un `stop` concurrent rendrait NotRunning ici, et l'erreur remonte
+    let rx = state.service.subscribe()?;
+    let pump = tauri::async_runtime::spawn(pump_events(app, rx));
+
+    // Balise UDP : les invités trouvent le salon sans lien ni QR. Les réseaux sont relus à chaque
+    // envoi (partage de connexion activé en cours de séance). Fermée avec le relais.
+    let beacon = announce.map(|a| {
+        let beacon = Beacon::new(a.room, a.name, running.port);
+        tauri::async_runtime::spawn(run_announcer(
+            || beacon_targets(&local_ifaces(), BEACON_PORT),
+            beacon,
+            ANNOUNCE_INTERVAL,
+        ))
+    });
+
+    let old = state.session.lock().unwrap().replace(Session {
+        token,
+        session_id,
+        pump,
+        beacon,
+    });
+    if let Some(old) = old {
+        old.stop_tasks();
+    }
+
+    Ok(StartInfo {
+        host,
+        port: running.port,
+        addresses,
     })
-  })
+}
 
-  describe('createMessageSchema', () => {
-    it('décode une signature Ed25519 base64 (88 car.) en Uint8Array de 64 octets', () => {
-      const rawSig = new Uint8Array(64).fill(7)
-      const sigBase64 = Buffer.from(rawSig).toString('base64')
-      expect(sigBase64).toHaveLength(88)
+/// Idempotent, comme `HostService::stop`.
+#[tauri::command]
+pub async fn lan_host_stop(
+    state: State<'_, LanState>,
+    keepalive: State<'_, KeepAlive>,
+) -> Result<(), LanError> {
+    state.service.stop().await;
+    if let Some(session) = state.session.lock().unwrap().take() {
+        session.stop_tasks();
+    }
+    keepalive.stop()?;
+    Ok(())
+}
 
-      const parsed = v.safeParse(createMessageSchema, {
-        id: messageId,
-        channelId,
-        content: 'Salut',
-        createdAt: new Date().toISOString(),
-        signature: sigBase64,
-      })
+/// État du service de maintien (Android) ; null sur bureau.
+#[tauri::command]
+pub fn lan_keepalive_status(
+    keepalive: State<'_, KeepAlive>,
+) -> Result<Option<KeepAliveStatus>, LanError> {
+    keepalive.status().map_err(Into::into)
+}
 
-      expect(parsed.success).toBe(true)
-      if (parsed.success) {
-        expect(parsed.output.signature).toBeInstanceOf(Uint8Array)
-        expect(parsed.output.signature).toHaveLength(64)
-        expect(Array.from(parsed.output.signature!)).toEqual(Array.from(rawSig))
-      }
+/// Ouvre la liste des applications exemptées de l'optimisation de batterie (Android).
+#[tauri::command]
+pub fn lan_open_battery_settings(keepalive: State<'_, KeepAlive>) -> Result<(), LanError> {
+    keepalive.open_battery_settings().map_err(Into::into)
+}
+
+/// Relais déjà ouvert (retour sur la page, rechargement) : on retrouve son code, son jeton et
+/// son identifiant de séance au lieu d'en relancer un.
+#[tauri::command]
+pub fn lan_host_current(state: State<'_, LanState>) -> Option<CurrentInfo> {
+    let running = state.service.current()?;
+    let (token, session_id) = {
+        let guard = state.session.lock().unwrap();
+        let session = guard.as_ref()?;
+        (session.token.clone(), session.session_id.clone())
+    };
+    let addresses = local_addresses();
+    let host = addresses
+        .first()
+        .cloned()
+        .unwrap_or_else(|| running.host.clone());
+    Some(CurrentInfo {
+        host,
+        port: running.port,
+        token,
+        session_id,
+        addresses,
     })
+}
 
-    it('rejette une signature de longueur invalide ou non base64', () => {
-      const tooShort = v.safeParse(createMessageSchema, {
-        id: messageId,
-        channelId,
-        content: 'Salut',
-        signature: 'abc',
-      })
-      expect(tooShort.success).toBe(false)
+/// Ok(true) = nouveau message, Ok(false) = déjà connu. Refus : `{ code }` = raison du relais
+/// (`not_member`, `bad_content`, `channel_limit`...) ou `NotRunning`.
+#[tauri::command]
+pub fn lan_host_post(state: State<'_, LanState>, env: Envelope) -> Result<bool, LanError> {
+    Ok(state.service.post(env)?)
+}
 
-      const badChars = v.safeParse(createMessageSchema, {
-        id: messageId,
-        channelId,
-        content: 'Salut',
-        signature: '!'.repeat(88),
-      })
-      expect(badChars.success).toBe(false)
-    })
-  })
-})
+/// Message d'un AUTRE auteur que le pont fait descendre du serveur central : inséré dans le salon
+/// et rediffusé aux appareils du canal, sans repasser par l'événement `lan-host-message` (il
+/// n'est pas remonté au serveur). Ok(true) = nouveau message, Ok(false) = déjà connu. Refus :
+/// `{ code }` = raison du relais (`not_member`, `bad_author`, `bad_content`...) ou `NotRunning`.
+#[tauri::command]
+pub fn lan_host_post_relayed(state: State<'_, LanState>, env: Envelope) -> Result<bool, LanError> {
+    Ok(state.service.post_relayed(env)?)
+}
+
+#[tauri::command]
+pub fn lan_host_snapshot(state: State<'_, LanState>) -> Result<Vec<Envelope>, LanError> {
+    Ok(state.service.snapshot()?)
+}
+
+/// Appareils connectés au relais (l'hôte lui-même n'est pas un client). Lecture ponctuelle :
+/// le relais ne diffuse pas ce nombre.
+#[tauri::command]
+pub fn lan_host_peers(state: State<'_, LanState>) -> Result<usize, LanError> {
+    Ok(state.service.peer_count()?)
+}
+
+/// Écoute les salons annoncés sur le réseau : à chaque changement de la liste, l'événement
+/// `lan-rooms` porte la liste complète. Idempotent. Seules les adresses locales sont acceptées
+/// (même ensemble que le lien d'appairage).
+#[tauri::command]
+pub async fn lan_discover_start(app: AppHandle, state: State<'_, LanState>) -> Result<(), LanError> {
+    if state.discover.lock().unwrap().is_some() {
+        return Ok(());
+    }
+    let socket = match bind_listener(BEACON_PORT).await {
+        Ok(socket) => socket,
+        // Un appel concurrent a démarré l'écoute entre-temps : elle tient déjà le port
+        Err(_) if state.discover.lock().unwrap().is_some() => return Ok(()),
+        Err(e) => return Err(LanError::Discover(e.to_string())),
+    };
+    let task = tauri::async_runtime::spawn(run_listener(socket, is_pairable, ROOM_TTL, move |rooms| {
+        let _ = app.emit(EVENT_ROOMS, rooms);
+    }));
+    if let Some(old) = state.discover.lock().unwrap().replace(task) {
+        old.abort();
+    }
+    Ok(())
+}
+
+/// Idempotent. Abandonner la tâche rend le port UDP.
+#[tauri::command]
+pub fn lan_discover_stop(state: State<'_, LanState>) {
+    if let Some(task) = state.discover.lock().unwrap().take() {
+        task.abort();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn l_erreur_est_transmise_sous_la_forme_code_message() {
+        let v = serde_json::to_value(LanError::from(HostError::NotRunning)).unwrap();
+        assert_eq!(v["code"], "NotRunning");
+        assert!(!v["message"].as_str().unwrap().is_empty());
+
+        let v = serde_json::to_value(LanError::NoAddress).unwrap();
+        assert_eq!(v["code"], "NoAddress");
+
+        let v = serde_json::to_value(LanError::Discover("port pris".into())).unwrap();
+        assert_eq!(v["code"], "DiscoverUnavailable");
+        assert!(v["message"].as_str().unwrap().contains("port pris"));
+    }
+
+    #[test]
+    fn un_refus_du_relais_garde_sa_raison_comme_code() {
+        // Le transport local de l'hôte lit ce code pour distinguer un refus de message d'une panne
+        let v = serde_json::to_value(LanError::from(HostError::Rejected("not_member"))).unwrap();
+        assert_eq!(v["code"], "not_member");
+    }
+
+    #[test]
+    fn start_args_lit_les_cles_en_camel_case() {
+        let a: StartArgs = serde_json::from_str(
+            r#"{"token":"t","sessionId":"s","hostUserId":"prof","maxPendingHello":8}"#,
+        )
+        .unwrap();
+        assert_eq!(a.session_id, "s");
+        assert_eq!(a.host_user_id.as_deref(), Some("prof"));
+        assert_eq!(a.max_pending_hello, Some(8));
+        assert!(a.announce.is_none(), "sans annonce : aucune balise");
+    }
+
+    #[test]
+    fn start_args_lit_l_annonce() {
+        let a: StartArgs = serde_json::from_str(
+            r#"{"token":"t","sessionId":"s","announce":{"name":"Prof","room":"salon-1"}}"#,
+        )
+        .unwrap();
+        let announce = a.announce.unwrap();
+        assert_eq!((announce.name.as_str(), announce.room.as_str()), ("Prof", "salon-1"));
+    }
+
+    #[test]
+    fn current_info_ecrit_session_id_en_camel_case() {
+        let v = serde_json::to_value(CurrentInfo {
+            host: "192.168.1.20".into(),
+            port: 4000,
+            token: "t".into(),
+            session_id: "s".into(),
+            addresses: vec!["192.168.1.20".into()],
+        })
+        .unwrap();
+        assert_eq!(v["sessionId"], "s");
+        assert!(v.get("session_id").is_none(), "pas de clé en snake_case");
+    }
+
+    #[test]
+    fn start_info_ecrit_ses_cles_en_camel_case() {
+        let v = serde_json::to_value(StartInfo {
+            host: "192.168.1.20".into(),
+            port: 4000,
+            addresses: vec![],
+        })
+        .unwrap();
+        assert_eq!(v["port"], 4000);
+        assert!(v["addresses"].is_array());
+    }
+}
 ```
 
 ```ts
-// src/services/message/__tests__/message-relayed.unit.test.ts
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import * as ed from '@noble/ed25519'
-import { signingPayload } from '@attendancy/chat'
+//apps\chat\src\native\host.ts
+import { invoke } from '@tauri-apps/api/core'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import type { Envelope, HostBridge } from '@attendancy/chat'
+import type { HubController, HubInfo, HubStartOptions } from '@attendancy/ui'
 
-const {
-  authAccess,
-  getDeviceKeys,
-  isChannelMember,
-  messageCreateMany,
-  messageFindUnique,
-  invalidateEvent,
-} = vi.hoisted(() => ({
-  authAccess: vi.fn(),
-  getDeviceKeys: vi.fn(),
-  isChannelMember: vi.fn(),
-  messageCreateMany: vi.fn(),
-  messageFindUnique: vi.fn(),
-  invalidateEvent: vi.fn(),
-}))
+// Couche native de l'hôte : le relais (commandes lan_host_*) vu par l'interface sous la forme
+// de HubController (HostLan) et de HostBridge (transport local de l'hôte).
+// Noms d'événements : identiques côté Rust (src-tauri/src/lan.rs).
+const EVENT_MESSAGE = 'lan-host-message'
+const EVENT_RESYNC = 'lan-host-resync'
 
-vi.mock('server-only', () => ({}))
-vi.mock('@/services/auth', () => ({ authAccess }))
-vi.mock('@/services/device/server', () => ({ getDeviceKeys }))
-vi.mock('@/services/channel-member/server', () => ({ isChannelMember }))
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    message: {
-      createMany: messageCreateMany,
-      findUnique: messageFindUnique,
-    },
+// Annonce du salon sur le réseau (balise UDP) : tant que le relais est ouvert, la couche native
+// diffuse `name` et le port toutes les 2 s, pour que les invités le trouvent sans saisir d'adresse.
+export type HostAnnounce = { name: string; room: string }
+
+// Ouvre le relais, avec ou sans annonce. HubController.start n'a pas d'annonce : la séance de la
+// page /local passe par le QR, pas par la découverte.
+export const tauriHostStart = (options: HubStartOptions & { announce?: HostAnnounce }) =>
+  invoke<HubInfo>('lan_host_start', { options })
+
+export const tauriHub: HubController = {
+  start: tauriHostStart,
+  stop: () => invoke<void>('lan_host_stop'),
+  // Même type que HubController.current : il porte aussi le jeton et l'identifiant de séance
+  current: () => invoke<Awaited<ReturnType<HubController['current']>>>('lan_host_current'),
+}
+
+// `listen` est asynchrone : l'abonnement n'est effectif qu'une fois sa promesse résolue.
+// Or le transport local s'abonne PUIS lit l'instantané, et la garantie « rien ne se perd entre
+// les deux » ne tient que si l'abonnement est réellement posé avant la lecture. snapshot() attend
+// donc les abonnements en cours.
+const registrations = new Set<Promise<UnlistenFn>>()
+
+function subscribe<T>(event: string, cb: (payload: T) => void): () => void {
+  const registration = listen<T>(event, (e) => cb(e.payload))
+  registrations.add(registration)
+  const settled = () => void registrations.delete(registration)
+  registration.then(settled, settled)
+  // Se désabonner avant la fin de l'abonnement est permis : on le retire dès qu'il est posé
+  return () => void registration.then((off) => off()).catch(() => {})
+}
+
+// Refus du relais : l'erreur transmise est { code, message } (voir LanError côté Rust), que
+// le transport local lit pour distinguer un refus de message d'une panne du relais.
+export const tauriHostBridge: HostBridge = {
+  post: (env) => invoke<boolean>('lan_host_post', { env }),
+  onMessage: (cb) => subscribe<Envelope>(EVENT_MESSAGE, cb),
+  onResync: (cb) => {
+    const off = subscribe<null>(EVENT_RESYNC, () => cb())
+    // Retour au premier plan : les événements émis pendant la pause de la WebView sont perdus
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') cb()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      off()
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   },
-}))
-vi.mock('@/cache/server/graph', () => ({ invalidateEvent }))
-
-import { createRelayedMessagesAction } from '../actions/message.relayed'
-import { checkSignature } from '../database/message.signature'
-import { MAX_RELAYED_BATCH } from '../validation'
-import { MESSAGE } from '../policy'
-import { ERROR_CODES } from '@/config'
-
-// Ids : A est l'auteur, H l'hôte du pont (l'envoyeur, celui de la session), B un tiers
-const A = '11111111-1111-4111-8111-111111111111'
-const H = '22222222-2222-4222-8222-222222222222'
-const B = '33333333-3333-4333-8333-333333333333'
-const CH = '44444444-4444-4444-8444-444444444444'
-const CH2 = '55555555-5555-4555-8555-555555555555'
-const ORG = '66666666-6666-4666-8666-666666666666'
-const mid = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`
-
-// Base simulée : une ligne porte tout ce que lisent le contrôle du parent et la détection de rejeu
-type Row = {
-  id: string
-  channelId: string
-  parentId: string | null
-  deletedAt: Date | null
-  createdAt: Date
-  user: { id: string } | null
-}
-const rows = new Map<string, Row>()
-const members = new Set<string>()
-const keys = new Map<string, string[]>()
-const memberKey = (channelId: string, userId: string) => `${channelId}:${userId}`
-
-async function makeKeyPair() {
-  const priv = ed.utils.randomSecretKey()
-  const pub = await ed.getPublicKeyAsync(priv)
-  return { priv, pubBase64: Buffer.from(pub).toString('base64') }
+  snapshot: async () => {
+    await Promise.allSettled([...registrations])
+    return invoke<Envelope[]>('lan_host_snapshot')
+  },
 }
 
-let author: Awaited<ReturnType<typeof makeKeyPair>>
-let host: Awaited<ReturnType<typeof makeKeyPair>>
-
-// Message tel que le pont l'envoie : la signature est celle de l'AUTEUR (ou d'un autre signeur
-// quand le cas teste une usurpation).
-async function message(
-  o: {
-    id?: string
-    channelId?: string
-    parentId?: string | null
-    content?: string
-    createdAt?: string
-    signer?: Uint8Array
-  } = {},
-) {
-  const fields = {
-    id: o.id ?? mid(1),
-    channelId: o.channelId ?? CH,
-    authorId: A,
-    content: o.content ?? 'Bonjour depuis le LAN',
-    parentId: o.parentId ?? null,
-    createdAt: o.createdAt ?? new Date(Date.now() - 60_000).toISOString(),
-  }
-  const payload = signingPayload({ v: 1, ...fields })
-  const signature = Buffer.from(await ed.signAsync(payload, o.signer ?? author.priv)).toString('base64')
-  return { ...fields, signature }
+// Descente du pont : insère dans le salon LAN un message d'un AUTRE auteur, venu du serveur
+// central. Distinct de HostBridge (les messages de l'hôte lui-même) : l'auteur reste celui du
+// message, l'identité du pont n'est jamais celle d'un auteur. Le relais ne rend pas ces messages
+// par `onMessage` : le pont ne les remonte donc pas au serveur.
+// true = nouveau message, false = déjà connu. Rejette avec { code } : raison du relais
+// (`not_member`, `bad_author`, `bad_content`...) ou `NotRunning`.
+export type HostRelayedBridge = {
+  postRelayed(env: Envelope): Promise<boolean>
 }
 
-// Résultats message par message d'un lot accepté
-async function run(batch: unknown[]) {
-  const res = await createRelayedMessagesAction(batch)
-  if (!('data' in res)) throw new Error(`lot refusé en bloc : ${res.error}`)
-  return res.data
+export const tauriHostRelayed: HostRelayedBridge = {
+  postRelayed: (env) => invoke<boolean>('lan_host_post_relayed', { env }),
 }
 
-const refused = (id: string, refusal: keyof typeof MESSAGE.ERRORS) => ({
-  id,
-  error: MESSAGE.ERRORS[refusal].error,
-  code: MESSAGE.ERRORS[refusal].code,
-})
-
-const createdOk = (id: string) => ({ id, data: expect.objectContaining({ id, created: true }) })
-
-describe('createRelayedMessagesAction', () => {
-  beforeEach(async () => {
-    vi.clearAllMocks()
-    rows.clear()
-    members.clear()
-    keys.clear()
-    author = await makeKeyPair()
-    host = await makeKeyPair()
-    keys.set(A, [author.pubBase64])
-    keys.set(H, [host.pubBase64])
-    members.add(memberKey(CH, A))
-    members.add(memberKey(CH, H))
-
-    // La session est celle de l'hôte (l'envoyeur), jamais celle de l'auteur
-    authAccess.mockResolvedValue({ data: { user: { id: H }, orgId: ORG } })
-    getDeviceKeys.mockImplementation(async (userId: string) => keys.get(userId) ?? [])
-    isChannelMember.mockImplementation(
-      async ({ channelId, userId }: { channelId: string; userId: string }) =>
-        members.has(memberKey(channelId, userId)),
-    )
-    messageFindUnique.mockImplementation(async ({ where }: { where: { id: string } }) => rows.get(where.id) ?? null)
-    // Modélise skipDuplicates : un id déjà pris n'insère rien
-    messageCreateMany.mockImplementation(async ({ data }: { data: Array<Record<string, unknown>> }) => {
-      const [row] = data as Array<{ id: string; channelId: string; parentId: string | null; createdAt: Date; userId: string }>
-      if (rows.has(row!.id)) return { count: 0 }
-      rows.set(row!.id, {
-        id: row!.id,
-        channelId: row!.channelId,
-        parentId: row!.parentId ?? null,
-        deletedAt: null,
-        createdAt: row!.createdAt,
-        user: { id: row!.userId },
-      })
-      return { count: 1 }
-    })
-    invalidateEvent.mockResolvedValue(undefined)
-  })
-
-  describe('auteur et envoyeur', () => {
-    it('enregistre sous l auteur le message relayé par l hôte', async () => {
-      const msg = await message()
-
-      const [result] = await run([msg])
-
-      expect(result).toEqual({ id: msg.id, data: { id: msg.id, created: true, createdAt: expect.any(Date) } })
-      expect(messageCreateMany).toHaveBeenCalledWith({
-        data: [expect.objectContaining({ id: msg.id, userId: A, channelId: CH, content: msg.content })],
-        skipDuplicates: true,
-      })
-      expect(invalidateEvent).toHaveBeenCalledWith('MESSAGE_CREATED', ORG, CH)
-    })
-
-    it('ne transmet jamais authorId ni uploaderId à Prisma', async () => {
-      await run([await message()])
-
-      const row = messageCreateMany.mock.calls[0]![0].data[0]
-      expect(Object.keys(row).sort()).toEqual([
-        'channelId',
-        'content',
-        'createdAt',
-        'id',
-        'parentId',
-        'signature',
-        'userId',
-      ])
-    })
-
-    it('refuse une signature faite par l hôte au nom de l auteur', async () => {
-      const msg = await message({ signer: host.priv })
-
-      const [result] = await run([msg])
-
-      expect(result).toEqual(refused(msg.id, 'SIGNATURE_INVALID'))
-      expect(messageCreateMany).not.toHaveBeenCalled()
-    })
-
-    it('refuse un auteur non membre du canal', async () => {
-      members.delete(memberKey(CH, A))
-      const msg = await message()
-
-      const [result] = await run([msg])
-
-      expect(result).toEqual(refused(msg.id, 'NOT_MEMBER'))
-      expect(messageCreateMany).not.toHaveBeenCalled()
-    })
-
-    it('refuse un envoyeur non membre du canal', async () => {
-      members.delete(memberKey(CH, H))
-      const msg = await message()
-
-      const [result] = await run([msg])
-
-      expect(result).toEqual(refused(msg.id, 'NOT_MEMBER'))
-      expect(messageCreateMany).not.toHaveBeenCalled()
-    })
-
-    it('vérifie l appartenance dans l organisation de la session de l envoyeur', async () => {
-      await run([await message()])
-
-      expect(isChannelMember).toHaveBeenCalledWith({ channelId: CH, userId: A, orgId: ORG })
-      expect(isChannelMember).toHaveBeenCalledWith({ channelId: CH, userId: H, orgId: ORG })
-    })
-  })
-
-  describe('signature obligatoire', () => {
-    it('refuse un message sans signature, même avec SIGNATURE_REQUIRED à false', async () => {
-      expect(MESSAGE.SIGNATURE_REQUIRED).toBe(false)
-      const { signature: _signature, ...unsigned } = await message()
-
-      const [result] = await run([unsigned])
-
-      expect(result).toEqual(expect.objectContaining({ id: unsigned.id, code: ERROR_CODES.VALIDATION }))
-      expect(messageCreateMany).not.toHaveBeenCalled()
-    })
-
-    it('checkSignature exige la signature quand required est demandé, interrupteur à false', async () => {
-      const fields = { id: mid(1), channelId: CH, userId: A, content: 'Message', createdAt: new Date() }
-
-      expect(MESSAGE.SIGNATURE_REQUIRED).toBe(false)
-      await expect(checkSignature(fields, { required: true })).resolves.toBe('SIGNATURE_MISSING')
-    })
-  })
-
-  describe('insertion idempotente par id', () => {
-    it('un rejeu identique réussit avec created: false et la date d origine', async () => {
-      const msg = await message()
-      const [first] = await run([msg])
-      const original = (first as { data: { createdAt: Date } }).data.createdAt
-
-      const [second] = await run([msg])
-
-      expect(second).toEqual({ id: msg.id, data: { id: msg.id, created: false, createdAt: original } })
-      expect(invalidateEvent).toHaveBeenCalledTimes(1)
-    })
-
-    // Un id déjà pris par un autre auteur, canal ou parent n'est pas un rejeu : c'est un conflit
-    const conflicts: Array<[string, Partial<Row>]> = [
-      ['un autre auteur', { user: { id: B } }],
-      ['un autre canal', { channelId: CH2 }],
-      ['un autre parent', { parentId: mid(9) }],
-    ]
-
-    it.each(conflicts)('refuse en conflit un id déjà pris par %s', async (_label, existing) => {
-      const msg = await message()
-      rows.set(msg.id, {
-        id: msg.id,
-        channelId: CH,
-        parentId: null,
-        deletedAt: null,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        user: { id: A },
-        ...existing,
-      })
-
-      const [result] = await run([msg])
-
-      expect(result).toEqual(refused(msg.id, 'ID_TAKEN'))
-      expect(invalidateEvent).not.toHaveBeenCalled()
-    })
-
-    it('accepte le rejeu d un message déjà enregistré même si l appareil de l auteur a été révoqué', async () => {
-      const msg = await message()
-      const [first] = await run([msg])
-      const original = (first as { data: { createdAt: Date } }).data.createdAt
-      keys.set(A, [])
-
-      const [second] = await run([msg])
-
-      expect(second).toEqual({ id: msg.id, data: { id: msg.id, created: false, createdAt: original } })
-      expect(messageCreateMany).toHaveBeenCalledTimes(1)
-    })
-
-    it('accepte le rejeu d un message déjà enregistré même si l auteur a quitté le canal', async () => {
-      const msg = await message()
-      const [first] = await run([msg])
-      const original = (first as { data: { createdAt: Date } }).data.createdAt
-      members.delete(memberKey(CH, A))
-
-      const [second] = await run([msg])
-
-      expect(second).toEqual({ id: msg.id, data: { id: msg.id, created: false, createdAt: original } })
-      expect(messageCreateMany).toHaveBeenCalledTimes(1)
-    })
-  })
-
-  describe('R3 : date déclarée', () => {
-    it('accepte un message de plus de 7 jours (signé sur sa date déclarée) mais le date de sa synchronisation', async () => {
-      const old = new Date(Date.now() - 10 * 86_400_000).toISOString()
-      const msg = await message({ createdAt: old })
-
-      const [result] = await run([msg])
-
-      expect(result).toEqual(createdOk(msg.id))
-      const stored = messageCreateMany.mock.calls[0]![0].data[0].createdAt as Date
-      expect(Date.now() - stored.getTime()).toBeLessThan(5_000)
-    })
-  })
-
-  describe('lot', () => {
-    it('un refus n arrête pas le lot : chaque message a son résultat', async () => {
-      const bad = await message({ id: mid(1), signer: host.priv })
-      const good = await message({ id: mid(2) })
-
-      const results = await run([bad, good])
-
-      expect(results).toEqual([refused(mid(1), 'SIGNATURE_INVALID'), createdOk(mid(2))])
-    })
-
-    it('un message mal formé a son propre résultat, avec son id quand il en a un', async () => {
-      const good = await message({ id: mid(2) })
-
-      const results = await run([{ id: mid(1), content: 'incomplet' }, 42, good])
-
-      expect(results[0]).toEqual(expect.objectContaining({ id: mid(1), code: ERROR_CODES.VALIDATION }))
-      expect(results[1]).toEqual(expect.objectContaining({ id: null, code: ERROR_CODES.VALIDATION }))
-      expect(results[2]).toEqual(createdOk(mid(2)))
-    })
-
-    it('traite le lot dans l ordre : le parent relayé dans le même lot précède sa réponse', async () => {
-      const parent = await message({ id: mid(1) })
-      const reply = await message({ id: mid(2), parentId: mid(1) })
-
-      const results = await run([parent, reply])
-
-      expect(results).toEqual([createdOk(mid(1)), createdOk(mid(2))])
-    })
-
-    it('une réponse placée avant son parent revient en PARENT_MISSING (rejouable)', async () => {
-      const parent = await message({ id: mid(1) })
-      const reply = await message({ id: mid(2), parentId: mid(1) })
-
-      const results = await run([reply, parent])
-
-      expect(results).toEqual([refused(mid(2), 'PARENT_MISSING'), createdOk(mid(1))])
-      expect(MESSAGE.RETRYABLE_CODES).toContain(MESSAGE.ERRORS.PARENT_MISSING.code)
-    })
-
-    it('refuse en bloc un lot de plus de MAX_RELAYED_BATCH messages', async () => {
-      const res = await createRelayedMessagesAction(Array.from({ length: MAX_RELAYED_BATCH + 1 }, () => ({})))
-
-      expect(res).toEqual({ error: expect.any(String), code: ERROR_CODES.VALIDATION })
-      expect(messageCreateMany).not.toHaveBeenCalled()
-    })
-
-    it('refuse en bloc une entrée qui n est pas un tableau', async () => {
-      const res = await createRelayedMessagesAction({} as never)
-
-      expect(res).toEqual({ error: expect.any(String), code: ERROR_CODES.VALIDATION })
-    })
-
-    it('ne traite rien sans session valide', async () => {
-      authAccess.mockResolvedValueOnce({ error: 'Non authentifié', code: ERROR_CODES.UNAUTHORIZED })
-
-      const res = await createRelayedMessagesAction([await message()])
-
-      expect(res).toEqual({ error: 'Non authentifié', code: ERROR_CODES.UNAUTHORIZED })
-      expect(messageCreateMany).not.toHaveBeenCalled()
-    })
-  })
-})
+// Nombre d'appareils connectés au relais (l'hôte n'est pas un client). Lecture ponctuelle :
+// le relais ne diffuse pas ce nombre.
+export const tauriHostPeers = () => invoke<number>('lan_host_peers')
 ```
 
-Points à connaître :
+```md
+<!-- crates\chat\relay\tests\MUTATIONS.md -->
+# Catalogue des tests par mutation (`chat-relay`)
 
-- **Fichiers touchés** : `validation.ts`, `message.signature.ts`, `message.queries.ts` (`createdAt` ajouté au `select` de `getMessageById`), `message.mutations.ts`, les deux `index.ts`, `lib/rpc/actions.ts`, `message-signature.unit.test.ts`. **Nouveaux** : `database/message.relayed.ts`, `actions/message.relayed.ts`, `__tests__/message-relayed.unit.test.ts`.
-- **`policy.ts` et `actions/message.mutations.ts`** : inchangés. `NOT_MEMBER` et `ID_TAKEN` existaient déjà.
-- **Validation** : j'ai factorisé le contenu, la date et la signature en champs partagés, pour que les deux schémas aient exactement les mêmes bornes. Le comportement de `createMessageSchema` ne change pas. J'ai aussi corrigé le chemin en en-tête du fichier (`chat` devenu `message`).
-- **Optimisation** : si l'envoyeur est l'auteur (un pont qui relaie ses propres messages), le contrôle d'appartenance n'est fait qu'une fois.
-- **Les tests vérifient** :
-  - l'auteur et l'envoyeur membres, l'appartenance dans l'organisation de la session de l'envoyeur ;
-  - le rejeu après révocation et après départ du canal ;
-  - les trois conflits d'id ;
-  - la date de plus de 7 jours ;
-  - le lot mixte et l'ordre parent puis réponse.
+Ce document recense les mutations (casses volontaires) permettant de vérifier que chaque garde-fou de `crates/chat/relay` fait bien échouer un test précis.
 
-Dis-moi ce qui casse à l'exécution. Ensuite vient l'étape 2 (relais Rust), pour laquelle je te propose d'abord un plan.
+> **Règle :** appliquer **une seule** mutation à la fois, lancer la commande associée (qui **doit échouer** avec un code de sortie non nul), puis annuler immédiatement la modification avant de passer à la suivante.
+
+---
+
+## 1. `src/host.rs` et `src/addr.rs` (Brique 7 — Livraison 2)
+
+| # | Fichier | Mutation (casse volontaire) | Test qui doit échouer | Commande de vérification |
+|---|---|---|---|---|
+| M1 | `src/host.rs` | Retirer `if self.active.lock().unwrap().is_some() { return Err(HostError::AlreadyStarted); }` dans `HostService::start` | `second_start_refuse_stop_idempotent_et_restart_permis`, `deux_start_simultanes_un_seul_passe` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test host second_start_refuse` |
+| M2 | `src/host.rs` | Retirer le bloc `if !members.values().any(|users| users.contains(host))` (`HostNotInMembers`) dans `validate` | `host_absent_de_tous_les_canaux_refuse_sans_rien_lancer` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test host host_absent_de_tous_les_canaux` |
+| M3 | `src/host.rs` | Supprimer `cfg.max_connections = n;` dans `HostService::start` | `max_connections_est_applique` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test host max_connections_est_applique` |
+| M4 | `src/host.rs` | Supprimer `cfg.max_pending_hello = n;` dans `HostService::start` | `max_pending_hello_est_applique` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test host max_pending_hello_est_applique` |
+| M5 | `src/host.rs` | Ne pas affecter `cfg.members` dans `HostService::start` | `members_est_applique_aux_clients` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test host members_est_applique_aux_clients` |
+| M6 | `src/addr.rs` | Désactiver le filtre `if is_virtual(&i.name)` dans `pick_addresses` | `addr::tests::interfaces_virtuelles_ecartees_si_un_vrai_reseau_existe` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib addr::tests::interfaces_virtuelles_ecartees` |
+| M7 | `src/addr.rs` | Autoriser `100.64/10` (`a == 100`) dans `is_pairable` | `addr::tests::ignore_loopback_public_cgnat_et_non_specifiee` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib addr::tests::ignore_loopback_public_cgnat` |
+
+---
+
+## 2. `src/backlog.rs` et `src/hub.rs` (Étape B — `welcome` plafonné en octets)
+
+| # | Fichier | Mutation (casse volontaire) | Test qui doit échouer | Commande de vérification |
+|---|---|---|---|---|
+| B1 | `src/backlog.rs` | Supprimer `if cost > budget { break; }` dans `select_backlog` | `backlog::tests::limite_exacte_respectee` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib backlog::tests::limite_exacte_respectee` |
+| B2 | `src/backlog.rs` | Trier sur `created_at` au lieu de `seq` dans `select_backlog` | `backlog::tests::garde_les_plus_recents_dans_l_ordre_de_sequence` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib backlog::tests::garde_les_plus_recents` |
+| B3 | `src/hub.rs` | Forcer `omitted: 0` lors de l'envoi de `ServerFrame::Welcome` dans `handle()` | `welcome_plafonne_garde_les_plus_recents_tous_canaux_et_annonce_omitted` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test hub_integration_test welcome_plafonne` |
+| B4 | `src/hub.rs` | Supprimer `s.next_seq += 1;` dans `store_and_fan_out()` | `welcome_plafonne_garde_les_plus_recents_tous_canaux_et_annonce_omitted` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test hub_integration_test welcome_plafonne` |
+
+---
+
+## 3. `src/hub.rs` (Étape C — Inactivité, file bornée et `write_timeout`)
+
+| # | Fichier | Mutation (casse volontaire) | Test qui doit échouer | Commande de vérification |
+|---|---|---|---|---|
+| C1 | `src/hub.rs` | Supprimer `idle.as_mut().reset(Instant::now() + cfg.idle_timeout);` dans `handle()` | `les_pings_gardent_la_connexion` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test hub_integration_test les_pings_gardent_la_connexion` |
+| C2 | `src/hub.rs` | Remplacer `cfg.idle_timeout` par `Duration::from_secs(3600)` dans `tokio::time::sleep` | `inactif_est_coupe_avec_close` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test hub_integration_test inactif_est_coupe_avec_close` |
+| C3 | `src/hub.rs` | Remplacer `mpsc::channel::<Message>(cfg.out_queue_capacity.max(1))` par `mpsc::channel::<Message>(1_000_000)` | `lecteur_lent_est_evince` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test hub_integration_test lecteur_lent_est_evince` |
+| C4 | `src/hub.rs` | Supprimer la boucle `for id in evicted { s.clients.remove(&id); }` dans `store_and_fan_out()` | `lecteur_lent_est_evince` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test hub_integration_test lecteur_lent_est_evince` |
+| C5 | `src/hub.rs` | Supprimer `close_with(&mut sink, CloseCode::Again, "slow_consumer", cfg.write_timeout).await;` dans l'arm `evict` | `lecteur_evince_recoit_close_puis_rattrape` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test hub_integration_test lecteur_evince_recoit_close_puis_rattrape` |
+| C6 | `src/hub.rs` | Dans `send_within`, remplacer `tokio::time::timeout(limit, sink.send(msg))` par `sink.send(msg)` | `ecriture_bloquee_ne_retient_pas_l_arret` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test hub_integration_test ecriture_bloquee_ne_retient_pas_l_arret` |
+
+---
+
+## 4. `src/beacon.rs` (Étape 4 — Balise UDP)
+
+*(Les mutations côté contrôleur TypeScript sont recensées dans `apps/chat/src/lan/MUTATIONS.md`.)*
+
+| # | Fichier | Mutation (casse volontaire) | Test qui doit échouer | Commande de vérification |
+|---|---|---|---|---|
+| D1 | `src/beacon.rs` | Retirer `.filter(\|c\| !c.is_control())` dans `clean_name` | `beacon::tests::le_nom_est_nettoye_et_borne_a_l_envoi_comme_a_la_reception` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::le_nom_est_nettoye` |
+| D2 | `src/beacon.rs` | Retirer `\|\| b.port == 0` dans `decode` | `beacon::tests::refuse_ce_qui_n_est_pas_une_balise_valide` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::refuse_ce_qui_n_est_pas_une_balise_valide` |
+| D3 | `src/beacon.rs` | Remplacer `self.rooms.len() >= MAX_ROOMS` par `false` dans `RoomTable::observe` | `beacon::tests::table_bornee` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::table_bornee` |
+| D4 | `src/beacon.rs` | Remplacer le `retain` de `RoomTable::expire` par `retain(\|_, _\| true)` | `beacon::tests::table_expiration_et_prolongation`, `beacon::tests::l_invite_voit_le_salon_puis_le_perd_quand_l_hote_se_tait` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::table_expiration_et_prolongation` |
+| D5 | `src/beacon.rs` | Accepter le masque `/32` (`mask == u32::MAX`) dans `broadcast_of` | `beacon::tests::diffusion_du_sous_reseau`, `beacon::tests::une_interface_sans_diffusion_possible_est_ignoree` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::diffusion_du_sous_reseau` |
+| D6 | `src/beacon.rs` | Remplacer `if !accept(*from.ip())` par `if false` dans `run_listener` | `beacon::tests::source_refusee_et_datagrammes_invalides_ignores` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib beacon::tests::source_refusee_et_datagrammes_invalides_ignores` |
+
+---
+
+## 5. `src/hub.rs` (Pont — Étape 2 : messages relayés, `post_relayed`)
+
+Tests dans `tests/relayed.rs`.
+
+| # | Fichier | Mutation (casse volontaire) | Test qui doit échouer | Commande de vérification |
+|---|---|---|---|---|
+| E1 | `src/hub.rs` | Retirer `check_author(&env)?;` dans `HubHandle::post_relayed` | `auteur_vide_ou_trop_long_refuse_bad_author` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed auteur_vide_ou_trop_long` |
+| E2 | `src/hub.rs` | Retirer le bloc `if let Some(members) = &self.cfg.members { if !members.contains_key(&env.channel_id) { ... } }` dans `post_relayed` | `canal_hors_members_refuse_mais_auteur_hors_members_accepte` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed canal_hors_members_refuse` |
+| E3 | `src/hub.rs` | Dans `post_relayed`, remplacer `&Origin::Bridge` par `&Origin::Client(0)` (le message est alors émis sur `subscribe`) | `le_message_relaye_n_est_pas_emis_sur_subscribe` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed le_message_relaye_n_est_pas_emis` |
+| E4 | `src/hub.rs` | Retirer `check_content(&self.cfg, &env)?;` dans `post_relayed` | `forme_et_contenu_sont_controles_comme_pour_l_hote` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed forme_et_contenu_sont_controles` |
+| E5 | `src/hub.rs` | Retirer `check_shape(&env)?;` dans `post_relayed` | `forme_et_contenu_sont_controles_comme_pour_l_hote` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed forme_et_contenu_sont_controles` |
+| E6 | `src/hub.rs` | Dans `ingest`, retirer le contrôle `if env.author_id != user_id { return refuse("author_mismatch"); }` (la nouvelle entrée n'a pas affaibli l'ancienne) | `un_client_reseau_ne_peut_toujours_pas_changer_d_auteur` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed un_client_reseau_ne_peut_toujours_pas` |
+| E7 | `src/host.rs` | Dans `HostService::post_relayed`, appeler `h.post_as_host(env)` au lieu de `h.post_relayed(env)` | `un_message_d_un_autre_auteur_est_insere_et_diffuse_aux_clients_du_canal` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed un_message_d_un_autre_auteur` |
+```
+
+Ce qui a changé par rapport à l'existant :
+- **`hub.rs`** : `post_relayed`, `check_author`, et `Origin::Bridge` (diffusé aux clients, jamais émis sur `subscribe`). Le reste du fichier est repris tel quel, les commentaires de `subscribe` et de `Origin` ont été mis à jour.
+- **`host.rs`** : `HostService::post_relayed`, et la doc de `Rejected` et de `subscribe` complétée.
+- **Test d'E6** : il vérifie que l'ancien garde-fou `author_mismatch` du chemin réseau est intact. Un test existant le couvre peut-être déjà, je n'ai pas relu les 900 lignes de `hub_integration_test.rs`.
+- **Tests Rust** : lance-les avec `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed`. Je n'ai pas compilé le crate `apps/chat/src-tauri`.
+
+Dis-moi ce qui casse à l'exécution. Ensuite vient l'étape 4 (descente depuis le serveur et redistribution au LAN), pour laquelle je te propose d'abord un plan.

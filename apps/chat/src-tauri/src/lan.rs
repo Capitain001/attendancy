@@ -330,6 +330,15 @@ pub fn lan_host_post(state: State<'_, LanState>, env: Envelope) -> Result<bool, 
     Ok(state.service.post(env)?)
 }
 
+/// Message d'un AUTRE auteur que le pont fait descendre du serveur central : inséré dans le salon
+/// et rediffusé aux appareils du canal, sans repasser par l'événement `lan-host-message` (il
+/// n'est pas remonté au serveur). Ok(true) = nouveau message, Ok(false) = déjà connu. Refus :
+/// `{ code }` = raison du relais (`not_member`, `bad_author`, `bad_content`...) ou `NotRunning`.
+#[tauri::command]
+pub fn lan_host_post_relayed(state: State<'_, LanState>, env: Envelope) -> Result<bool, LanError> {
+    Ok(state.service.post_relayed(env)?)
+}
+
 #[tauri::command]
 pub fn lan_host_snapshot(state: State<'_, LanState>) -> Result<Vec<Envelope>, LanError> {
     Ok(state.service.snapshot()?)

@@ -244,7 +244,8 @@ impl HubHandle {
         self.state.lock().unwrap().clients.len()
     }
 
-    /// Messages acceptés depuis le réseau (jamais ceux de l'hôte lui-même).
+    /// Messages acceptés depuis le réseau (jamais ceux de l'hôte lui-même, ni ceux que le pont
+    /// y insère par `post_relayed` : l'hôte les connaît déjà).
     /// Un récepteur trop lent perd les plus anciens (`RecvError::Lagged`).
     pub fn subscribe(&self) -> broadcast::Receiver<Envelope> {
         self.state.lock().unwrap().events.subscribe()
@@ -268,6 +269,35 @@ impl HubHandle {
         }
         check_content(&self.cfg, &env)?;
         store_and_fan_out(&self.state, &self.cfg, &Origin::Host, env)
+    }
+
+    /// Entrée des messages d'AUTRES auteurs que le pont fait descendre du serveur central :
+    /// l'hôte les insère dans ce salon, aucun client réseau ne peut atteindre cette méthode.
+    /// L'identité du pont n'est jamais celle de l'auteur : `author_id` reste celui du message.
+    ///
+    /// Ce que le relais contrôle, et ce qu'il ne contrôle pas :
+    /// - forme, auteur borné (`bad_author`) et contenu, comme pour les autres entrées ;
+    /// - le canal doit être connu de ce salon (`not_member`) quand `members` est défini ;
+    /// - l'auteur n'est PAS comparé à `members` ni au `hello` : il vient d'un autre réseau.
+    ///   Le serveur central a déjà vérifié son appartenance au canal et sa signature, le relais
+    ///   ne lit pas `sig` et ne prétend pas l'authentifier.
+    ///
+    /// Le message est gardé dans l'historique et rediffusé aux clients du canal, mais PAS rendu à
+    /// l'hôte par `subscribe` : sinon le pont remonterait au serveur ce qu'il vient de descendre.
+    /// Un message déjà connu (même id) n'est pas rediffusé, y compris quand son auteur est
+    /// l'hôte (un message de l'hôte revenu du serveur).
+    /// Ok(true) = nouveau message, Ok(false) = déjà connu. Err = raison du refus
+    /// (`not_member`, `bad_author`, `bad_*`, `channel_limit`).
+    pub fn post_relayed(&self, env: Envelope) -> Result<bool, &'static str> {
+        check_shape(&env)?;
+        check_author(&env)?;
+        if let Some(members) = &self.cfg.members {
+            if !members.contains_key(&env.channel_id) {
+                return Err("not_member");
+            }
+        }
+        check_content(&self.cfg, &env)?;
+        store_and_fan_out(&self.state, &self.cfg, &Origin::Bridge, env)
     }
 
     /// Ferme chaque connexion (trame Close), libère le port et attend la fin des tâches,
@@ -659,9 +689,14 @@ async fn handle(
     state.lock().unwrap().clients.remove(&client_id);
 }
 
+/// D'où vient un message qui entre dans le relais.
 enum Origin {
+    /// Un client réseau, sous l'identité déclarée à son `hello`.
     Client(u64),
+    /// L'hôte, sous son identité (`post_as_host`).
     Host,
+    /// Le pont : message d'un AUTRE auteur, descendu du serveur central (`post_relayed`).
+    Bridge,
 }
 
 fn check_shape(env: &Envelope) -> Result<(), &'static str> {
@@ -676,6 +711,15 @@ fn check_shape(env: &Envelope) -> Result<(), &'static str> {
     }
     if env.channel_id.is_empty() || env.channel_id.len() > MAX_ID_LEN {
         return Err("bad_channel");
+    }
+    Ok(())
+}
+
+/// Auteur d'un message relayé : seule borne possible, puisqu'il ne se compare ni au `hello`
+/// ni à l'hôte (les autres entrées le comparent à une identité déjà bornée).
+fn check_author(env: &Envelope) -> Result<(), &'static str> {
+    if env.author_id.is_empty() || env.author_id.len() > MAX_ID_LEN {
+        return Err("bad_author");
     }
     Ok(())
 }
@@ -763,9 +807,10 @@ fn store_and_fan_out(
     }
 
     let out = text(&ServerFrame::Msg { env: env.clone() });
+    // Seul l'émetteur réseau est exclu de la diffusion : l'hôte et le pont ne sont pas des clients
     let skip = match origin {
         Origin::Client(id) => Some(*id),
-        Origin::Host => None,
+        Origin::Host | Origin::Bridge => None,
     };
 
     // On ne peut pas retirer de `clients` pendant qu'on l'itère : on collecte, on retire après
@@ -787,7 +832,8 @@ fn store_and_fan_out(
         s.clients.remove(&id);
     }
 
-    // L'hôte reçoit ce que disent les autres ; ses propres messages ne lui reviennent pas
+    // L'hôte reçoit ce que disent les autres ; ses propres messages ne lui reviennent pas, ni
+    // ceux que le pont vient de descendre (il les remonterait au serveur : boucle).
     if matches!(origin, Origin::Client(_)) {
         let _ = s.events.send(env);
     }
