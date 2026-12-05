@@ -1,4 +1,3 @@
-// src/services/message/database/message.relayed.ts
 import { prisma } from '@/lib/prisma'
 import { tryConstraint } from '@/utils/server/prisma'
 import { AppError } from '@/utils/server/error'
@@ -22,7 +21,10 @@ import { checkSignature } from './message.signature'
 //
 // Idempotent par id, comme createMessage, avec une différence : l'id déjà pris par un autre
 // auteur, canal ou parent n'est pas un rejeu mais un conflit (ID_TAKEN), jamais un succès.
-// Un rejeu légitime passe avant tout refus (appareil révoqué, auteur sorti du canal...).
+// Un rejeu légitime passe avant TOUT contrôle (appartenance, parent, clés, signature) : il est
+// cherché par id dès l'entrée. C'est le cas courant d'un pont qui rattrape son relais (ids déjà
+// connus du serveur) : une lecture par id, sans vérification de signature, et un appareil révoqué
+// ou un auteur sorti du canal depuis ne change rien à un message déjà enregistré.
 //
 //   { id, created: true, createdAt }  -> nouvelle insertion, cache invalidé
 //   { id, created: false, createdAt } -> déjà existant, date d'origine retournée
@@ -47,9 +49,12 @@ export async function createRelayedMessage({
     return existing && isReplay(existing, { userId: authorId, channelId, parentId }) ? existing : null
   }
 
-  const refuse = async (refusal: MessageRefusal) => {
-    const replay = await findReplay()
-    if (replay) return { id, created: false, createdAt: replay.createdAt }
+  // Rejeu d'abord, avant tout contrôle : voir l'en-tête
+  const replayed = await findReplay()
+  if (replayed) return { id, created: false, createdAt: replayed.createdAt }
+
+  // Le rejeu a déjà été écarté en entrée : un refus est un refus
+  const refuse = (refusal: MessageRefusal): never => {
     const e = MESSAGE.ERRORS[refusal]
     throw new AppError({ message: e.error, code: e.code })
   }
@@ -94,7 +99,8 @@ export async function createRelayedMessage({
     return { id, created: true, createdAt }
   }
 
-  // Doublon : succès seulement si c'est le même message du même auteur, sinon conflit
+  // Doublon apparu entre l'entrée et l'insertion (course) : succès seulement si c'est le même
+  // message du même auteur, sinon conflit
   const replay = await findReplay()
   if (!replay) throw new AppError({ message: MESSAGE.ERRORS.ID_TAKEN.error, code: MESSAGE.ERRORS.ID_TAKEN.code })
   return { id, created: false, createdAt: replay.createdAt }

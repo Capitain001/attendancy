@@ -27,7 +27,7 @@ const env = (id: string, channelId = C1): Envelope => ({
 type Cursor = number
 const page = (items: Envelope[], next: Cursor, more = false) => ({ items, next, more })
 
-function setup(options: Partial<BridgeDownDeps<Cursor>> & { channels?: string[] } = {}) {
+function setup(options: Omit<Partial<BridgeDownDeps<Cursor>>, 'channels'> & { channels?: string[] } = {}) {
   const { channels, ...rest } = options
   let enabled = true
   const listeners = new Set<() => void>()
@@ -235,11 +235,14 @@ describe('descente du pont', () => {
 
   it('page pleine : relit tout de suite, dans la limite de maxChain', async () => {
     const t = setup()
-    t.behavior.fetch = async (reqs) =>
-      reqs.map((r) => ({ channelId: r.channelId, page: page([], 1, true) }))
+    let calls = 0
+    t.behavior.fetch = async (reqs) => {
+      calls += 1
+      return reqs.map((r) => ({ channelId: r.channelId, page: page([], 1, calls <= 4) }))
+    }
 
     t.bridge.start()
-    for (let i = 0; i < 10; i++) await tick()
+    for (let i = 0; i < 10; i++) await tick(1)
     // Une lecture, puis maxChain (3) lectures immédiates : on attend ensuite l'intervalle
     expect(t.requests).toHaveLength(4)
 

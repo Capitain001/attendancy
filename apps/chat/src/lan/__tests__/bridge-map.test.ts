@@ -1,6 +1,14 @@
 //apps/chat/src/lan/__tests__/bridge-map.test.ts
 import { describe, expect, it } from 'vitest'
-import { toCursor, toEnvelope, toOutcomes, type BridgeMessageRow } from '../bridge-map'
+import {
+  toCursor,
+  toEnvelope,
+  toOutcomes,
+  toRelayedInput,
+  toVerdicts,
+  type BridgeMessageRow,
+  type RelayedResult,
+} from '../bridge-map'
 
 const row = (over: Partial<BridgeMessageRow> = {}): BridgeMessageRow => ({
   id: 'm1',
@@ -80,5 +88,59 @@ describe('pont : traduction de la réponse du serveur', () => {
       page: { more: true, next: { updatedAt: '2026-12-05T10:00:00.000Z', id: 'c' } },
     })
     expect('page' in outcome! && outcome.page.items.map((e) => e.id)).toEqual(['a', 'c'])
+  })
+})
+
+describe('pont : traduction de la montée', () => {
+  it("une enveloppe devient un message relayé : sig -> signature, sans authorName, parentId null par défaut", () => {
+    expect(
+      toRelayedInput({
+        v: 1,
+        id: 'm1',
+        channelId: 'c1',
+        authorId: 'u1',
+        authorName: 'Ada Lovelace',
+        content: 'Bonjour',
+        createdAt: '2026-12-05T10:00:00.000Z',
+        sig: 'c2ln',
+      }),
+    ).toEqual({
+      id: 'm1',
+      channelId: 'c1',
+      authorId: 'u1',
+      content: 'Bonjour',
+      parentId: null,
+      createdAt: '2026-12-05T10:00:00.000Z',
+      signature: 'c2ln',
+    })
+  })
+
+  it('garde le parentId quand il y en a un', () => {
+    const input = toRelayedInput({
+      v: 1,
+      id: 'm2',
+      channelId: 'c1',
+      authorId: 'u1',
+      content: 'Réponse',
+      parentId: 'm1',
+      createdAt: '2026-12-05T10:00:00.000Z',
+      sig: 'c2ln',
+    })
+    expect(input.parentId).toBe('m1')
+  })
+
+  it("un verdict par résultat : succès = done, code transitoire = retry, tout autre refus = drop", () => {
+    const results: RelayedResult[] = [
+      { id: 'a', data: { id: 'a', created: true } },
+      { id: 'b', error: 'Message parent introuvable', code: 'NOT_FOUND' },
+      { id: 'c', error: 'Signature invalide', code: 'BAD_REQUEST' },
+      { id: null, error: 'Date invalide', code: 'VALIDATION' },
+    ]
+    expect(toVerdicts(results, ['NOT_FOUND'])).toEqual([
+      { verdict: 'done' },
+      { verdict: 'retry', reason: 'NOT_FOUND' },
+      { verdict: 'drop', reason: 'BAD_REQUEST' },
+      { verdict: 'drop', reason: 'VALIDATION' },
+    ])
   })
 })

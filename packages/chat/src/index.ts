@@ -24,6 +24,9 @@ export type {
   BridgePage,
   BridgeRequest,
 } from './bridge-down'
+export { createBridgeUp } from './bridge-up'
+export type { BridgeUp, BridgeUpDeps, BridgeUpEvent, BridgeUpResult, BridgeUpVerdict } from './bridge-up'
+export { envelopeVolume } from './volume'
 export type { TransportTrace } from './trace'
 export { parseLanAddress, type LanAddress } from './lan-address'
 export {

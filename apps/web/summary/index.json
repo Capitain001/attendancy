@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-10-31T20:02:09.799Z",
+  "generated_at": "2026-12-05T18:00:57.976Z",
   "services": [
     {
-      "service": "organization",
-      "file": "summary/organization.json",
-      "fnCount": 31,
-      "derived_at": "3b4d4d0"
+      "service": "message",
+      "file": "summary/message.json",
+      "fnCount": 17,
+      "derived_at": "d5629eee"
     }
   ]
 }

@@ -176,6 +176,7 @@ describe('createRelayedMessagesAction', () => {
         'id',
         'parentId',
         'signature',
+        'updatedAt',
         'userId',
       ])
     })

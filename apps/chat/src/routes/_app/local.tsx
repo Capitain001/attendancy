@@ -1,9 +1,10 @@
-//apps\chat\src\routes\_app\local.tsx
+//apps/chat/src/routes/_app/local.tsx
 import { useMemo } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { isTauri } from '@tauri-apps/api/core'
 import { useAuthUser } from '@attendancy/auth'
 import { LanPanel } from '@/modules/chat/lan/LanPanel'
+import { BridgePanel } from '../../lan/BridgePanel'
 import { tauriHub } from '../../native/host'
 import { useLocalHost } from '../../native/LocalHostProvider'
 
@@ -42,6 +43,12 @@ function LocalPage() {
         onHostStarted={localHost?.attach}
         onHostStopped={localHost?.detach}
       />
+      {/* Le pont n'existe que là où le relais existe : dans l'application */}
+      {hub ? (
+        <div className="mx-auto w-full max-w-xl px-6 pb-6">
+          <BridgePanel />
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -1,0 +1,273 @@
+{
+  "service": "message",
+  "path": "src/services/message/",
+  "claude_md": "./CLAUDE.md",
+  "derived_at": "d5629eee",
+  "generated_at": "2026-12-05T18:00:57.959Z",
+  "fns": {
+    "getBridgeMessages": {
+      "name": "getBridgeMessages",
+      "file": "src/services/message/database/message.bridge.ts",
+      "sig": "(channelId: string, orgId: string, cursor?: BridgeCursor) => Promise<{ items: any; more: boolean; next: BridgeCursor | { updatedAt: any; id: any; }; }>",
+      "composes": [],
+      "rules": [],
+      "why_ref": "",
+      "layer": "db",
+      "kind": "query"
+    },
+    "createMessage": {
+      "name": "createMessage",
+      "file": "src/services/message/database/message.mutations.ts",
+      "sig": "({ orgId, ...data }: CreateMessageOutput & { userId: string; orgId: string }) => Promise<{ id: string; created: boolean; createdAt: any; }>",
+      "composes": [
+        "findOwn",
+        "isChannelMember",
+        "checkSignature"
+      ],
+      "rules": [],
+      "why_ref": "",
+      "layer": "db",
+      "kind": "mutation"
+    },
+    "updateMessage": {
+      "name": "updateMessage",
+      "file": "src/services/message/database/message.mutations.ts",
+      "sig": "(messageId: string, userId: string, data: UpdateMessageDataOutput) => Promise<any>",
+      "composes": [
+        "toMessageDto"
+      ],
+      "rules": [],
+      "why_ref": "",
+      "layer": "db",
+      "kind": "mutation"
+    },
+    "removeMessage": {
+      "name": "removeMessage",
+      "file": "src/services/message/database/message.mutations.ts",
+      "sig": "(messageId: string, userId: string) => Promise<any>",
+      "composes": [],
+      "rules": [],
+      "why_ref": "",
+      "layer": "db",
+      "kind": "mutation"
+    },
+    "toMessageDto": {
+      "name": "toMessageDto",
+      "file": "src/services/message/database/message.queries.ts",
+      "sig": "({ parent, ...message }: MessageRow) => any",
+      "composes": [],
+      "rules": [],
+      "why_ref": "",
+      "layer": "db",
+      "kind": "query"
+    },
+    "getMessages": {
+      "name": "getMessages",
+      "file": "src/services/message/database/message.queries.ts",
+      "sig": "(channelId: string, orgId: string, limit = MESSAGES_PAGE_SIZE) => Promise<any>",
+      "composes": [],
+      "rules": [],
+      "why_ref": "",
+      "layer": "db",
+      "kind": "query"
+    },
+    "getOlderMessages": {
+      "name": "getOlderMessages",
+      "file": "src/services/message/database/message.queries.ts",
+      "sig": "(channelId: string, orgId: string, before: MessageCursor, limit = MESSAGES_PAGE_SIZE) => Promise<{ items: any; hasMore: boolean; }>",
+      "composes": [],
+      "rules": [],
+      "why_ref": "",
+      "layer": "db",
+      "kind": "query"
+    },
+    "getMessageForNotification": {
+      "name": "getMessageForNotification",
+      "file": "src/services/message/database/message.queries.ts",
+      "sig": "(messageId: string) => Promise<any>",
+      "composes": [],
+      "rules": [],
+      "why_ref": "",
+      "layer": "db",
+      "kind": "query"
+    },
+    "createRelayedMessage": {
+      "name": "createRelayedMessage",
+      "file": "src/services/message/database/message.relayed.ts",
+      "sig": "({ orgId, uploaderId, ...message }: RelayedMessageOutput & { uploaderId: string; orgId: string }) => Promise<{ id: string; created: boolean; createdAt: any; }>",
+      "composes": [
+        "getMessageById",
+        "isChannelMember",
+        "checkSignature"
+      ],
+      "rules": [],
+      "why_ref": "",
+      "layer": "db",
+      "kind": "query"
+    },
+    "checkSignature": {
+      "name": "checkSignature",
+      "file": "src/services/message/database/message.signature.ts",
+      "sig": "(m: { id: string channelId: string // Auteur dont les clés vérifient la signature. Message normal : la session, jamais l'entrée. // Message relayé : l'auteur déclaré par le message, que SEULE sa signature prouve. Dans les // deux cas c'est lui qui est signé : un message signé au nom d'un autre échoue donc ici, // sans contrôle séparé. userId: string content: string parentId?: string | null // Date déclarée par le client, avant le plafonnement R3 (c'est elle qui a été signée) createdAt?: Date signature?: Uint8Array }, options: { required?: boolean } = {}) => Promise<MessageRefusal | null>",
+      "composes": [
+        "getDeviceKeys"
+      ],
+      "rules": [],
+      "why_ref": "",
+      "layer": "db",
+      "kind": "query"
+    },
+    "getBridgeMessagesAction": {
+      "name": "getBridgeMessagesAction",
+      "file": "src/services/message/actions/message.bridge.ts",
+      "sig": "(input: GetBridgeMessagesInput) => Promise<{ error: string; code: \"UNAUTHORIZED\" | \"FORBIDDEN\" | \"SERVER\" | \"ORG_NOT_FOUND\"; data?: undefined; } | { error: string; code: \"VALIDATION\"; data?: undefined; } | { data: ({ items: any; more: boolean; next: BridgeCursor | { ...; }; channelId: string; } | { ...; })[]; error?: undefined; code?: undefined; }>",
+      "calls": [
+        "isChannelMember",
+        "getBridgeMessages"
+      ],
+      "auth": {},
+      "rules": [],
+      "why_ref": "",
+      "layer": "action",
+      "kind": "server-action"
+    },
+    "createMessageAction": {
+      "name": "createMessageAction",
+      "file": "src/services/message/actions/message.mutations.ts",
+      "sig": "(input: CreateMessageInput) => Promise<{ error: string; code: ErrorCode; } | { data: { id: string; created: boolean; createdAt: any; }; }>",
+      "calls": [
+        "createMessage"
+      ],
+      "auth": {},
+      "rules": [],
+      "why_ref": "",
+      "layer": "action",
+      "kind": "server-action"
+    },
+    "updateMessageAction": {
+      "name": "updateMessageAction",
+      "file": "src/services/message/actions/message.mutations.ts",
+      "sig": "(input: UpdateMessageInput) => Promise<{ error: string; data?: undefined; } | { data: any; error?: undefined; }>",
+      "calls": [
+        "updateMessage"
+      ],
+      "auth": {},
+      "rules": [],
+      "why_ref": "",
+      "layer": "action",
+      "kind": "server-action"
+    },
+    "removeMessageAction": {
+      "name": "removeMessageAction",
+      "file": "src/services/message/actions/message.mutations.ts",
+      "sig": "(messageId: string) => Promise<{ error: string; data?: undefined; } | { data: any; error?: undefined; }>",
+      "calls": [
+        "removeMessage"
+      ],
+      "auth": {},
+      "rules": [],
+      "why_ref": "",
+      "layer": "action",
+      "kind": "server-action"
+    },
+    "getMessagesAction": {
+      "name": "getMessagesAction",
+      "file": "src/services/message/actions/message.queries.ts",
+      "sig": "(input: GetMessagesInput) => Promise<{ readonly error: \"Accès refusé au canal\"; readonly code: \"FORBIDDEN\"; } | { error: string; code: \"UNAUTHORIZED\" | \"FORBIDDEN\" | \"SERVER\" | \"ORG_NOT_FOUND\"; data?: undefined; } | { ...; } | { ...; }>",
+      "calls": [
+        "isChannelMember",
+        "getMessages"
+      ],
+      "auth": {},
+      "rules": [],
+      "why_ref": "",
+      "layer": "action",
+      "kind": "server-action"
+    },
+    "getOlderMessagesAction": {
+      "name": "getOlderMessagesAction",
+      "file": "src/services/message/actions/message.queries.ts",
+      "sig": "(input: GetOlderMessagesInput) => Promise<{ readonly error: \"Accès refusé au canal\"; readonly code: \"FORBIDDEN\"; } | { error: string; code: \"UNAUTHORIZED\" | \"FORBIDDEN\" | \"SERVER\" | \"ORG_NOT_FOUND\"; data?: undefined; } | { ...; } | { ...; }>",
+      "calls": [
+        "isChannelMember",
+        "getOlderMessages"
+      ],
+      "auth": {},
+      "rules": [],
+      "why_ref": "",
+      "layer": "action",
+      "kind": "server-action"
+    },
+    "createRelayedMessagesAction": {
+      "name": "createRelayedMessagesAction",
+      "file": "src/services/message/actions/message.relayed.ts",
+      "sig": "(input: RelayedBatchInput) => Promise<{ error: string; code: \"UNAUTHORIZED\" | \"FORBIDDEN\" | \"SERVER\" | \"ORG_NOT_FOUND\"; data?: undefined; } | { error: string; code: \"VALIDATION\"; data?: undefined; } | { data: RelayedResult[]; error?: undefined; code?: undefined; }>",
+      "calls": [
+        "createRelayedMessage"
+      ],
+      "auth": {},
+      "rules": [],
+      "why_ref": "",
+      "layer": "action",
+      "kind": "server-action"
+    }
+  },
+  "edges": {
+    "getBridgeMessages": [
+      "getBridgeMessagesAction"
+    ],
+    "createMessage": [
+      "createMessageAction"
+    ],
+    "updateMessage": [
+      "updateMessageAction"
+    ],
+    "removeMessage": [
+      "removeMessageAction"
+    ],
+    "toMessageDto": [
+      "updateMessage"
+    ],
+    "getMessages": [
+      "getMessagesAction"
+    ],
+    "getOlderMessages": [
+      "getOlderMessagesAction"
+    ],
+    "getMessageForNotification": [],
+    "createRelayedMessage": [
+      "createRelayedMessagesAction"
+    ],
+    "checkSignature": [
+      "createMessage",
+      "createRelayedMessage"
+    ],
+    "getBridgeMessagesAction": [],
+    "createMessageAction": [],
+    "updateMessageAction": [],
+    "removeMessageAction": [],
+    "getMessagesAction": [],
+    "getOlderMessagesAction": [],
+    "createRelayedMessagesAction": [],
+    "findOwn": [
+      "createMessage"
+    ],
+    "isChannelMember": [
+      "createMessage",
+      "createRelayedMessage",
+      "getBridgeMessagesAction",
+      "getMessagesAction",
+      "getOlderMessagesAction"
+    ],
+    "getMessageById": [
+      "createRelayedMessage"
+    ],
+    "getDeviceKeys": [
+      "checkSignature"
+    ]
+  },
+  "deps": {
+    "isChannelMember": "channel-member",
+    "getDeviceKeys": "device"
+  }
+}

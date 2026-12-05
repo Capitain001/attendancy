@@ -1,4 +1,3 @@
-//apps/chat/src/native/LocalHostProvider.tsx
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
 import { createLocalHostTransport } from '@attendancy/chat'
@@ -52,7 +51,8 @@ export function LocalHostProvider({
     // Hors Tauri (vite seul), pas de relais : rien à rattacher
     if (!engine || !isTauri() || detachRef.current) return
     const detachTransport = engine.attach(createLocalHostTransport(tauriHostBridge, { hostUserId: userId }))
-    const stopBridge = startBridge(() => channelIdsRef.current)
+    // L'identité de l'hôte : le pont n'a pas à remonter au serveur ses propres messages
+    const stopBridge = startBridge(() => channelIdsRef.current, userId)
     detachRef.current = () => {
       detachTransport()
       stopBridge()

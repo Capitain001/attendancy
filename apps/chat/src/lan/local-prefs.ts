@@ -1,11 +1,12 @@
-//apps\chat\src\lan\local-prefs.ts
+//apps/chat/src/lan/local-prefs.ts
 import { getDeviceId } from '@attendancy/auth'
 
-// Préférences locales du salon LAN : nom affiché et dernière adresse rejointe. Accès à
-// localStorage protégé : indisponible, on retombe sur les valeurs par défaut.
+// Préférences locales du salon LAN : nom affiché, dernière adresse rejointe et interrupteur du
+// pont. Accès à localStorage protégé : indisponible, on retombe sur les valeurs par défaut.
 
 const NAME_KEY = 'attendancy-lan-name'
 const ADDRESS_KEY = 'attendancy-lan-last-address'
+const BRIDGE_KEY = 'attendancy-lan-bridge'
 const MAX_NAME = 100
 
 // Identité DÉCLARÉE du salon : toujours l'id d'APPAREIL, jamais celui du compte. Avec l'id du
@@ -43,3 +44,7 @@ export function resolveIdentity(name: string): LanIdentity {
 
 export const readLastAddress = () => read(ADDRESS_KEY)
 export const storeLastAddress = (address: string) => write(ADDRESS_KEY, address.trim())
+
+// Pont activé : oui par défaut, seul un choix explicite de le couper est retenu
+export const readBridgeEnabled = () => read(BRIDGE_KEY) !== 'off'
+export const storeBridgeEnabled = (enabled: boolean) => write(BRIDGE_KEY, enabled ? 'on' : 'off')
