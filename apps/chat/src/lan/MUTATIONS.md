@@ -119,3 +119,15 @@ Ce document recense les mutations (casses volontaires) permettant de vérifier q
 | N1 | `local-network-notice.ts` | Dans `describeLocalNetworkNotice`, faire rendre `null` au cas `'unknown'` | `explique où l'autoriser quand l'état est inconnu, sans en faire une erreur` | `bun x vitest run apps/chat/src/lan/__tests__/local-network-notice.test.ts` |
 | N2 | `local-network-notice.ts` | Dans le cas `'denied'`, remplacer `tone: 'error'` par `tone: 'info'` | `signale le refus comme une erreur, avec le chemin des réglages` | `bun x vitest run apps/chat/src/lan/__tests__/local-network-notice.test.ts` |
 | N3 | `local-network-notice.ts` | Déplacer `case 'granted':` hors du `return null` (l'accès accordé affiche un avis) | `ne dit rien quand elle est sans objet ou accordée` | `bun x vitest run apps/chat/src/lan/__tests__/local-network-notice.test.ts` |
+
+---
+
+## 10. `lan-capabilities.ts` (iOS — Brique 5 : capacités de la page LAN)
+
+| # | Fichier | Mutation (casse volontaire) | Test qui doit échouer | Commande de vérification |
+|---|---|---|---|---|
+| H1 | `lan-capabilities.ts` | Dans `resolveHostingNote`, retirer `if (!platform.canHost) return null` | `iOS aujourd'hui : ni héberger ni rechercher, aucune note d'hébergement` | `bun x vitest run apps/chat/src/lan/__tests__/lan-capabilities.test.ts` |
+| H2 | `lan-capabilities.ts` | Dans `resolveHostingNote`, retirer la ligne `if (platform.hasKeepAliveService) return 'keepAlive'` | `Android : héberge, recherche, note du service de maintien` | `bun x vitest run apps/chat/src/lan/__tests__/lan-capabilities.test.ts` |
+| H3 | `lan-capabilities.ts` | Dans `resolveLanCapabilities`, remplacer `platform.discovery.includes('beacon')` par `true` | `iOS aujourd'hui : ni héberger ni rechercher, aucune note d'hébergement`, `la recherche suit la stratégie de balise, pas la plateforme` | `bun x vitest run apps/chat/src/lan/__tests__/lan-capabilities.test.ts` |
+| H4 | `lan-capabilities.ts` | Dans `resolveLanCapabilities`, remplacer `canHost: platform.canHost` par `canHost: true` | `iOS aujourd'hui : ni héberger ni rechercher, aucune note d'hébergement` | `bun x vitest run apps/chat/src/lan/__tests__/lan-capabilities.test.ts` |
+| H5 | `lan-capabilities.ts` | Dans `resolveHostingNote`, remplacer le dernier `return 'foregroundOnly'` par `return 'firewall'` | `iOS une fois l'hébergement ouvert : seulement au premier plan` | `bun x vitest run apps/chat/src/lan/__tests__/lan-capabilities.test.ts` |

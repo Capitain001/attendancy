@@ -12,6 +12,8 @@ export type DiscoveryStrategy = 'beacon' | 'bonjour' | 'manual'
 
 export type PlatformCapabilities = {
   platform: PlatformKind
+  // L'appareil peut ouvrir un salon (héberger le relais)
+  canHost: boolean
   // Le relais continue de tourner quand l'application n'est plus au premier plan
   canHostInBackground: boolean
   // Un service de maintien en vie existe ; sinon `tauriKeepAliveStatus` rend null

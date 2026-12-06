@@ -27,6 +27,9 @@ pub enum DiscoveryStrategy {
 #[serde(rename_all = "camelCase")]
 pub struct PlatformCapabilities {
     pub platform: PlatformKind,
+    /// L'appareil peut ouvrir un salon (héberger le relais). C'est l'interrupteur unique de
+    /// l'hébergement par plateforme : l'interface n'en déduit rien d'autre.
+    pub can_host: bool,
     /// Le relais continue de tourner quand l'application n'est plus au premier plan
     pub can_host_in_background: bool,
     /// Un service de maintien en vie existe (`keepalive`) ; sinon ses commandes sont sans effet
@@ -41,6 +44,7 @@ pub fn capabilities_of(platform: PlatformKind) -> PlatformCapabilities {
     match platform {
         PlatformKind::Desktop => PlatformCapabilities {
             platform,
+            can_host: true,
             can_host_in_background: true,
             has_keep_alive_service: false,
             requires_local_network_permission: false,
@@ -48,6 +52,7 @@ pub fn capabilities_of(platform: PlatformKind) -> PlatformCapabilities {
         },
         PlatformKind::Android => PlatformCapabilities {
             platform,
+            can_host: true,
             can_host_in_background: true,
             has_keep_alive_service: true,
             requires_local_network_permission: false,
@@ -58,6 +63,8 @@ pub fn capabilities_of(platform: PlatformKind) -> PlatformCapabilities {
         // seul l'appairage manuel est garanti pour l'instant.
         PlatformKind::Ios => PlatformCapabilities {
             platform,
+            // Fermé tant que l'hébergement n'est pas validé sur iPhone réel : passer à `true` ensuite
+            can_host: false,
             can_host_in_background: false,
             has_keep_alive_service: false,
             requires_local_network_permission: true,
@@ -94,6 +101,13 @@ mod tests {
     }
 
     #[test]
+    fn seul_ios_ne_peut_pas_encore_heberger() {
+        assert!(capabilities_of(PlatformKind::Desktop).can_host);
+        assert!(capabilities_of(PlatformKind::Android).can_host);
+        assert!(!capabilities_of(PlatformKind::Ios).can_host);
+    }
+
+    #[test]
     fn seul_android_a_un_service_de_maintien() {
         assert!(!capabilities_of(PlatformKind::Desktop).has_keep_alive_service);
         assert!(capabilities_of(PlatformKind::Android).has_keep_alive_service);
@@ -125,6 +139,7 @@ mod tests {
     fn les_capacites_s_ecrivent_en_camel_case_avec_des_valeurs_en_minuscules() {
         let v = serde_json::to_value(capabilities_of(PlatformKind::Ios)).unwrap();
         assert_eq!(v["platform"], "ios");
+        assert_eq!(v["canHost"], false);
         assert_eq!(v["canHostInBackground"], false);
         assert_eq!(v["hasKeepAliveService"], false);
         assert_eq!(v["requiresLocalNetworkPermission"], true);

@@ -11,8 +11,10 @@ import {
 } from '@attendancy/chat'
 import { startDiscovery } from '../native/discovery'
 import { tauriHostBridge, tauriHostPeers, tauriHostStart, tauriHub } from '../native/host'
+import { tauriPlatformCapabilities } from '../native/platform-capabilities'
 import { ROOM_ID, ROOM_PORT, ROOM_SESSION_ID, ROOM_TOKEN } from './constants'
 import { createDiscoveryController, DISCOVERY_IDLE, type DiscoveryState } from './discovery-controller'
+import { NO_LAN_CAPABILITIES, resolveLanCapabilities, type LanCapabilities } from './lan-capabilities'
 import { storeLastAddress, type LanIdentity } from './local-prefs'
 
 // Session LAN de l'app : un store hors React, de la durée de l'application. Quitter la page
@@ -36,6 +38,8 @@ export type LanSessionState = {
   foreignRelay: boolean
   // Salons trouvés sur le réseau (balise UDP) : seulement quand rien n'est ouvert
   discovery: DiscoveryState
+  // Ce que la plateforme permet (héberger, rechercher), lu auprès de la couche native
+  capabilities: LanCapabilities
 }
 
 const IDLE: LanSessionState = {
@@ -47,16 +51,8 @@ const IDLE: LanSessionState = {
   target: null,
   foreignRelay: false,
   discovery: DISCOVERY_IDLE,
+  capabilities: NO_LAN_CAPABILITIES,
 }
-
-// Héberger demande le relais natif (application Tauri). Android : au premier plan seulement pour
-// l'instant (le service de premier plan vient ensuite). iOS : pas encore construit.
-const userAgent = navigator.userAgent
-export const isAndroid = /Android/i.test(userAgent)
-export const canHost = isTauri() && !/iPhone|iPad|iPod/i.test(userAgent)
-
-// La recherche automatique passe par la couche native (UDP) : indisponible dans un navigateur
-export const canDiscover = isTauri()
 
 // Rafraîchissement du nombre de pairs côté hôte, en millisecondes
 const PEERS_REFRESH = 2000
@@ -74,6 +70,23 @@ export const subscribeSession = (cb: () => void) => {
   return () => void listeners.delete(cb)
 }
 export const getSession = () => state
+
+// Ce que la plateforme permet (héberger, rechercher, note d'hébergement) vient de la couche
+// native, pas du navigateur. Lu une fois pour la vie de l'application ; hors de l'app Tauri,
+// ou si la lecture échoue, rien n'est proposé.
+let capabilitiesLoading: Promise<void> | undefined
+
+function ensureCapabilities(): Promise<void> {
+  if (!capabilitiesLoading) {
+    capabilitiesLoading = isTauri()
+      ? tauriPlatformCapabilities()
+          .then((platform) => set({ capabilities: resolveLanCapabilities(platform) }))
+          .catch(() => {})
+      : Promise.resolve()
+  }
+  return capabilitiesLoading
+}
+void ensureCapabilities()
 
 // Erreur de la couche native ({ code, message }) ou exception quelconque
 function describeProblem(e: unknown): LanProblem {
@@ -115,7 +128,7 @@ function watchPeers() {
 
 async function startHosting(identity: LanIdentity) {
   if (state.phase !== 'idle') return
-  if (!canHost) {
+  if (!state.capabilities.canHost) {
     set({ problem: { code: 'desktop_only', message: "Héberger un salon n'est possible que dans l'application (bureau ou Android)." } })
     return
   }
@@ -211,7 +224,8 @@ async function leave() {
 // À l'ouverture de la page : reprend le relais du salon s'il tourne déjà, ou signale qu'une
 // séance /local occupe le relais
 async function inspectRelay(identity: LanIdentity) {
-  if (!canHost || state.phase !== 'idle') return
+  await ensureCapabilities()
+  if (!state.capabilities.canHost || state.phase !== 'idle') return
   try {
     const current = await tauriHub.current()
     if (!current) return set({ foreignRelay: false })
@@ -235,7 +249,7 @@ export const lanSession = {
   closeForeignRelay,
   // Recherche des salons : idempotente, sans effet hors de l'app Tauri
   discover: () => {
-    if (canDiscover) discovery.begin()
+    if (state.capabilities.canDiscover) discovery.begin()
   },
   stopDiscovery: () => discovery.end(),
   send: (text: string) => state.room?.send(text),

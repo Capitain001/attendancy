@@ -9,10 +9,11 @@ import type { DiscoveryState } from './discovery-controller'
 import { InternetSwitch } from './InternetSwitch'
 import { LanInspector } from './LanInspector'
 import { LanTimeline } from './LanTimeline'
+import { HOSTING_NOTE_TEXT, type HostingNote } from './lan-capabilities'
 import { LocalNetworkNotice } from './LocalNetworkNotice'
 import { initialName, readLastAddress, resolveIdentity } from './local-prefs'
 import { tauriKeepAliveStatus, tauriOpenBatterySettings, type KeepAliveStatus } from '../native/keepalive'
-import { canDiscover, canHost, isAndroid, lanSession, type LanSessionState } from './session'
+import { lanSession, type LanSessionState } from './session'
 import { useLanSession, useRoomState } from './useLan'
 
 // Page /lan : le salon LAN seul, sans le chat en ligne. Hors du layout `_app` : ni
@@ -41,11 +42,12 @@ export function LanPage() {
   // Recherche des salons : seulement quand rien n'est ouvert, et jamais en arrière-plan. Elle
   // s'arrête à l'ouverture ou à l'adhésion d'un salon, et à la sortie de la page.
   const phase = session.phase
+  const canDiscover = session.capabilities.canDiscover
   useEffect(() => {
-    if (phase !== 'idle') return
+    if (phase !== 'idle' || !canDiscover) return
     lanSession.discover()
     return () => lanSession.stopDiscovery()
-  }, [phase])
+  }, [phase, canDiscover])
 
   const view = describeLan(room?.status ?? 'idle', room?.failure ?? null)
 
@@ -108,6 +110,7 @@ function Controls({
 }) {
   const active = session.phase === 'active'
   const busy = session.phase === 'starting'
+  const { canHost, canDiscover, hostingNote } = session.capabilities
 
   function join(e: FormEvent) {
     e.preventDefault()
@@ -137,7 +140,7 @@ function Controls({
 
       {!active && (
         <>
-          {canDiscover && <LocalNetworkNotice />}
+          <LocalNetworkNotice />
           {canHost && (
             <div className="flex flex-col gap-2">
               <h3 className={cn(typography.small, 'font-medium')}>Héberger le salon</h3>
@@ -213,20 +216,7 @@ function Controls({
                   </li>
                 ))}
               </ul>
-              {isAndroid ? (
-                <>
-                  <p className={cn(typography.xsmall, 'text-foreground/60')}>
-                    Le salon reste ouvert en arrière-plan tant qu&apos;il n&apos;est pas fermé. Une notification l&apos;indique si
-                    les notifications sont autorisées.
-                  </p>
-                  <KeepAliveNotice />
-                </>
-              ) : (
-                <p className={cn(typography.xsmall, 'text-foreground/60')}>
-                  Si personne ne parvient à se connecter, autorisez l&apos;application dans le pare-feu Windows
-                  (réseau privé).
-                </p>
-              )}
+              <HostingNoteSection note={hostingNote} />
             </>
           ) : (
             <p className={cn(typography.small, 'text-foreground/70')}>Salon rejoint : {session.target}</p>
@@ -331,6 +321,17 @@ function Composer({ disabled }: { disabled: boolean }) {
         Envoyer
       </button>
     </form>
+  )
+}
+
+// Ce que l'hôte doit savoir pendant qu'il héberge : le texte vient de la plateforme (capacités)
+function HostingNoteSection({ note }: { note: HostingNote | null }) {
+  if (!note) return null
+  return (
+    <>
+      <p className={cn(typography.xsmall, 'text-foreground/60')}>{HOSTING_NOTE_TEXT[note]}</p>
+      {note === 'keepAlive' && <KeepAliveNotice />}
+    </>
   )
 }
 
