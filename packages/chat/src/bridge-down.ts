@@ -9,13 +9,27 @@ import type { Envelope } from './types'
 // Module générique, sans notion métier ni serveur ni relais : tout est injecté. Les messages
 // gardent leur auteur d'origine ; le pont n'est jamais une identité d'auteur.
 //
-// Durées (interval, maxInterval, delay) : en millisecondes.
+// Durées (interval, maxInterval, safety, coalesce, gap, delay) : en millisecondes.
 //
 // Cycle : lecture des canaux par lots (un curseur par canal, tenu en mémoire), puis insertion des
 // messages un à un. Le curseur d'un canal n'avance qu'une fois SA page entièrement traitée.
 // Une page pleine (`more`) est relue tout de suite, dans la limite de maxChain lectures d'affilée.
 // Une lecture qui échoue (réseau...) rallonge le délai (x2 à chaque échec, plafonné).
 // Internet désactivé : aucune lecture, aucun cycle planifié ; il reprend au retour d'Internet.
+//
+// Signal (optionnel) : un canal temps réel léger dit « un message vient d'arriver dans ce canal »,
+// sans le transporter. Il ne remplace jamais la lecture par curseur, qui reste la source de vérité :
+// il ne fait qu'avancer le moment de la lire.
+// - Signal reçu : seul le canal concerné est relu (cycle ciblé), après `coalesce` pour regrouper une
+//   rafale et pas plus d'une lecture ciblée par `gap`. Un signal reçu pendant une lecture n'est pas
+//   perdu : il déclenche une relecture après `gap`. Les signaux sont ignorés avant le premier cycle
+//   complet réussi, pendant un recul après échec, pour un canal écarté ou hors de l'hôte, ou hors ligne.
+// - Signal connecté : le cycle complet devient un filet de sécurité espacé de `safety`. Signal
+//   absent ou coupé : rythme normal (`interval`).
+// - À chaque (re)connexion du signal : cycle complet immédiat.
+// - Le délai croissant après échec reste toujours prioritaire : aucun signal, ni connexion ni perte
+//   du signal, ne le contourne. Une panne réseau coupe souvent aussi le temps réel, qui signale
+//   sa perte à chaque tentative de reconnexion.
 
 export type BridgePage<Cursor> = {
   items: Envelope[]
@@ -45,6 +59,10 @@ export type BridgeEvent =
   // Le pont s'est arrêté de lui-même
   | { kind: 'stopped'; reason: string }
 
+export type BridgeSignal = {
+  subscribe: (onWake: (channelId: string) => void, onConnection: (connected: boolean) => void) => () => void
+}
+
 export type BridgeDownDeps<Cursor> = {
   // Canaux à lire, relus à chaque cycle
   channels: () => string[]
@@ -54,8 +72,13 @@ export type BridgeDownDeps<Cursor> = {
   post: (env: Envelope) => Promise<boolean>
   // Interrupteur Internet de l'application
   internet: { enabled: () => boolean; subscribe: (cb: () => void) => () => void }
+  signal?: BridgeSignal
   interval?: number
   maxInterval?: number
+  // Intervalle entre cycles complets quand le signal est connecté
+  safety?: number
+  coalesce?: number
+  gap?: number
   // Canaux par lecture (le serveur en borne le nombre)
   batchSize?: number
   // Lectures immédiates d'affilée quand les pages sont pleines
@@ -89,8 +112,12 @@ export function createBridgeDown<Cursor>(deps: BridgeDownDeps<Cursor>): BridgeDo
     fetch,
     post,
     internet,
+    signal,
     interval = 10_000,
     maxInterval = 60_000,
+    safety = 45_000,
+    coalesce = 500,
+    gap = 3_000,
     batchSize = 20,
     maxChain = 20,
     onEvent,
@@ -98,14 +125,22 @@ export function createBridgeDown<Cursor>(deps: BridgeDownDeps<Cursor>): BridgeDo
 
   const cursors = new Map<string, Cursor>()
   const parked = new Set<string>()
+  const woken = new Set<string>()
   let active = false
   // Chaque start() ouvre une génération : un cycle en vol après stop() ne livre ni ne planifie rien
   let generation = 0
   let inFlight = -1
   let failures = 0
   let chain = 0
+  let connected = false
+  let caughtUp = false
+  let fullDue = 0
+  let wakeSince = 0
+  let lastWake = 0
+  let urgent = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let unsubscribe: (() => void) | undefined
+  let unsubscribeSignal: (() => void) | undefined
 
   // Informatif : aucun comportement n'en dépend
   const emit = (e: BridgeEvent) => {
@@ -116,10 +151,22 @@ export function createBridgeDown<Cursor>(deps: BridgeDownDeps<Cursor>): BridgeDo
     }
   }
 
-  function schedule(delay: number) {
+  function plan() {
     clearTimeout(timer)
+    timer = undefined
+    if (!active || !internet.enabled()) return
+    const now = Date.now()
+    let due = fullDue
+    if (woken.size > 0 && failures === 0) {
+      const wakeDue = urgent ? now : Math.max(wakeSince + coalesce, lastWake + gap)
+      due = Math.min(due, wakeDue)
+    }
     const mine = generation
-    timer = setTimeout(() => void cycle(mine), delay)
+    timer = setTimeout(() => void cycle(mine), Math.max(0, due - now))
+  }
+
+  function replan() {
+    if (inFlight !== generation) plan()
   }
 
   function stop() {
@@ -130,6 +177,10 @@ export function createBridgeDown<Cursor>(deps: BridgeDownDeps<Cursor>): BridgeDo
     timer = undefined
     unsubscribe?.()
     unsubscribe = undefined
+    unsubscribeSignal?.()
+    unsubscribeSignal = undefined
+    woken.clear()
+    connected = false
   }
 
   function start() {
@@ -138,8 +189,15 @@ export function createBridgeDown<Cursor>(deps: BridgeDownDeps<Cursor>): BridgeDo
     generation += 1
     cursors.clear()
     parked.clear()
+    woken.clear()
     failures = 0
     chain = 0
+    connected = false
+    caughtUp = false
+    fullDue = 0
+    wakeSince = 0
+    lastWake = 0
+    urgent = false
     unsubscribe = internet.subscribe(() => {
       // Coupé : plus rien de planifié (une lecture déjà en vol finit, sans suite).
       if (!internet.enabled()) {
@@ -150,58 +208,110 @@ export function createBridgeDown<Cursor>(deps: BridgeDownDeps<Cursor>): BridgeDo
       // Revenu : lire tout de suite, depuis les curseurs gardés (rattrapage)
       failures = 0
       chain = 0
-      schedule(0)
+      fullDue = 0
+      replan()
     })
-    schedule(0)
+    unsubscribeSignal = signal?.subscribe(wake, connection)
+    plan()
+  }
+
+  function wake(channelId: string) {
+    if (!active || !caughtUp || failures > 0 || !internet.enabled()) return
+    if (parked.has(channelId) || !channels().includes(channelId)) return
+    if (woken.size === 0) wakeSince = Date.now()
+    woken.add(channelId)
+    replan()
+  }
+
+  function connection(isConnected: boolean) {
+    if (!active) return
+    connected = isConnected
+    if (isConnected) {
+      if (caughtUp && failures === 0) {
+        fullDue = Date.now()
+        chain = 0
+      }
+    } else if (failures === 0) {
+      // Pendant un recul après échec, `fullDue` est déjà l'échéance du prochain essai.
+      // Une perte Realtime ne doit pas la ramener à `interval`.
+      fullDue = Math.min(fullDue, Date.now() + interval)
+    }
+    replan()
   }
 
   async function cycle(mine: number) {
     if (mine !== generation || inFlight === mine) return
     inFlight = mine
-    let delay: number | null = null
     try {
-      delay = await read(mine)
+      await read(mine, Date.now() >= fullDue)
     } finally {
       if (inFlight === mine) inFlight = -1
     }
-    if (delay !== null && mine === generation) schedule(delay)
+    if (mine === generation) plan()
   }
 
-  // Un cycle. Rend le délai avant le suivant, ou null : arrêté ou Internet coupé, rien à planifier.
-  async function read(mine: number): Promise<number | null> {
-    if (!internet.enabled()) return null
+  // Un cycle complet ou ciblé. Le prochain passage est planifié après sa fin.
+  async function read(mine: number, full: boolean) {
+    if (!internet.enabled()) return
     const stats = { channels: 0, fetched: 0, posted: 0, known: 0, skipped: 0 }
-    let more = false
+    const targeted = [...woken]
+    woken.clear()
+    wakeSince = 0
+    urgent = false
+    const wanted = full
+      ? channels().filter((id) => !parked.has(id))
+      : targeted.filter((id) => !parked.has(id))
+    if (!full && wanted.length === 0) return
+    if (!full) lastWake = Date.now()
+    stats.channels = wanted.length
+    let more: string[]
     try {
-      const wanted = channels().filter((id) => !parked.has(id))
-      stats.channels = wanted.length
+      more = []
       for (let i = 0; i < wanted.length; i += batchSize) {
         const requests = wanted
           .slice(i, i + batchSize)
           .map((channelId) => ({ channelId, cursor: cursors.get(channelId) }))
         const outcomes = await fetch(requests)
-        if (mine !== generation) return null
+        if (mine !== generation) return
         for (const outcome of outcomes) {
           const flow = await ingest(mine, outcome, stats)
-          if (flow === 'stop') return null
-          if (flow === 'more') more = true
+          if (flow === 'stop') return
+          if (flow === 'more') more.push(outcome.channelId)
         }
       }
     } catch (e) {
       failures += 1
       const delay = Math.min(interval * 2 ** failures, maxInterval)
+      fullDue = Date.now() + delay
       emit({ kind: 'fetch_failed', reason: reasonOf(e), delay })
-      return delay
+      return
     }
     failures = 0
     emit({ kind: 'cycle', ...stats })
-    // Page pleine : relire tout de suite, mais pas indéfiniment
-    if (more && chain < maxChain) {
-      chain += 1
-      return 0
+    if (full) {
+      caughtUp = true
+      if (more.length > 0 && chain < maxChain) {
+        chain += 1
+        fullDue = Date.now()
+      } else {
+        chain = 0
+        fullDue = Date.now() + (connected ? safety : interval)
+      }
+      return
     }
-    chain = 0
-    return interval
+
+    if (more.length === 0) {
+      chain = 0
+      return
+    }
+    more.forEach((id) => woken.add(id))
+    wakeSince = Date.now()
+    if (chain < maxChain) {
+      chain += 1
+      urgent = true
+    } else {
+      chain = 0
+    }
   }
 
   async function ingest(

@@ -7,6 +7,7 @@ import { buildError } from '@/utils/server/error'
 import { createMessageSchema, updateMessageSchema } from '../validation'
 import type { CreateMessageInput, UpdateMessageInput } from '../validation'
 import { createMessage, removeMessage, updateMessage } from '../database'
+import { signalBridge } from '../signal'
 
 // Envoi d'un message. Idempotent : le client fournit l'id, un rejeu renvoie
 // { id, created: false } sans rien écrire. L'identité (user, org) vient de la
@@ -27,6 +28,7 @@ export async function createMessageAction(input: CreateMessageInput) {
       userId: user.id,
       orgId,
     })
+    if (message.created) signalBridge({ orgId, by: user.id, channelIds: [parsed.output.channelId] })
     return { data: message }
   } catch (e) {
     return buildError(e)

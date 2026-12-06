@@ -9,12 +9,15 @@ import {
   type BridgeUpEvent,
   type Envelope,
 } from '@attendancy/chat'
+import { supabase } from '@attendancy/auth'
 import { isInternetEnabled, subscribeInternet } from '@attendancy/cache'
 import { ERROR_CODES } from '@/config/constants'
 import { createRelayedMessagesAction, getBridgeMessagesAction } from '@/services/message/actions'
+import { BRIDGE_SIGNAL_EVENT, bridgeTopic } from '@/services/message/constants'
 import { MESSAGE } from '@/services/message/policy'
 import { tauriHostBridge, tauriHostRelayed } from '../native/host'
 import { pickCatchUp, toOutcomes, toRelayedInput, toVerdicts, type BridgeCursor } from './bridge-map'
+import { createBridgeSignal, type SignalClient } from './bridge-signal'
 import { readBridgeEnabled, storeBridgeEnabled } from './local-prefs'
 
 // Pont LAN, deux sens : branche les moteurs génériques (packages/chat) sur le serveur central et
@@ -121,6 +124,7 @@ const RETRYABLE_CODES: readonly string[] = [
 let channels: (() => string[]) | null = null
 // Identité de l'hôte : ses messages partent déjà par son moteur, le rattrapage les écarte
 let hostId: string | null = null
+let orgId: string | null = null
 let down: BridgeDown | null = null
 let up: BridgeUp | null = null
 let offInternet: (() => void) | null = null
@@ -248,6 +252,19 @@ function run() {
     }
   }
 
+  const self = hostId
+  const signal =
+    orgId && self
+      ? createBridgeSignal({
+          client: supabase as unknown as SignalClient,
+          topic: bridgeTopic(orgId),
+          event: BRIDGE_SIGNAL_EVENT,
+          selfUserId: self,
+          channels: wanted,
+          internet: { enabled: isInternetEnabled, subscribe: subscribeInternet },
+        })
+      : undefined
+
   down = createBridgeDown<BridgeCursor>({
     channels: wanted,
     fetch: async (requests) => {
@@ -268,6 +285,7 @@ function run() {
     },
     post: tauriHostRelayed.postRelayed,
     internet: { enabled: isInternetEnabled, subscribe: subscribeInternet },
+    signal,
     onEvent: onDown,
   })
 
@@ -289,18 +307,20 @@ function run() {
   up.start()
 }
 
-// `channelsFn` : relue à chaque cycle (les canaux de l'hôte). `hostUserId` : l'identité de l'hôte
-// du relais. Rend la fonction d'arrêt.
+// `channelsFn` : relue à chaque cycle ; `hostUserId` : identité de l'hôte ; `organizationId` :
+// sujet du signal (absent : lecture au minuteur seul). Rend la fonction d'arrêt.
 // Appelée à l'ouverture d'un relais de séance : le pont démarre sauf si l'utilisateur l'a coupé.
-export function startBridge(channelsFn: () => string[], hostUserId: string): () => void {
+export function startBridge(channelsFn: () => string[], hostUserId: string, organizationId?: string): () => void {
   channels = channelsFn
   hostId = hostUserId
+  orgId = organizationId ?? null
   run()
   return () => {
     // Un démarrage plus récent a repris la main : cet arrêt ne le concerne plus
     if (channels !== channelsFn) return
     channels = null
     hostId = null
+    orgId = null
     run()
   }
 }

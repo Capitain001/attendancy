@@ -34,6 +34,7 @@ function AppLayout() {
     () => (userId ? createDeviceSigner(userId) : undefined),
     [userId],
   );
+  const orgId = user?.organization?.id;
   const { data } = useChannels({ enabled: !!presenceUser });
   const channelIds = useMemo(
     () => data.items.map((c) => c.id),
@@ -46,8 +47,8 @@ function AppLayout() {
   return (
     <ChatSyncProvider user={presenceUser} channelIds={channelIds} webSocketImpl={webSocketImpl} sign={deviceSigner}>
       {/* Le transport local de l'hôte suit la vie du relais, pas celle de la page /local.
-          Le pont (serveur → relais) aussi : il lit les canaux de l'hôte. */}
-      <LocalHostProvider userId={presenceUser.id} channelIds={channelIds}>
+          Le pont (serveur → relais) aussi : il lit les canaux de l'hôte et suit les signaux de son organisation. */}
+      <LocalHostProvider userId={presenceUser.id} orgId={orgId} channelIds={channelIds}>
         <div className="flex min-h-0 flex-1 flex-col">
           <Outlet />
         </div>

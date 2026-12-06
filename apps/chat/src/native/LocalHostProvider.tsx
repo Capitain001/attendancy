@@ -24,10 +24,12 @@ export const useLocalHost = () => useContext(LocalHostContext)
 
 export function LocalHostProvider({
   userId,
+  orgId,
   channelIds,
   children,
 }: {
   userId: string
+  orgId?: string
   // Canaux de l'hôte : ce que le pont lit sur le serveur
   channelIds: string[]
   children: ReactNode
@@ -52,12 +54,12 @@ export function LocalHostProvider({
     if (!engine || !isTauri() || detachRef.current) return
     const detachTransport = engine.attach(createLocalHostTransport(tauriHostBridge, { hostUserId: userId }))
     // L'identité de l'hôte : le pont n'a pas à remonter au serveur ses propres messages
-    const stopBridge = startBridge(() => channelIdsRef.current, userId)
+    const stopBridge = startBridge(() => channelIdsRef.current, userId, orgId)
     detachRef.current = () => {
       detachTransport()
       stopBridge()
     }
-  }, [engine, userId])
+  }, [engine, userId, orgId])
 
   // Au démarrage : un relais déjà ouvert (rechargement) reçoit son transport sans repasser par
   // /local. Le relais du salon public (/lan) est exclu : il n'appartient pas au chat en ligne.

@@ -23,6 +23,7 @@ export type {
   BridgeOutcome,
   BridgePage,
   BridgeRequest,
+  BridgeSignal,
 } from './bridge-down'
 export { createBridgeUp } from './bridge-up'
 export type { BridgeUp, BridgeUpDeps, BridgeUpEvent, BridgeUpResult, BridgeUpVerdict } from './bridge-up'

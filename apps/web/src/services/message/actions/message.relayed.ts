@@ -7,6 +7,7 @@ import { buildError } from '@/utils/server/error'
 import { relayedBatchSchema, relayedMessageSchema } from '../validation'
 import type { RelayedBatchInput } from '../validation'
 import { createRelayedMessage } from '../database'
+import { signalBridge } from '../signal'
 
 // Résultat d'UN message du lot : succès ({ data }) ou refus ({ error, code }).
 // `id` est null si l'entrée est trop mal formée pour en avoir un.
@@ -32,6 +33,7 @@ export async function createRelayedMessagesAction(input: RelayedBatchInput) {
 
   // Dans l'ordre : un parent relayé dans le même lot est inséré avant sa réponse.
   const results: RelayedResult[] = []
+  const createdIn = new Set<string>()
   for (const raw of batch.output) {
     const parsed = v.safeParse(relayedMessageSchema, raw)
     if (!parsed.success) {
@@ -41,13 +43,13 @@ export async function createRelayedMessagesAction(input: RelayedBatchInput) {
       continue
     }
     try {
-      results.push({
-        id: parsed.output.id,
-        data: await createRelayedMessage({ ...parsed.output, uploaderId: user.id, orgId }),
-      })
+      const data = await createRelayedMessage({ ...parsed.output, uploaderId: user.id, orgId })
+      results.push({ id: parsed.output.id, data })
+      if (data.created) createdIn.add(parsed.output.channelId)
     } catch (e) {
       results.push({ id: parsed.output.id, ...buildError(e) })
     }
   }
+  if (createdIn.size > 0) signalBridge({ orgId, by: user.id, channelIds: [...createdIn] })
   return { data: results }
 }

@@ -13,3 +13,8 @@ export const BRIDGE_MAX_CHANNELS = 20
 // Recul du curseur à chaque lecture : un message validé en retard ou une horloge d'instance
 // décalée ne doivent pas être manqués. Les doublons sont écartés par id.
 export const BRIDGE_OVERLAP = 30_000
+
+// Pont LAN : signal « un message vient d'arriver », sans transporter le message.
+export const BRIDGE_SIGNAL_EVENT = 'wake'
+export const BRIDGE_SIGNAL_TIMEOUT = 3_000
+export const bridgeTopic = (orgId: string) => `bridge:${orgId}`

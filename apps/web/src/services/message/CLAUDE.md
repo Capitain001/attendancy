@@ -14,7 +14,8 @@ l'appartenance) et à un auteur.
 | --- | --- |
 | `policy.ts` | Règles PURES : refus (`MESSAGE.ERRORS`), R1 parent, R2 rejeu, R3 date déclarée, R4 lecture du pont |
 | `validation.ts` | Schémas Valibot : envoi, message relayé (+ lot), lecture du pont, édition, lectures du chat |
-| `constants.ts` | Pages du chat ; constantes du pont (`BRIDGE_*`, durées en millisecondes) |
+| `constants.ts` | Pages du chat ; constantes du pont (`BRIDGE_*`, durées en millisecondes), sujet et événement du signal |
+| `signal.ts` | Signal Realtime après création d'un message, sans contenu ; helper serveur, pas une action |
 | `actions/message.queries.ts` | `getMessagesAction`, `getOlderMessagesAction` (chat) |
 | `actions/message.mutations.ts` | Envoi, édition, suppression |
 | `actions/message.relayed.ts` | `createRelayedMessagesAction` : messages d'un autre auteur, remontés par un pont |
@@ -35,8 +36,13 @@ l'appartenance) et à un auteur.
 - Signature : un message relayé est refusé sans signature valide de son auteur ; un rejeu d'un
   message déjà enregistré passe toujours.
 - Chaque action vérifie l'appartenance au canal de la session ; `orgId` vient de la session.
+- Le signal du pont est émis après création réelle uniquement, une fois par canal distinct, sur
+  `bridge:<orgId>`. Il ne transporte que `{ channelId, by }` ; la lecture par curseur reste la source
+  de vérité et le cycle de sécurité rattrape tout signal manqué.
 
 ## Points d'extension
 
 - ⚠ `MESSAGE.SIGNATURE_REQUIRED` : passer à `true` quand tous les clients signent.
 - ⚠ Propagation des modifications et suppressions au LAN : hors périmètre du pont (messages seulement).
+- ⚠ Le sujet Realtime `bridge:<orgId>` est public et ne transporte aucun contenu ; son durcissement
+  est un chantier de sécurité distinct.
