@@ -1,6 +1,6 @@
 //apps\chat\src-tauri\src\lib.rs
-mod keepalive;
 mod lan;
+mod platform;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -8,7 +8,7 @@ pub fn run() {
         // Client WebSocket natif du LAN (adaptateur createTauriWebSocketCtor côté interface)
         .plugin(tauri_plugin_websocket::init())
         // Service de premier plan Android qui garde le relais en vie (sans effet sur bureau)
-        .plugin(keepalive::init())
+        .plugin(platform::keepalive::init())
         .manage(lan::LanState::default())
         .invoke_handler(tauri::generate_handler![
             lan::lan_host_start,
@@ -22,6 +22,7 @@ pub fn run() {
             lan::lan_discover_stop,
             lan::lan_keepalive_status,
             lan::lan_open_battery_settings,
+            lan::lan_platform_capabilities,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Attendancy Chat");

@@ -2,10 +2,12 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use crate::keepalive::{KeepAlive, KeepAliveStatus};
+use crate::platform::capabilities::{capabilities_of, current_platform, PlatformCapabilities};
+use crate::platform::keepalive::{KeepAlive, KeepAliveStatus};
 use chat_relay::{
-    beacon_targets, bind_listener, is_pairable, pick_addresses, run_announcer, run_listener, Beacon,
-    Envelope, HostError, HostOptions, HostService, Iface, NetIface, ANNOUNCE_INTERVAL, BEACON_PORT, ROOM_TTL,
+    beacon_targets, bind_listener, is_pairable, pick_addresses, run_announcer, run_listener,
+    Beacon, Envelope, HostError, HostOptions, HostService, Iface, NetIface, ANNOUNCE_INTERVAL,
+    BEACON_PORT, ROOM_TTL,
 };
 use serde::{Deserialize, Serialize, Serializer};
 use tauri::async_runtime::JoinHandle;
@@ -299,6 +301,13 @@ pub fn lan_open_battery_settings(keepalive: State<'_, KeepAlive>) -> Result<(), 
     keepalive.open_battery_settings().map_err(Into::into)
 }
 
+/// Ce que la plateforme courante permet (hébergement en arrière-plan, découverte, autorisation
+/// réseau local). Constant pour toute la vie du processus : l'interface peut la lire une fois.
+#[tauri::command]
+pub fn lan_platform_capabilities() -> PlatformCapabilities {
+    capabilities_of(current_platform())
+}
+
 /// Relais déjà ouvert (retour sur la page, rechargement) : on retrouve son code, son jeton et
 /// son identifiant de séance au lieu d'en relancer un.
 #[tauri::command]
@@ -355,7 +364,10 @@ pub fn lan_host_peers(state: State<'_, LanState>) -> Result<usize, LanError> {
 /// `lan-rooms` porte la liste complète. Idempotent. Seules les adresses locales sont acceptées
 /// (même ensemble que le lien d'appairage).
 #[tauri::command]
-pub async fn lan_discover_start(app: AppHandle, state: State<'_, LanState>) -> Result<(), LanError> {
+pub async fn lan_discover_start(
+    app: AppHandle,
+    state: State<'_, LanState>,
+) -> Result<(), LanError> {
     if state.discover.lock().unwrap().is_some() {
         return Ok(());
     }
@@ -365,9 +377,10 @@ pub async fn lan_discover_start(app: AppHandle, state: State<'_, LanState>) -> R
         Err(_) if state.discover.lock().unwrap().is_some() => return Ok(()),
         Err(e) => return Err(LanError::Discover(e.to_string())),
     };
-    let task = tauri::async_runtime::spawn(run_listener(socket, is_pairable, ROOM_TTL, move |rooms| {
-        let _ = app.emit(EVENT_ROOMS, rooms);
-    }));
+    let task =
+        tauri::async_runtime::spawn(run_listener(socket, is_pairable, ROOM_TTL, move |rooms| {
+            let _ = app.emit(EVENT_ROOMS, rooms);
+        }));
     if let Some(old) = state.discover.lock().unwrap().replace(task) {
         old.abort();
     }
@@ -426,7 +439,10 @@ mod tests {
         )
         .unwrap();
         let announce = a.announce.unwrap();
-        assert_eq!((announce.name.as_str(), announce.room.as_str()), ("Prof", "salon-1"));
+        assert_eq!(
+            (announce.name.as_str(), announce.room.as_str()),
+            ("Prof", "salon-1")
+        );
     }
 
     #[test]
@@ -453,5 +469,13 @@ mod tests {
         .unwrap();
         assert_eq!(v["port"], 4000);
         assert!(v["addresses"].is_array());
+    }
+
+    #[test]
+    fn la_commande_de_capacites_rend_celles_de_la_plateforme_courante() {
+        assert_eq!(
+            lan_platform_capabilities(),
+            capabilities_of(current_platform())
+        );
     }
 }
