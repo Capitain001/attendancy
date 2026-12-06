@@ -2,7 +2,16 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover : le fond passe sous les barres système, le contenu reste dans la zone sûre
+         (voir env(safe-area-inset-*) dans index.css). interactive-widget : le clavier mobile réduit
+         la zone visible au lieu de recouvrir le champ de saisie. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f6f5ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#3a3a32" media="(prefers-color-scheme: dark)" />
     <title>Attendancy Chat</title>
   </head>
   <body>

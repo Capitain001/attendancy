@@ -11,13 +11,112 @@
   --font-geist-sans:
     system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-geist-mono: ui-monospace, SFMono-Regular, monospace;
+
+  /* ── Tokens du chat ─────────────────────────────────────────────────────────
+     Construits sur la palette du design system (jamais de couleur en dur) : un changement de
+     thème les suit tout seul. Unités documentées ici une fois :
+     - durées en millisecondes, via var(--chat-motion-*)
+     - hauteurs minimales tactiles en rem (2.75rem = 44 px, seuil d'accessibilité) */
+  --chat-bubble-own: color-mix(in oklab, var(--primary) 22%, var(--background));
+  --chat-bubble-own-foreground: var(--foreground);
+  --chat-bubble-other: var(--card);
+  --chat-bubble-other-foreground: var(--card-foreground);
+  --chat-surface: var(--background);
+  --chat-surface-raised: var(--card-elevated);
+  --chat-divider: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --chat-row-hover: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --chat-row-active: color-mix(in oklab, var(--primary) 16%, transparent);
+  --chat-touch-target: 2.75rem;
+  --chat-sidebar-width: 22rem;
+  --chat-motion-fast: 120ms;
+  --chat-motion-base: 220ms;
 }
 
-/* Respect des barres système Android/iOS (viewport-fit=cover actif dans index.html).
-   Le fond s'étend en edge-to-edge mais le contenu reste dans la zone sûre. */
+.dark {
+  --chat-bubble-own: color-mix(in oklab, var(--primary) 30%, var(--background));
+  --chat-row-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
+  --chat-row-active: color-mix(in oklab, var(--primary) 24%, transparent);
+}
+
+/* Exposition Tailwind : bg-chat-bubble-own, text-chat-bubble-own-foreground, etc. */
+@theme inline {
+  --color-chat-bubble-own: var(--chat-bubble-own);
+  --color-chat-bubble-own-foreground: var(--chat-bubble-own-foreground);
+  --color-chat-bubble-other: var(--chat-bubble-other);
+  --color-chat-bubble-other-foreground: var(--chat-bubble-other-foreground);
+  --color-chat-surface: var(--chat-surface);
+  --color-chat-surface-raised: var(--chat-surface-raised);
+  --color-chat-divider: var(--chat-divider);
+  --color-chat-row-hover: var(--chat-row-hover);
+  --color-chat-row-active: var(--chat-row-active);
+  --spacing-chat-touch: var(--chat-touch-target);
+}
+
+/* ── Cadre de l'application ───────────────────────────────────────────────────
+   Une application, pas une page : la fenêtre ne défile jamais, seuls les volets défilent.
+   dvh suit les barres d'URL et le clavier mobiles (100vh les ignore). La zone sûre est
+   appliquée par le cadre (.chat-frame) et non par le body : un padding sur le body, ajouté à
+   une hauteur de 100vh, faisait déborder la page. */
+html,
+body,
+#root {
+  height: 100%;
+}
+
 body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+}
+
+.chat-frame {
+  height: 100dvh;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
+}
+
+/* Barres de défilement fines et discrètes, sans casser le défilement natif tactile */
+@media (hover: hover) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent;
+  }
+}
+
+/* Entrée d'un volet (liste → conversation sur mobile). Désactivée si l'utilisateur
+   demande moins de mouvement. */
+@keyframes chat-pane-in {
+  from {
+    opacity: 0;
+    transform: translateX(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Mobile seulement : sur bureau les deux volets sont côte à côte, rien à animer.
+   (Écrit en CSS et non en utilitaire : une règle hors @layer l'emporte sur md:animate-none.) */
+@media (max-width: 767px) {
+  .chat-pane-in {
+    animation: chat-pane-in var(--chat-motion-base) ease-out both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-pane-in {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

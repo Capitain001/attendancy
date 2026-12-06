@@ -3,6 +3,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { AlertCircle, Check, Clock, CornerUpLeft, Pencil, Trash2, WifiOff } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { typography } from '../../styles/ui'
 import { chat } from '../../styles/ui/chat'
@@ -154,15 +155,28 @@ export function MessageBubble({
       <div className={cn(typography.xsmall, chat.meta, own && 'justify-end')}>
         <time dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
         {message.editedAt && <span title={`Modifié à ${formatTime(message.editedAt)}`}>modifié</span>}
-        {status === 'pending' && <span>Envoi en cours…</span>}
+        {status === 'pending' && (
+          <span className="inline-flex items-center gap-1">
+            <Clock className="size-3" aria-hidden /> Envoi en cours…
+          </span>
+        )}
+        {status === 'sent' && own && (
+          <span className="inline-flex items-center" title="Enregistré sur le serveur">
+            <Check className="size-3.5" aria-hidden />
+            <span className="sr-only">Envoyé</span>
+          </span>
+        )}
         {status === 'failed' && (
-          <span role="alert" className="text-destructive">
-            Échec de l&apos;envoi
+          <span role="alert" className="inline-flex items-center gap-1 text-destructive">
+            <AlertCircle className="size-3.5" aria-hidden /> Échec de l&apos;envoi
           </span>
         )}
         {status === 'unverified' && (
-          <span title="Reçu d'un appareil du réseau local : l'expéditeur est déclaré, pas vérifié, et le serveur n'a pas encore confirmé ce message">
-            Reçu en local, non confirmé
+          <span
+            className="inline-flex items-center gap-1"
+            title="Reçu d'un appareil du réseau local : l'expéditeur est déclaré, pas vérifié, et le serveur n'a pas encore confirmé ce message"
+          >
+            <WifiOff className="size-3" aria-hidden /> Reçu en local, non confirmé
           </span>
         )}
 
@@ -188,16 +202,16 @@ export function MessageBubble({
               </span>
             ) : (
               <>
-                <button type="button" className={chat.textButton} onClick={() => actions.onReply(message.id)}>
-                  Répondre
+                <button type="button" aria-label="Répondre" title="Répondre" className={chat.iconButton} onClick={() => actions.onReply(message.id)}>
+                  <CornerUpLeft className="size-4" aria-hidden />
                 </button>
                 {own && (
                   <>
-                    <button type="button" className={chat.textButton} onClick={() => setEditing(true)}>
-                      Modifier
+                    <button type="button" aria-label="Modifier" title="Modifier" className={chat.iconButton} onClick={() => setEditing(true)}>
+                      <Pencil className="size-4" aria-hidden />
                     </button>
-                    <button type="button" className={chat.textButton} onClick={() => setConfirmingDelete(true)}>
-                      Supprimer
+                    <button type="button" aria-label="Supprimer" title="Supprimer" className={chat.iconButton} onClick={() => setConfirmingDelete(true)}>
+                      <Trash2 className="size-4" aria-hidden />
                     </button>
                   </>
                 )}

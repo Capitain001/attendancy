@@ -1,12 +1,15 @@
 //apps/chat/src/routes/_app/local.tsx
 import { useMemo } from 'react'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { isTauri } from '@tauri-apps/api/core'
 import { useAuthUser } from '@attendancy/auth'
 import { LanPanel } from '@/modules/chat/lan/LanPanel'
 import { BridgePanel } from '../../lan/BridgePanel'
 import { tauriHub } from '../../native/host'
 import { useLocalHost } from '../../native/LocalHostProvider'
+import { ScreenFrame } from '../../components/shell'
+import { LayersSummary } from '../../components/network/LayersSummary'
+import { InternetSwitch } from '../../lan/InternetSwitch'
 
 export const Route = createFileRoute('/_app/local')({
   component: LocalPage,
@@ -28,14 +31,13 @@ function LocalPage() {
   const hostStartOptions = useMemo(() => (userId ? { hostUserId: userId } : undefined), [userId])
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-xl px-6 pt-4">
-        <Link
-          to="/channels"
-          className="inline-flex items-center text-sm text-foreground/70 hover:text-foreground"
-        >
-          ← Canaux
-        </Link>
+    <ScreenFrame title="Réseau">
+      {/* Panneau Réseau unique : vue d'ensemble, Internet, pont, puis le salon local lui-même */}
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-4 md:px-6">
+        <LayersSummary />
+        <InternetSwitch />
+        {/* Le pont n'existe que là où le relais existe : dans l'application */}
+        {hub ? <BridgePanel /> : null}
       </div>
       <LanPanel
         hub={hub}
@@ -43,12 +45,6 @@ function LocalPage() {
         onHostStarted={localHost?.attach}
         onHostStopped={localHost?.detach}
       />
-      {/* Le pont n'existe que là où le relais existe : dans l'application */}
-      {hub ? (
-        <div className="mx-auto w-full max-w-xl px-6 pb-6">
-          <BridgePanel />
-        </div>
-      ) : null}
-    </div>
+    </ScreenFrame>
   )
 }

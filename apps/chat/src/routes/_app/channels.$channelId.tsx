@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ChevronLeft } from "lucide-react";
 import { useAuthUser } from "@attendancy/auth";
 import { toPresenceUser } from "@attendancy/user";
 import { ChatThread } from "@attendancy/ui";
@@ -33,8 +34,8 @@ function ChannelPage() {
       anonymousName={ANONYMOUS_NAME}
       {...chatState}
       leading={
-        <Link to="/channels" className={chat.backLink}>
-          Canaux
+        <Link to="/channels" aria-label="Retour aux discussions" className={chat.backLink}>
+          <ChevronLeft className="size-5" aria-hidden />
         </Link>
       }
     />

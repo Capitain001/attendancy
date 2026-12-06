@@ -1,9 +1,10 @@
 // packages/ui/src/components/chat/Composer.tsx
 'use client'
 
+import { Send, X } from 'lucide-react'
 import { useLayoutEffect, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { cn } from '../../lib/utils'
-import { button, typography } from '../../styles/ui'
+import { typography } from '../../styles/ui'
 import { chat } from '../../styles/ui/chat'
 import { DEFAULT_MESSAGE_MAX_LENGTH, type ReplyPreview } from './types'
 
@@ -59,13 +60,13 @@ export function Composer({
             <p className="font-medium">Réponse à {replyingTo.authorName ?? 'un message'}</p>
             <p className="line-clamp-1 text-foreground/70">{replyingTo.content}</p>
           </div>
-          <button type="button" onClick={onCancelReply} className={cn(typography.xsmall, chat.textButton)}>
-            Annuler
+          <button type="button" onClick={onCancelReply} aria-label="Annuler la réponse" title="Annuler la réponse" className={chat.iconButton}>
+            <X className="size-4" aria-hidden />
           </button>
         </div>
       )}
 
-      <div className="flex items-end gap-2">
+      <div className={chat.composerBox}>
         <textarea
           ref={inputRef}
           value={value}
@@ -75,11 +76,17 @@ export function Composer({
           aria-label="Message"
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
-          className={cn(typography.small, chat.field)}
+          className={cn(typography.small, 'text-sm text-foreground', chat.field)}
         />
         {/* mouseDown : garde le focus (et le clavier mobile ouvert) dans la zone de saisie */}
-        <button type="submit" disabled={!value.trim()} onMouseDown={(e) => e.preventDefault()} className={button.primary}>
-          Envoyer
+        <button
+          type="submit"
+          disabled={!value.trim()}
+          aria-label="Envoyer"
+          onMouseDown={(e) => e.preventDefault()}
+          className={chat.sendButton}
+        >
+          <Send className="size-4" aria-hidden />
         </button>
       </div>
 

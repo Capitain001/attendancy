@@ -3,6 +3,7 @@
 'use client'
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowDown, MessagesSquare } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '../../lib/utils'
 import { typography } from '../../styles/ui'
@@ -186,13 +187,24 @@ export function MessageList({
           messages.length > 0 && <p className={cn(typography.xsmall, chat.note)}>Début de la conversation</p>
         )}
 
+        {/* Squelettes à la place d'un texte : la forme de la conversation apparaît tout de suite */}
         {loading && messages.length === 0 && (
-          <p role="status" className={cn(typography.small, chat.note)}>
-            Chargement des messages…
-          </p>
+          <div role="status" aria-label="Chargement des messages" className="flex flex-col gap-3 py-2">
+            <span className="sr-only">Chargement des messages…</span>
+            {['w-2/3 self-start', 'w-1/2 self-end', 'w-3/4 self-start', 'w-2/5 self-end'].map((c, i) => (
+              <div key={i} aria-hidden className={cn(chat.skeleton, 'h-12', c)} />
+            ))}
+          </div>
         )}
         {!loading && messages.length === 0 && (
-          <p className={cn(typography.small, chat.note)}>Aucun message pour l&apos;instant. Écrivez le premier ci-dessous.</p>
+          <div className="flex flex-col items-center gap-2 py-16 text-center">
+            <span className="grid size-14 place-items-center rounded-full bg-chat-row-active text-foreground/70">
+              <MessagesSquare className="size-6" aria-hidden />
+            </span>
+            <p className={cn(typography.small, 'text-sm text-foreground/70')}>
+              Aucun message pour l&apos;instant. Écrivez le premier ci-dessous.
+            </p>
+          </div>
         )}
 
         <ol aria-label="Messages">
@@ -228,6 +240,7 @@ export function MessageList({
           }}
           className={cn(typography.xsmall, chat.jumpPill)}
         >
+          <ArrowDown className="size-3.5" aria-hidden />
           {unseen === 0 ? 'Aller au dernier message' : unseen === 1 ? '1 nouveau message' : `${unseen} nouveaux messages`}
         </button>
       )}

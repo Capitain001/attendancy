@@ -1,7 +1,5 @@
 //apps\chat\src\lan\LanInspector.tsx
 import type { LanRoomState } from '@attendancy/chat'
-import { card, typography } from '@attendancy/ui/styles'
-import { cn } from '@/lib/utils'
 import { describeEvent, formatLatency, formatTime } from './format'
 import type { LanSessionState } from './session'
 
@@ -20,7 +18,7 @@ function Row({ label, value }: { label: string; value: string }) {
 export function LanInspector({ session, room }: { session: LanSessionState; room: LanRoomState | null }) {
   if (!room || !session.role) {
     return (
-      <aside aria-label="Inspecteur" className={cn(card.soft, typography.small, 'text-foreground/60')}>
+      <aside aria-label="Inspecteur" className="rounded-2xl bg-chat-surface-raised p-4 text-sm text-foreground/60 ring-1 ring-chat-divider">
         Ouvrez ou rejoignez un salon pour voir ce qui se passe.
       </aside>
     )
@@ -43,11 +41,11 @@ export function LanInspector({ session, room }: { session: LanSessionState; room
 
   return (
     <aside aria-label="Inspecteur" className="flex flex-col gap-4">
-      <section aria-labelledby="lan-inspect-state" className={cn(card.soft, 'flex flex-col gap-2')}>
-        <h2 id="lan-inspect-state" className={typography.h6}>
+      <section aria-labelledby="lan-inspect-state" className="flex flex-col gap-2 rounded-2xl bg-chat-surface-raised p-4 ring-1 ring-chat-divider">
+        <h2 id="lan-inspect-state" className="text-base font-semibold text-foreground">
           Connexion
         </h2>
-        <dl className={cn(typography.small, 'flex flex-col gap-1')}>
+        <dl className="flex flex-col gap-1 text-sm">
           <Row label="Rôle" value={session.role === 'host' ? 'Hôte' : 'Invité'} />
           <Row label="Transport" value={session.role === 'host' ? 'local (même appareil)' : 'réseau (WebSocket)'} />
           <Row label="Adresse" value={address} />
@@ -59,11 +57,11 @@ export function LanInspector({ session, room }: { session: LanSessionState; room
         </dl>
       </section>
 
-      <section aria-labelledby="lan-inspect-counts" className={cn(card.soft, 'flex flex-col gap-2')}>
-        <h2 id="lan-inspect-counts" className={typography.h6}>
+      <section aria-labelledby="lan-inspect-counts" className="flex flex-col gap-2 rounded-2xl bg-chat-surface-raised p-4 ring-1 ring-chat-divider">
+        <h2 id="lan-inspect-counts" className="text-base font-semibold text-foreground">
           Messages
         </h2>
-        <dl className={cn(typography.small, 'flex flex-col gap-1')}>
+        <dl className="flex flex-col gap-1 text-sm">
           <Row label="Envoyés (confirmés)" value={String(stats.sent)} />
           <Row label="Reçus" value={String(stats.received)} />
           <Row label="Refusés" value={String(stats.failed)} />
@@ -72,12 +70,12 @@ export function LanInspector({ session, room }: { session: LanSessionState; room
         </dl>
       </section>
 
-      <details open className={cn(card.soft, 'flex flex-col gap-2')}>
-        <summary className={cn(typography.h6, 'cursor-pointer')}>Journal</summary>
+      <details open className="flex flex-col gap-2 rounded-2xl bg-chat-surface-raised p-4 ring-1 ring-chat-divider">
+        <summary className="cursor-pointer text-base font-semibold text-foreground">Journal</summary>
         {room.journal.length === 0 ? (
-          <p className={cn(typography.xsmall, 'text-foreground/60')}>Rien pour l&apos;instant.</p>
+          <p className="text-xs text-foreground/60">Rien pour l&apos;instant.</p>
         ) : (
-          <ol className={cn(typography.xsmall, 'flex max-h-72 flex-col gap-1 overflow-y-auto')}>
+          <ol className="flex max-h-72 flex-col gap-1 overflow-y-auto text-xs">
             {[...room.journal].reverse().map((entry, i) => {
               const line = describeEvent(entry.event)
               return (
