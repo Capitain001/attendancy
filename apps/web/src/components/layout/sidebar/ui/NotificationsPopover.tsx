@@ -13,7 +13,11 @@ import {
 } from "@/components/ui/popover";
 import { useNotifications } from "@/hooks/notification/useNotification";
 
-import { NotificationCardStack, NotificationCardData, NotificationCategory } from "@/components/notification/cardstack";
+import {
+  NotificationCardStack,
+  type NotificationCardData,
+  type NotificationCategory,
+} from "@/components/notification/cardstack";
 import type { Resource } from "@/generated/prisma/browser";
 import { Loader1 } from "@/components/loaders/Loader";
 import { getUnreadBadgeInfo } from "@/components/notification/utils";

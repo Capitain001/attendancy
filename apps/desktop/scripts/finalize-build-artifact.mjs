@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
+const appDir = resolve(scriptDir, "..");
 const sharedAndroidSigner = resolve(
   scriptDir,
   "../../../tools/tauri/sign-android-apk.mjs",
@@ -23,12 +24,12 @@ const artifacts = {
   },
   desktop: {
     source:
-      "src-tauri/target/release/bundle/nsis/Attendancy_0.1.0_x64-setup.exe",
+      "release/bundle/nsis/Attendancy_0.1.0_x64-setup.exe",
     destination: "artifacts/Attendancy_0.1.0_x64-setup.exe",
   },
   desktopDev: {
     source:
-      "src-tauri/target/release/bundle/nsis/Attendancy_0.1.0_x64-setup.exe",
+      "release/bundle/nsis/Attendancy_0.1.0_x64-setup.exe",
     destination: "artifacts/Attendancy_0.1.0_x64-setup-dev.exe",
   },
 };
@@ -40,8 +41,24 @@ if (!artifact) {
   );
 }
 
-const sourcePath = resolve(artifact.source);
-const destinationPath = resolve(artifact.destination);
+const sourceRoot = artifact.applicationId
+  ? appDir
+  : JSON.parse(
+      execFileSync(
+        "cargo",
+        [
+          "metadata",
+          "--no-deps",
+          "--format-version",
+          "1",
+          "--manifest-path",
+          resolve(appDir, "src-tauri", "Cargo.toml"),
+        ],
+        { cwd: appDir, encoding: "utf8" },
+      ),
+    ).target_directory;
+const sourcePath = resolve(sourceRoot, artifact.source);
+const destinationPath = resolve(appDir, artifact.destination);
 
 await mkdir(dirname(destinationPath), { recursive: true });
 

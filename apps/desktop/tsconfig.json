@@ -9,6 +9,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
+    "types": ["node"],
     "paths": {
       "@/generated/prisma/browser": ["../../packages/db/src/generated/browser.ts"],
       "@/services/*/actions": ["../../packages/rpc/src/generated/*.ts"],
