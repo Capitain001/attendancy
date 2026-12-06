@@ -24,3 +24,10 @@ export type PlatformCapabilities = {
 
 // Constante pour la vie du processus : à lire une fois
 export const tauriPlatformCapabilities = () => invoke<PlatformCapabilities>('lan_platform_capabilities')
+
+// Autorisation « réseau local » : `notRequired` hors iOS ; `unknown` sur iOS tant que la couche
+// native ne la lit pas ; `granted` / `denied` quand elle la rend (brique native à venir).
+// Peut changer en cours de vie : à relire au retour au premier plan.
+export type LocalNetworkAccess = 'notRequired' | 'unknown' | 'granted' | 'denied'
+
+export const tauriLocalNetworkAccess = () => invoke<LocalNetworkAccess>('lan_local_network_access')

@@ -73,3 +73,16 @@ Tests dans `tests/relayed.rs`.
 | E5 | `src/hub.rs` | Retirer `check_shape(&env)?;` dans `post_relayed` | `forme_et_contenu_sont_controles_comme_pour_l_hote` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed forme_et_contenu_sont_controles` |
 | E6 | `src/hub.rs` | Dans `ingest`, retirer le contrôle `if env.author_id != user_id { return refuse("author_mismatch"); }` (la nouvelle entrée n'a pas affaibli l'ancienne) | `un_client_reseau_ne_peut_toujours_pas_changer_d_auteur` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed un_client_reseau_ne_peut_toujours_pas` |
 | E7 | `src/host.rs` | Dans `HostService::post_relayed`, appeler `h.post_as_host(env)` au lieu de `h.post_relayed(env)` | `un_message_d_un_autre_auteur_est_insere_et_diffuse_aux_clients_du_canal` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --test relayed un_message_d_un_autre_auteur` |
+
+---
+
+## 6. `src/addr.rs` (iOS — Brique 3 : classification des interfaces)
+
+Tests unitaires dans `src/addr.rs` (`addr::tests`).
+
+| # | Fichier | Mutation (casse volontaire) | Test qui doit échouer | Commande de vérification |
+|---|---|---|---|---|
+| F1 | `src/addr.rs` | Retirer `is_unreachable_interface(&i.name) \|\|` dans `pick_addresses` (le cellulaire et le pair-à-pair redeviennent publiables) | `addr::tests::ios_cellulaire_et_interfaces_pair_a_pair_ecartes`, `addr::tests::cellulaire_seul_ne_donne_aucune_adresse` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib addr::tests::cellulaire_seul_ne_donne_aucune_adresse` |
+| F2 | `src/addr.rs` | Retirer `\|\| (is_hotspot_interface(&i.name) && !i.ip.is_link_local())` dans `pick_addresses` | `addr::tests::ios_point_d_acces_reconnu_par_son_interface` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib addr::tests::ios_point_d_acces_reconnu` |
+| F3 | `src/addr.rs` | Retirer `&& !i.ip.is_link_local()` dans `pick_addresses` (un `bridge100` en link-local devient un point d'accès) | `addr::tests::bridge100_en_link_local_n_est_pas_un_point_d_acces` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib addr::tests::bridge100_en_link_local` |
+| F4 | `src/addr.rs` | Retirer `"ipsec"` de la liste des préfixes de `is_virtual` | `addr::tests::vpn_ios_ecarte_si_un_vrai_reseau_existe` | `cargo test --manifest-path crates/chat/relay/Cargo.toml --lib addr::tests::vpn_ios_ecarte` |

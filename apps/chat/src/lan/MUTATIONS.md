@@ -109,3 +109,13 @@ Ce document recense les mutations (casses volontaires) permettant de vérifier q
 | E4 | `signal.ts` | Dans `emit`, remplacer `Promise.allSettled(` par `Promise.all(` | `l'échec d'un canal n'empêche ni les autres ni la fermeture, et ne rejette jamais` | `cd apps/web && bun x vitest run src/services/message/__tests__/message-signal.unit.test.ts` |
 | E5 | `actions/message.mutations.ts` | Dans `createMessageAction`, remplacer `if (message.created)` par `if (true)` | `rejeu (created: false) : aucun signal` | `cd apps/web && bun x vitest run src/services/message/__tests__/message-signal.actions.unit.test.ts` |
 | E6 | `actions/message.relayed.ts` | Dans `createRelayedMessagesAction`, retirer `if (data.created)` (tout canal est signalé, rejeu compris) | `un seul signal, pour les canaux distincts où un message a été créé`, `que des rejeux ou des refus : aucun signal` | `cd apps/web && bun x vitest run src/services/message/__tests__/message-signal.actions.unit.test.ts` |
+
+---
+
+## 9. `local-network-notice.ts` (iOS — Brique 6 : autorisation réseau local)
+
+| # | Fichier | Mutation (casse volontaire) | Test qui doit échouer | Commande de vérification |
+|---|---|---|---|---|
+| N1 | `local-network-notice.ts` | Dans `describeLocalNetworkNotice`, faire rendre `null` au cas `'unknown'` | `explique où l'autoriser quand l'état est inconnu, sans en faire une erreur` | `bun x vitest run apps/chat/src/lan/__tests__/local-network-notice.test.ts` |
+| N2 | `local-network-notice.ts` | Dans le cas `'denied'`, remplacer `tone: 'error'` par `tone: 'info'` | `signale le refus comme une erreur, avec le chemin des réglages` | `bun x vitest run apps/chat/src/lan/__tests__/local-network-notice.test.ts` |
+| N3 | `local-network-notice.ts` | Déplacer `case 'granted':` hors du `return null` (l'accès accordé affiche un avis) | `ne dit rien quand elle est sans objet ou accordée` | `bun x vitest run apps/chat/src/lan/__tests__/local-network-notice.test.ts` |

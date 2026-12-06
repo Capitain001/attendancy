@@ -9,6 +9,7 @@ import type { DiscoveryState } from './discovery-controller'
 import { InternetSwitch } from './InternetSwitch'
 import { LanInspector } from './LanInspector'
 import { LanTimeline } from './LanTimeline'
+import { LocalNetworkNotice } from './LocalNetworkNotice'
 import { initialName, readLastAddress, resolveIdentity } from './local-prefs'
 import { tauriKeepAliveStatus, tauriOpenBatterySettings, type KeepAliveStatus } from '../native/keepalive'
 import { canDiscover, canHost, isAndroid, lanSession, type LanSessionState } from './session'
@@ -136,6 +137,7 @@ function Controls({
 
       {!active && (
         <>
+          {canDiscover && <LocalNetworkNotice />}
           {canHost && (
             <div className="flex flex-col gap-2">
               <h3 className={cn(typography.small, 'font-medium')}>Héberger le salon</h3>

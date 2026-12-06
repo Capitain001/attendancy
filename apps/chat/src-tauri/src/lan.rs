@@ -4,6 +4,7 @@ use std::sync::Mutex;
 
 use crate::platform::capabilities::{capabilities_of, current_platform, PlatformCapabilities};
 use crate::platform::keepalive::{KeepAlive, KeepAliveStatus};
+use crate::platform::local_network::{local_network_access_of, LocalNetworkAccess};
 use chat_relay::{
     beacon_targets, bind_listener, is_pairable, pick_addresses, run_announcer, run_listener,
     Beacon, Envelope, HostError, HostOptions, HostService, Iface, NetIface, ANNOUNCE_INTERVAL,
@@ -308,6 +309,14 @@ pub fn lan_platform_capabilities() -> PlatformCapabilities {
     capabilities_of(current_platform())
 }
 
+/// Autorisation « réseau local » : `notRequired` hors iOS ; `unknown` sur iOS tant que la couche
+/// native ne la lit pas (plugin Swift à venir). Peut changer en cours de vie (réglages système) :
+/// l'interface la relit au retour au premier plan.
+#[tauri::command]
+pub fn lan_local_network_access() -> LocalNetworkAccess {
+    local_network_access_of(&capabilities_of(current_platform()))
+}
+
 /// Relais déjà ouvert (retour sur la page, rechargement) : on retrouve son code, son jeton et
 /// son identifiant de séance au lieu d'en relancer un.
 #[tauri::command]
@@ -477,5 +486,15 @@ mod tests {
             lan_platform_capabilities(),
             capabilities_of(current_platform())
         );
+    }
+
+    #[test]
+    fn la_commande_d_autorisation_est_sans_objet_hors_ios_et_inconnue_sur_ios() {
+        let attendu = if cfg!(target_os = "ios") {
+            LocalNetworkAccess::Unknown
+        } else {
+            LocalNetworkAccess::NotRequired
+        };
+        assert_eq!(lan_local_network_access(), attendu);
     }
 }

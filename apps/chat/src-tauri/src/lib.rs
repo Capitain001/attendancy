@@ -23,6 +23,7 @@ pub fn run() {
             lan::lan_keepalive_status,
             lan::lan_open_battery_settings,
             lan::lan_platform_capabilities,
+            lan::lan_local_network_access,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Attendancy Chat");

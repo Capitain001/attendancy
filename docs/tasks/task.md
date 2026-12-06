@@ -1,855 +1,313 @@
+Brique 6 préparée côté Rust et TypeScript, sans Swift. 
 
-Brique 1 livrée en fichiers complets. Aucun comportement nouveau : le code Android et bureau est déplacé tel quel, et seule une commande de lecture est ajoutée. Je n'ai lancé aucun build ni test.
+fichiers complets pour les nouveaux fichiers, patchs (en `git apply`) pour les fichiers existants. Les numéros de ligne des patchs sont indicatifs, le contexte fait foi.
 
-À faire de votre côté :
-- Créer `src-tauri/src/platform/` avec `mod.rs`, `capabilities.rs` et `keepalive.rs`.
-- **Supprimer** l'ancien `src-tauri/src/keepalive.rs`.
-- Remplacer `lan.rs` et `lib.rs`.
-- Ajouter `apps/chat/src/native/platform-capabilities.ts`.
+## Écarts par rapport au plan
 
-Je n'ai pas touché `MUTATIONS.md` : le relais Rust n'est pas modifié. Pour vérifier la non-régression, les commandes à lancer sous Windows sont `cargo test -p attendancy-chat`, puis `cargo test -p chat-relay` (inchangé).
+- **Pas de variante `LanError::LocalNetworkDenied`.** Aucun code Rust ne peut observer le refus : iOS le masque en échec réseau ordinaire. La variante serait morte jusqu'au plugin Swift (brique 6 native, Mac requis). À la place, un état explicite `LocalNetworkAccess` : `notRequired` hors iOS, `unknown` sur iOS pour l'instant, puis `granted` / `denied` quand le plugin natif existera.
+- **Message d'interface statique** : il s'affiche seulement sur iOS (état `unknown`) et indique où autoriser l'accès. Je ne déduis pas le refus d'une connexion qui échoue, ce serait faux.
+- **Pas touché** : `session.ts` contient `canHost = isTauri() && !/iPhone|iPad|iPod/i.test(userAgent)`, qui interdit d'héberger sur iPhone par détection du navigateur. C'est exactement ce que le descripteur de capacités doit remplacer, à la brique 5, avec `isAndroid`.
 
-```rust
-//apps/chat/src-tauri/src/platform/mod.rs
-// Couche d'adaptation par appareil : tout ce qui diffère entre bureau, Android et iOS vit ici.
-// Le moteur (chat-relay, lan.rs) n'a aucun `cfg(target_os)` : il interroge cette couche.
-//   - capabilities : ce que la plateforme sait faire (lu par l'interface, jamais deviné côté TS)
-//   - keepalive    : maintien en vie du relais (service de premier plan Android, sans effet ailleurs)
-pub mod capabilities;
-pub mod keepalive;
-```
+## Rust
 
 ```rust
-//apps/chat/src-tauri/src/platform/capabilities.rs
+//apps/chat/src-tauri/src/platform/local_network.rs
 use serde::Serialize;
 
-/// Plateforme d'exécution. Une valeur explicite (et non un `cfg!` dispersé) pour que les trois
-/// descripteurs soient testables depuis n'importe quel poste de développement.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum PlatformKind {
-    Desktop,
-    Android,
-    Ios,
-}
+use super::capabilities::PlatformCapabilities;
 
-/// Moyens de trouver un salon sur le réseau, du plus automatique au plus manuel.
-/// `Beacon` = balise UDP (beacon.rs) ; `Bonjour` = annonce native (iOS, brique à venir) ;
-/// `Manual` = lien, QR ou code d'appairage, toujours disponible.
+/// État de l'autorisation « réseau local » du système.
+/// `NotRequired` : la plateforme ne la demande pas (bureau, Android).
+/// `Unknown` : elle est demandée et personne ne sait encore ce que l'utilisateur a répondu
+/// (iOS ne l'expose pas directement : seule la couche native pourra le lire).
+/// `Granted` / `Denied` : rendus par la couche native iOS (brique à venir, Mac requis).
+#[allow(dead_code)] // `Granted` et `Denied` ne sont construits que par la couche native iOS à venir
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum DiscoveryStrategy {
-    Beacon,
-    Bonjour,
-    Manual,
-}
-
-/// Ce que la plateforme permet. Lu par l'interface au lieu de tester le système : l'interface
-/// adapte ses messages et ses boutons à ces capacités, le moteur n'en dépend pas.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PlatformCapabilities {
-    pub platform: PlatformKind,
-    /// Le relais continue de tourner quand l'application n'est plus au premier plan
-    pub can_host_in_background: bool,
-    /// Un service de maintien en vie existe (`keepalive`) ; sinon ses commandes sont sans effet
-    pub has_keep_alive_service: bool,
-    /// Le système demande une autorisation « réseau local » avant tout accès au réseau
-    pub requires_local_network_permission: bool,
-    /// Stratégies de découverte disponibles, la plus automatique d'abord
-    pub discovery: Vec<DiscoveryStrategy>,
+pub enum LocalNetworkAccess {
+    NotRequired,
+    Unknown,
+    Granted,
+    Denied,
 }
 
-pub fn capabilities_of(platform: PlatformKind) -> PlatformCapabilities {
-    match platform {
-        PlatformKind::Desktop => PlatformCapabilities {
-            platform,
-            can_host_in_background: true,
-            has_keep_alive_service: false,
-            requires_local_network_permission: false,
-            discovery: vec![DiscoveryStrategy::Beacon, DiscoveryStrategy::Manual],
-        },
-        PlatformKind::Android => PlatformCapabilities {
-            platform,
-            can_host_in_background: true,
-            has_keep_alive_service: true,
-            requires_local_network_permission: false,
-            discovery: vec![DiscoveryStrategy::Beacon, DiscoveryStrategy::Manual],
-        },
-        // iOS : pas de service de premier plan, autorisation réseau local obligatoire. La balise UDP
-        // n'est pas annoncée tant qu'elle n'est pas validée sur appareil (entitlement multicast) ;
-        // seul l'appairage manuel est garanti pour l'instant.
-        PlatformKind::Ios => PlatformCapabilities {
-            platform,
-            can_host_in_background: false,
-            has_keep_alive_service: false,
-            requires_local_network_permission: true,
-            discovery: vec![DiscoveryStrategy::Manual],
-        },
-    }
-}
-
-pub fn current_platform() -> PlatformKind {
-    if cfg!(target_os = "android") {
-        PlatformKind::Android
-    } else if cfg!(target_os = "ios") {
-        PlatformKind::Ios
+/// État de départ d'une plateforme, avant toute lecture native.
+pub fn local_network_access_of(capabilities: &PlatformCapabilities) -> LocalNetworkAccess {
+    if capabilities.requires_local_network_permission {
+        LocalNetworkAccess::Unknown
     } else {
-        PlatformKind::Desktop
+        LocalNetworkAccess::NotRequired
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::platform::capabilities::{capabilities_of, PlatformKind};
 
     #[test]
-    fn le_bureau_et_android_gardent_leur_comportement_actuel() {
+    fn le_bureau_et_android_n_ont_pas_d_autorisation_a_demander() {
         for platform in [PlatformKind::Desktop, PlatformKind::Android] {
-            let c = capabilities_of(platform);
-            assert!(c.can_host_in_background);
-            assert!(!c.requires_local_network_permission);
-            assert_eq!(c.discovery, vec![DiscoveryStrategy::Beacon, DiscoveryStrategy::Manual]);
+            assert_eq!(
+                local_network_access_of(&capabilities_of(platform)),
+                LocalNetworkAccess::NotRequired
+            );
         }
     }
 
     #[test]
-    fn seul_android_a_un_service_de_maintien() {
-        assert!(!capabilities_of(PlatformKind::Desktop).has_keep_alive_service);
-        assert!(capabilities_of(PlatformKind::Android).has_keep_alive_service);
-        assert!(!capabilities_of(PlatformKind::Ios).has_keep_alive_service);
-    }
-
-    #[test]
-    fn ios_n_heberge_pas_en_arriere_plan_et_exige_l_autorisation_reseau_local() {
-        let c = capabilities_of(PlatformKind::Ios);
-        assert!(!c.can_host_in_background);
-        assert!(c.requires_local_network_permission);
-        assert_eq!(c.discovery, vec![DiscoveryStrategy::Manual]);
-    }
-
-    #[test]
-    fn toute_plateforme_garde_l_appairage_manuel() {
-        for platform in [PlatformKind::Desktop, PlatformKind::Android, PlatformKind::Ios] {
-            assert!(capabilities_of(platform).discovery.contains(&DiscoveryStrategy::Manual));
-        }
-    }
-
-    #[test]
-    fn les_capacites_s_ecrivent_en_camel_case_avec_des_valeurs_en_minuscules() {
-        let v = serde_json::to_value(capabilities_of(PlatformKind::Ios)).unwrap();
-        assert_eq!(v["platform"], "ios");
-        assert_eq!(v["canHostInBackground"], false);
-        assert_eq!(v["hasKeepAliveService"], false);
-        assert_eq!(v["requiresLocalNetworkPermission"], true);
-        assert_eq!(v["discovery"], serde_json::json!(["manual"]));
-        assert!(v.get("can_host_in_background").is_none(), "pas de clé en snake_case");
-    }
-
-    #[test]
-    fn la_plateforme_courante_est_celle_de_la_compilation() {
-        let expected = if cfg!(target_os = "android") {
-            PlatformKind::Android
-        } else if cfg!(target_os = "ios") {
-            PlatformKind::Ios
-        } else {
-            PlatformKind::Desktop
-        };
-        assert_eq!(current_platform(), expected);
-    }
-}
-```
-
-```rust
-//apps/chat/src-tauri/src/platform/keepalive.rs
-use serde::{Deserialize, Serialize};
-#[cfg(target_os = "android")]
-use std::sync::Mutex;
-use tauri::plugin::{Builder, TauriPlugin};
-use tauri::{Manager, Wry};
-
-/// État du service de maintien (Android). Les champs absents valent `false`.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct KeepAliveStatus {
-    pub running: bool,
-    pub notifications_enabled: bool,
-    pub battery_optimized: bool,
-}
-
-/// Service de premier plan Android qui garde le relais en vie. Sur bureau : sans effet.
-pub struct KeepAlive {
-    #[cfg(target_os = "android")]
-    handle: tauri::plugin::PluginHandle<Wry>,
-    #[cfg(target_os = "android")]
-    last_error: Mutex<Option<String>>,
-}
-
-impl KeepAlive {
-    #[cfg(target_os = "android")]
-    fn call<T: serde::de::DeserializeOwned>(&self, command: &str) -> Result<T, String> {
-        self.handle
-            .run_mobile_plugin(command, ())
-            .map_err(|error| error.to_string())
-    }
-
-    /// Meilleur effort : un échec n'empêche pas d'héberger, l'état le dit (`running`).
-    pub fn start(&self) -> Result<Option<KeepAliveStatus>, String> {
-        #[cfg(target_os = "android")]
-        {
-            match self.call("startHosting") {
-                Ok(status) => {
-                    *self.last_error.lock().unwrap() = None;
-                    Ok(Some(status))
-                }
-                Err(error) => {
-                    *self.last_error.lock().unwrap() = Some(error.clone());
-                    Err(error)
-                }
-            }
-        }
-        #[cfg(not(target_os = "android"))]
-        {
-            Ok(None)
-        }
-    }
-
-    pub fn stop(&self) -> Result<(), String> {
-        #[cfg(target_os = "android")]
-        {
-            match self.call::<KeepAliveStatus>("stopHosting") {
-                Ok(_) => {
-                    *self.last_error.lock().unwrap() = None;
-                    Ok(())
-                }
-                Err(error) => {
-                    *self.last_error.lock().unwrap() = Some(error.clone());
-                    Err(error)
-                }
-            }
-        }
-        #[cfg(not(target_os = "android"))]
-        {
-            Ok(())
-        }
-    }
-
-    /// None hors Android
-    pub fn status(&self) -> Result<Option<KeepAliveStatus>, String> {
-        #[cfg(target_os = "android")]
-        {
-            let status = match self.call::<KeepAliveStatus>("status") {
-                Ok(status) => status,
-                Err(error) => {
-                    *self.last_error.lock().unwrap() = Some(error.clone());
-                    return Err(error);
-                }
-            };
-            if status.running {
-                *self.last_error.lock().unwrap() = None;
-                Ok(Some(status))
-            } else if let Some(error) = self.last_error.lock().unwrap().clone() {
-                Err(error)
-            } else {
-                Ok(Some(status))
-            }
-        }
-        #[cfg(not(target_os = "android"))]
-        {
-            Ok(None)
-        }
-    }
-
-    pub fn open_battery_settings(&self) -> Result<(), String> {
-        #[cfg(target_os = "android")]
-        {
-            self.call::<serde::de::IgnoredAny>("openBatterySettings")
-                .map(|_| ())
-        }
-        #[cfg(not(target_os = "android"))]
-        {
-            Ok(())
-        }
-    }
-}
-
-pub fn init() -> TauriPlugin<Wry> {
-    Builder::<Wry>::new("lan-keepalive")
-        .setup(|app, api| {
-            #[cfg(target_os = "android")]
-            let keepalive = KeepAlive {
-                handle: api.register_android_plugin("io.attendancy.chat", "LanServicePlugin")?,
-                last_error: Mutex::new(None),
-            };
-            #[cfg(not(target_os = "android"))]
-            let keepalive = {
-                let _ = &api;
-                KeepAlive {}
-            };
-            app.manage(keepalive);
-            Ok(())
-        })
-        .build()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn l_etat_lit_les_cles_en_camel_case_et_tolere_les_champs_absents() {
-        let s: KeepAliveStatus = serde_json::from_str(
-            r#"{"running":true,"notificationsEnabled":false,"batteryOptimized":true}"#,
-        )
-        .unwrap();
-        assert!(s.running && !s.notifications_enabled && s.battery_optimized);
-
-        let vide: KeepAliveStatus = serde_json::from_str("{}").unwrap();
-        assert!(!vide.running && !vide.notifications_enabled && !vide.battery_optimized);
+    fn ios_commence_inconnu() {
+        assert_eq!(
+            local_network_access_of(&capabilities_of(PlatformKind::Ios)),
+            LocalNetworkAccess::Unknown
+        );
     }
 
     #[test]
     fn l_etat_s_ecrit_en_camel_case() {
-        let v = serde_json::to_value(KeepAliveStatus::default()).unwrap();
-        assert!(v.get("notificationsEnabled").is_some());
-        assert!(v.get("notifications_enabled").is_none());
+        let ecrit = |a: LocalNetworkAccess| serde_json::to_value(a).unwrap();
+        assert_eq!(ecrit(LocalNetworkAccess::NotRequired), "notRequired");
+        assert_eq!(ecrit(LocalNetworkAccess::Unknown), "unknown");
+        assert_eq!(ecrit(LocalNetworkAccess::Granted), "granted");
+        assert_eq!(ecrit(LocalNetworkAccess::Denied), "denied");
     }
 }
 ```
 
-```rust
-//apps/chat/src-tauri/src/lib.rs
-mod lan;
-mod platform;
-
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
-    tauri::Builder::default()
-        // Client WebSocket natif du LAN (adaptateur createTauriWebSocketCtor côté interface)
-        .plugin(tauri_plugin_websocket::init())
-        // Service de premier plan Android qui garde le relais en vie (sans effet sur bureau)
-        .plugin(platform::keepalive::init())
-        .manage(lan::LanState::default())
-        .invoke_handler(tauri::generate_handler![
-            lan::lan_host_start,
-            lan::lan_host_stop,
-            lan::lan_host_current,
-            lan::lan_host_post,
-            lan::lan_host_post_relayed,
-            lan::lan_host_snapshot,
-            lan::lan_host_peers,
-            lan::lan_discover_start,
-            lan::lan_discover_stop,
-            lan::lan_keepalive_status,
-            lan::lan_open_battery_settings,
-            lan::lan_platform_capabilities,
-        ])
-        .run(tauri::generate_context!())
-        .expect("error while running Attendancy Chat");
-}
+```diff
+--- a/apps/chat/src-tauri/src/platform/mod.rs
++++ b/apps/chat/src-tauri/src/platform/mod.rs
+@@ -4,4 +4,6 @@
+ //   - capabilities : ce que la plateforme sait faire (lu par l'interface, jamais deviné côté TS)
+ //   - keepalive    : maintien en vie du relais (service de premier plan Android, sans effet ailleurs)
++//   - local_network : état de l'autorisation « réseau local » (iOS ; sans objet ailleurs)
+ pub mod capabilities;
+ pub mod keepalive;
++pub mod local_network;
 ```
 
-```rust
-//apps/chat/src-tauri/src/lan.rs
-use std::collections::HashMap;
-use std::sync::Mutex;
+```diff
+--- a/apps/chat/src-tauri/src/lan.rs
++++ b/apps/chat/src-tauri/src/lan.rs
+@@ -4,4 +4,5 @@
+ 
+ use crate::platform::capabilities::{capabilities_of, current_platform, PlatformCapabilities};
+ use crate::platform::keepalive::{KeepAlive, KeepAliveStatus};
++use crate::platform::local_network::{local_network_access_of, LocalNetworkAccess};
+ use chat_relay::{
+@@ -330,5 +331,12 @@
+ pub fn lan_platform_capabilities() -> PlatformCapabilities {
+     capabilities_of(current_platform())
+ }
++
++/// Autorisation « réseau local » : `notRequired` hors iOS ; `unknown` sur iOS tant que la couche
++/// native ne la lit pas (plugin Swift à venir). Peut changer en cours de vie (réglages système) :
++/// l'interface la relit au retour au premier plan.
++#[tauri::command]
++pub fn lan_local_network_access() -> LocalNetworkAccess {
++    local_network_access_of(&capabilities_of(current_platform()))
++}
+ 
+ /// Relais déjà ouvert (retour sur la page, rechargement) : on retrouve son code, son jeton et
+@@ -520,4 +527,13 @@
+     fn la_commande_de_capacites_rend_celles_de_la_plateforme_courante() {
+         assert_eq!(lan_platform_capabilities(), capabilities_of(current_platform()));
+     }
++
++    #[test]
++    fn la_commande_d_autorisation_est_sans_objet_hors_ios_et_inconnue_sur_ios() {
++        let attendu = if cfg!(target_os = "ios") {
++            LocalNetworkAccess::Unknown
++        } else {
++            LocalNetworkAccess::NotRequired
++        };
++        assert_eq!(lan_local_network_access(), attendu);
++    }
+ }
+```
 
-use crate::platform::capabilities::{capabilities_of, current_platform, PlatformCapabilities};
-use crate::platform::keepalive::{KeepAlive, KeepAliveStatus};
-use chat_relay::{
-    beacon_targets, bind_listener, is_pairable, pick_addresses, run_announcer, run_listener, Beacon,
-    Envelope, HostError, HostOptions, HostService, Iface, NetIface, ANNOUNCE_INTERVAL, BEACON_PORT, ROOM_TTL,
-};
-use serde::{Deserialize, Serialize, Serializer};
-use tauri::async_runtime::JoinHandle;
-use tauri::{AppHandle, Emitter, State};
-use tokio::sync::broadcast::{self, error::RecvError};
+```diff
+--- a/apps/chat/src-tauri/src/lib.rs
++++ b/apps/chat/src-tauri/src/lib.rs
+@@ -23,4 +23,5 @@
+             lan::lan_keepalive_status,
+             lan::lan_open_battery_settings,
+             lan::lan_platform_capabilities,
++            lan::lan_local_network_access,
+         ])
+```
 
-// Noms d'événements : identiques côté interface (src/native/host.ts et discovery.ts)
-const EVENT_MESSAGE: &str = "lan-host-message";
-const EVENT_RESYNC: &str = "lan-host-resync";
-const EVENT_ROOMS: &str = "lan-rooms";
+## TypeScript
 
-/// Session en cours : le jeton et l'identifiant de séance (pour `lan_host_current`, afin que le
-/// lien et le QR restent identiques tant que le relais reste ouvert), la tâche qui relaie les
-/// messages du réseau vers l'interface, et celle qui annonce le salon sur le réseau (balise UDP).
-struct Session {
-    token: String,
-    session_id: String,
-    pump: JoinHandle<()>,
-    beacon: Option<JoinHandle<()>>,
+```diff
+--- a/apps/chat/src/native/platform-capabilities.ts
++++ b/apps/chat/src/native/platform-capabilities.ts
+@@ -22,4 +22,11 @@
+ }
+ 
+ // Constante pour la vie du processus : à lire une fois
+ export const tauriPlatformCapabilities = () => invoke<PlatformCapabilities>('lan_platform_capabilities')
++
++// Autorisation « réseau local » : `notRequired` hors iOS ; `unknown` sur iOS tant que la couche
++// native ne la lit pas ; `granted` / `denied` quand elle la rend (brique native à venir).
++// Peut changer en cours de vie : à relire au retour au premier plan.
++export type LocalNetworkAccess = 'notRequired' | 'unknown' | 'granted' | 'denied'
++
++export const tauriLocalNetworkAccess = () => invoke<LocalNetworkAccess>('lan_local_network_access')
+```
+
+```ts
+//apps/chat/src/lan/local-network-notice.ts
+import type { LocalNetworkAccess } from '../native/platform-capabilities'
+
+// Avis sur l'autorisation « réseau local » (iOS). Pur : le texte dépend seulement de l'état,
+// sans rien déduire d'une connexion qui échoue (un hôte éteint et un refus d'autorisation se
+// ressemblent côté réseau).
+
+export type LocalNetworkNoticeContent = {
+  // info : à lire ; error : l'utilisateur doit agir
+  tone: 'info' | 'error'
+  text: string
 }
 
-impl Session {
-    fn stop_tasks(&self) {
-        self.pump.abort();
-        if let Some(beacon) = &self.beacon {
-            beacon.abort();
-        }
-    }
-}
+const SETTINGS_PATH = 'Réglages > Attendancy Chat > Réseau local'
 
-/// État géré par Tauri : le service d'hébergement (un seul relais à la fois), sa session, et
-/// l'écoute des salons annoncés par les autres appareils (côté invité, une seule à la fois).
-#[derive(Default)]
-pub struct LanState {
-    service: HostService,
-    session: Mutex<Option<Session>>,
-    discover: Mutex<Option<JoinHandle<()>>>,
-}
-
-/// Erreur transmise à l'interface sous la forme `{ code, message }`.
-#[derive(Debug)]
-pub enum LanError {
-    Host(HostError),
-    /// Aucune adresse joignable par les autres appareils : le code d'appairage serait inutilisable
-    NoAddress,
-    /// Écoute des salons impossible (port UDP déjà pris, réseau indisponible...)
-    Discover(String),
-    KeepAlive(String),
-}
-
-impl From<HostError> for LanError {
-    fn from(e: HostError) -> Self {
-        Self::Host(e)
-    }
-}
-
-impl LanError {
-    fn code(&self) -> &'static str {
-        match self {
-            Self::Host(e) => e.code(),
-            Self::NoAddress => "NoAddress",
-            Self::Discover(_) => "DiscoverUnavailable",
-            Self::KeepAlive(_) => "KeepAliveUnavailable",
-        }
-    }
-
-    fn message(&self) -> String {
-        match self {
-            Self::Host(e) => e.to_string(),
-            Self::NoAddress => {
-                "Aucune adresse réseau locale : connectez l'appareil à un réseau Wi-Fi ou activez le partage de connexion."
-                    .into()
-            }
-            Self::Discover(e) => format!("L'écoute des salons du réseau est indisponible : {e}"),
-            Self::KeepAlive(e) => format!("Le service de maintien Android est indisponible : {e}"),
-        }
-    }
-}
-
-impl From<String> for LanError {
-    fn from(e: String) -> Self {
-        Self::KeepAlive(e)
-    }
-}
-
-impl Serialize for LanError {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        #[derive(Serialize)]
-        struct Dto {
-            code: &'static str,
-            message: String,
-        }
-        Dto {
-            code: self.code(),
-            message: self.message(),
-        }
-        .serialize(s)
-    }
-}
-
-/// Annonce du salon sur le réseau : le nom affiché et l'identifiant du salon. Absente = aucune
-/// balise (séance ouverte depuis /local : on y passe par le QR, pas par la découverte).
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AnnounceArgs {
-    name: String,
-    room: String,
-}
-
-/// Options reçues de l'interface (HubStartOptions). `bind` n'y figure pas : toujours 0.0.0.0,
-/// les autres appareils doivent pouvoir joindre l'hôte.
-/// `session_id` naît à l'ouverture avec le jeton ; le relais n'en a pas besoin, il est seulement
-/// gardé pour être rendu par `lan_host_current`.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StartArgs {
-    token: String,
-    session_id: String,
-    port: Option<u16>,
-    host_user_id: Option<String>,
-    members: Option<HashMap<String, Vec<String>>>,
-    max_connections: Option<usize>,
-    max_pending_hello: Option<usize>,
-    announce: Option<AnnounceArgs>,
-}
-
-impl From<StartArgs> for HostOptions {
-    fn from(a: StartArgs) -> Self {
-        HostOptions {
-            token: a.token,
-            host_user_id: a.host_user_id,
-            members: a.members,
-            port: a.port.unwrap_or(0),
-            bind: None,
-            max_connections: a.max_connections,
-            max_pending_hello: a.max_pending_hello,
-        }
-    }
-}
-
-/// `host` = la meilleure adresse ; `addresses` = tous les choix, la meilleure en premier.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StartInfo {
-    host: String,
-    port: u16,
-    addresses: Vec<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CurrentInfo {
-    host: String,
-    port: u16,
-    token: String,
-    session_id: String,
-    addresses: Vec<String>,
-}
-
-/// Interfaces IPv4 de l'appareil, relues à chaque appel : le réseau peut changer entre deux
-/// (Wi-Fi perdu, partage de connexion activé).
-fn local_ifaces() -> Vec<NetIface> {
-    if_addrs::get_if_addrs()
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|i| match i.addr {
-            if_addrs::IfAddr::V4(v4) => Some(NetIface {
-                name: i.name,
-                ip: v4.ip,
-                netmask: v4.netmask,
-            }),
-            if_addrs::IfAddr::V6(_) => None,
-        })
-        .collect()
-}
-
-/// Adresses à publier (lien, QR, saisie manuelle), la meilleure d'abord
-fn local_addresses() -> Vec<String> {
-    let ifaces: Vec<Iface> = local_ifaces()
-        .into_iter()
-        .map(|i| Iface {
-            name: i.name,
-            ip: i.ip,
-        })
-        .collect();
-    pick_addresses(&ifaces)
-        .into_iter()
-        .map(|c| c.ip.to_string())
-        .collect()
-}
-
-/// Relaie les messages acceptés depuis le réseau vers l'interface. Un récepteur en retard
-/// (`Lagged`) a perdu des messages : on le dit à l'interface, qui relit l'instantané.
-/// La tâche s'arrête seule quand le relais est fermé.
-async fn pump_events(app: AppHandle, mut rx: broadcast::Receiver<Envelope>) {
-    loop {
-        match rx.recv().await {
-            Ok(env) => {
-                let _ = app.emit(EVENT_MESSAGE, env);
-            }
-            Err(RecvError::Lagged(_)) => {
-                let _ = app.emit(EVENT_RESYNC, ());
-            }
-            Err(RecvError::Closed) => break,
-        }
-    }
-}
-
-#[tauri::command]
-pub async fn lan_host_start(
-    app: AppHandle,
-    state: State<'_, LanState>,
-    keepalive: State<'_, KeepAlive>,
-    mut options: StartArgs,
-) -> Result<StartInfo, LanError> {
-    // Vérifié AVANT d'ouvrir le port : sans adresse joignable, rien à publier
-    let addresses = local_addresses();
-    let Some(host) = addresses.first().cloned() else {
-        return Err(LanError::NoAddress);
-    };
-
-    let token = options.token.clone();
-    let session_id = options.session_id.clone();
-    let announce = options.announce.take();
-    let _ = keepalive.start();
-    let running = match state.service.start(options.into()).await {
-        Ok(running) => running,
-        Err(error) => {
-            let _ = keepalive.stop();
-            return Err(error.into());
-        }
-    };
-
-    // S'abonne tout de suite : un `stop` concurrent rendrait NotRunning ici, et l'erreur remonte
-    let rx = state.service.subscribe()?;
-    let pump = tauri::async_runtime::spawn(pump_events(app, rx));
-
-    // Balise UDP : les invités trouvent le salon sans lien ni QR. Les réseaux sont relus à chaque
-    // envoi (partage de connexion activé en cours de séance). Fermée avec le relais.
-    let beacon = announce.map(|a| {
-        let beacon = Beacon::new(a.room, a.name, running.port);
-        tauri::async_runtime::spawn(run_announcer(
-            || beacon_targets(&local_ifaces(), BEACON_PORT),
-            beacon,
-            ANNOUNCE_INTERVAL,
-        ))
-    });
-
-    let old = state.session.lock().unwrap().replace(Session {
-        token,
-        session_id,
-        pump,
-        beacon,
-    });
-    if let Some(old) = old {
-        old.stop_tasks();
-    }
-
-    Ok(StartInfo {
-        host,
-        port: running.port,
-        addresses,
-    })
-}
-
-/// Idempotent, comme `HostService::stop`.
-#[tauri::command]
-pub async fn lan_host_stop(
-    state: State<'_, LanState>,
-    keepalive: State<'_, KeepAlive>,
-) -> Result<(), LanError> {
-    state.service.stop().await;
-    if let Some(session) = state.session.lock().unwrap().take() {
-        session.stop_tasks();
-    }
-    keepalive.stop()?;
-    Ok(())
-}
-
-/// État du service de maintien (Android) ; null sur bureau.
-#[tauri::command]
-pub fn lan_keepalive_status(
-    keepalive: State<'_, KeepAlive>,
-) -> Result<Option<KeepAliveStatus>, LanError> {
-    keepalive.status().map_err(Into::into)
-}
-
-/// Ouvre la liste des applications exemptées de l'optimisation de batterie (Android).
-#[tauri::command]
-pub fn lan_open_battery_settings(keepalive: State<'_, KeepAlive>) -> Result<(), LanError> {
-    keepalive.open_battery_settings().map_err(Into::into)
-}
-
-/// Ce que la plateforme courante permet (hébergement en arrière-plan, découverte, autorisation
-/// réseau local). Constant pour toute la vie du processus : l'interface peut la lire une fois.
-#[tauri::command]
-pub fn lan_platform_capabilities() -> PlatformCapabilities {
-    capabilities_of(current_platform())
-}
-
-/// Relais déjà ouvert (retour sur la page, rechargement) : on retrouve son code, son jeton et
-/// son identifiant de séance au lieu d'en relancer un.
-#[tauri::command]
-pub fn lan_host_current(state: State<'_, LanState>) -> Option<CurrentInfo> {
-    let running = state.service.current()?;
-    let (token, session_id) = {
-        let guard = state.session.lock().unwrap();
-        let session = guard.as_ref()?;
-        (session.token.clone(), session.session_id.clone())
-    };
-    let addresses = local_addresses();
-    let host = addresses
-        .first()
-        .cloned()
-        .unwrap_or_else(|| running.host.clone());
-    Some(CurrentInfo {
-        host,
-        port: running.port,
-        token,
-        session_id,
-        addresses,
-    })
-}
-
-/// Ok(true) = nouveau message, Ok(false) = déjà connu. Refus : `{ code }` = raison du relais
-/// (`not_member`, `bad_content`, `channel_limit`...) ou `NotRunning`.
-#[tauri::command]
-pub fn lan_host_post(state: State<'_, LanState>, env: Envelope) -> Result<bool, LanError> {
-    Ok(state.service.post(env)?)
-}
-
-/// Message d'un AUTRE auteur que le pont fait descendre du serveur central : inséré dans le salon
-/// et rediffusé aux appareils du canal, sans repasser par l'événement `lan-host-message` (il
-/// n'est pas remonté au serveur). Ok(true) = nouveau message, Ok(false) = déjà connu. Refus :
-/// `{ code }` = raison du relais (`not_member`, `bad_author`, `bad_content`...) ou `NotRunning`.
-#[tauri::command]
-pub fn lan_host_post_relayed(state: State<'_, LanState>, env: Envelope) -> Result<bool, LanError> {
-    Ok(state.service.post_relayed(env)?)
-}
-
-#[tauri::command]
-pub fn lan_host_snapshot(state: State<'_, LanState>) -> Result<Vec<Envelope>, LanError> {
-    Ok(state.service.snapshot()?)
-}
-
-/// Appareils connectés au relais (l'hôte lui-même n'est pas un client). Lecture ponctuelle :
-/// le relais ne diffuse pas ce nombre.
-#[tauri::command]
-pub fn lan_host_peers(state: State<'_, LanState>) -> Result<usize, LanError> {
-    Ok(state.service.peer_count()?)
-}
-
-/// Écoute les salons annoncés sur le réseau : à chaque changement de la liste, l'événement
-/// `lan-rooms` porte la liste complète. Idempotent. Seules les adresses locales sont acceptées
-/// (même ensemble que le lien d'appairage).
-#[tauri::command]
-pub async fn lan_discover_start(app: AppHandle, state: State<'_, LanState>) -> Result<(), LanError> {
-    if state.discover.lock().unwrap().is_some() {
-        return Ok(());
-    }
-    let socket = match bind_listener(BEACON_PORT).await {
-        Ok(socket) => socket,
-        // Un appel concurrent a démarré l'écoute entre-temps : elle tient déjà le port
-        Err(_) if state.discover.lock().unwrap().is_some() => return Ok(()),
-        Err(e) => return Err(LanError::Discover(e.to_string())),
-    };
-    let task = tauri::async_runtime::spawn(run_listener(socket, is_pairable, ROOM_TTL, move |rooms| {
-        let _ = app.emit(EVENT_ROOMS, rooms);
-    }));
-    if let Some(old) = state.discover.lock().unwrap().replace(task) {
-        old.abort();
-    }
-    Ok(())
-}
-
-/// Idempotent. Abandonner la tâche rend le port UDP.
-#[tauri::command]
-pub fn lan_discover_stop(state: State<'_, LanState>) {
-    if let Some(task) = state.discover.lock().unwrap().take() {
-        task.abort();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn l_erreur_est_transmise_sous_la_forme_code_message() {
-        let v = serde_json::to_value(LanError::from(HostError::NotRunning)).unwrap();
-        assert_eq!(v["code"], "NotRunning");
-        assert!(!v["message"].as_str().unwrap().is_empty());
-
-        let v = serde_json::to_value(LanError::NoAddress).unwrap();
-        assert_eq!(v["code"], "NoAddress");
-
-        let v = serde_json::to_value(LanError::Discover("port pris".into())).unwrap();
-        assert_eq!(v["code"], "DiscoverUnavailable");
-        assert!(v["message"].as_str().unwrap().contains("port pris"));
-    }
-
-    #[test]
-    fn un_refus_du_relais_garde_sa_raison_comme_code() {
-        // Le transport local de l'hôte lit ce code pour distinguer un refus de message d'une panne
-        let v = serde_json::to_value(LanError::from(HostError::Rejected("not_member"))).unwrap();
-        assert_eq!(v["code"], "not_member");
-    }
-
-    #[test]
-    fn start_args_lit_les_cles_en_camel_case() {
-        let a: StartArgs = serde_json::from_str(
-            r#"{"token":"t","sessionId":"s","hostUserId":"prof","maxPendingHello":8}"#,
-        )
-        .unwrap();
-        assert_eq!(a.session_id, "s");
-        assert_eq!(a.host_user_id.as_deref(), Some("prof"));
-        assert_eq!(a.max_pending_hello, Some(8));
-        assert!(a.announce.is_none(), "sans annonce : aucune balise");
-    }
-
-    #[test]
-    fn start_args_lit_l_annonce() {
-        let a: StartArgs = serde_json::from_str(
-            r#"{"token":"t","sessionId":"s","announce":{"name":"Prof","room":"salon-1"}}"#,
-        )
-        .unwrap();
-        let announce = a.announce.unwrap();
-        assert_eq!((announce.name.as_str(), announce.room.as_str()), ("Prof", "salon-1"));
-    }
-
-    #[test]
-    fn current_info_ecrit_session_id_en_camel_case() {
-        let v = serde_json::to_value(CurrentInfo {
-            host: "192.168.1.20".into(),
-            port: 4000,
-            token: "t".into(),
-            session_id: "s".into(),
-            addresses: vec!["192.168.1.20".into()],
-        })
-        .unwrap();
-        assert_eq!(v["sessionId"], "s");
-        assert!(v.get("session_id").is_none(), "pas de clé en snake_case");
-    }
-
-    #[test]
-    fn start_info_ecrit_ses_cles_en_camel_case() {
-        let v = serde_json::to_value(StartInfo {
-            host: "192.168.1.20".into(),
-            port: 4000,
-            addresses: vec![],
-        })
-        .unwrap();
-        assert_eq!(v["port"], 4000);
-        assert!(v["addresses"].is_array());
-    }
-
-    #[test]
-    fn la_commande_de_capacites_rend_celles_de_la_plateforme_courante() {
-        assert_eq!(lan_platform_capabilities(), capabilities_of(current_platform()));
-    }
+export function describeLocalNetworkNotice(access: LocalNetworkAccess): LocalNetworkNoticeContent | null {
+  switch (access) {
+    case 'notRequired':
+    case 'granted':
+      return null
+    case 'unknown':
+      return {
+        tone: 'info',
+        text: `Sur iPhone et iPad, l'application demande l'accès au réseau local à la première recherche. Si vous l'avez refusé, aucun salon n'est trouvé : autorisez-le dans ${SETTINGS_PATH}.`,
+      }
+    case 'denied':
+      return {
+        tone: 'error',
+        text: `L'accès au réseau local est refusé : l'application ne peut ni trouver ni rejoindre un salon. Autorisez-le dans ${SETTINGS_PATH}, puis revenez ici.`,
+      }
+  }
 }
 ```
 
 ```ts
-//apps/chat/src/native/platform-capabilities.ts
-import { invoke } from '@tauri-apps/api/core'
+//apps/chat/src/lan/useLocalNetworkAccess.ts
+import { useEffect, useState } from 'react'
+import { tauriLocalNetworkAccess, type LocalNetworkAccess } from '../native/platform-capabilities'
 
-// Ce que la plateforme courante permet, décrit par la couche d'adaptation Rust
-// (src-tauri/src/platform/capabilities.rs). L'interface lit ces capacités au lieu de tester le
-// système : les différences entre bureau, Android et iOS restent dans les couches d'adaptation.
-// Les noms et valeurs sont identiques côté Rust (camelCase, valeurs en minuscules).
+// Autorisation « réseau local » de l'appareil : lue à l'ouverture, puis au retour au premier
+// plan (l'utilisateur peut la changer dans les réglages du système). `notRequired` tant que la
+// lecture n'a pas répondu, et hors de l'app Tauri : aucun avis ne s'affiche dans ces cas.
+export function useLocalNetworkAccess(): LocalNetworkAccess {
+  const [access, setAccess] = useState<LocalNetworkAccess>('notRequired')
 
-export type PlatformKind = 'desktop' | 'android' | 'ios'
+  useEffect(() => {
+    let cancelled = false
+    const refresh = () =>
+      void tauriLocalNetworkAccess()
+        .then((next) => {
+          if (!cancelled) setAccess(next)
+        })
+        .catch(() => {})
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh()
+    }
+    refresh()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
 
-// Du plus automatique au plus manuel : `manual` (lien, QR, code) est toujours disponible
-export type DiscoveryStrategy = 'beacon' | 'bonjour' | 'manual'
-
-export type PlatformCapabilities = {
-  platform: PlatformKind
-  // Le relais continue de tourner quand l'application n'est plus au premier plan
-  canHostInBackground: boolean
-  // Un service de maintien en vie existe ; sinon `tauriKeepAliveStatus` rend null
-  hasKeepAliveService: boolean
-  // Le système demande une autorisation « réseau local » avant tout accès au réseau
-  requiresLocalNetworkPermission: boolean
-  // Stratégies de découverte disponibles, la plus automatique d'abord
-  discovery: DiscoveryStrategy[]
+  return access
 }
-
-// Constante pour la vie du processus : à lire une fois
-export const tauriPlatformCapabilities = () => invoke<PlatformCapabilities>('lan_platform_capabilities')
 ```
 
-Prochaine étape, la brique 2 (socle iOS : `tauri ios init`, Info.plist, entitlements, `cfg(target_os = "ios")`). Elle demande un Mac avec Xcode de votre côté. Dites-moi quand la brique 1 passe chez vous et je l'enchaîne.
+```tsx
+//apps/chat/src/lan/LocalNetworkNotice.tsx
+import { typography } from '@attendancy/ui/styles'
+import { cn } from '@/lib/utils'
+import { describeLocalNetworkNotice, type LocalNetworkNoticeContent } from './local-network-notice'
+import { useLocalNetworkAccess } from './useLocalNetworkAccess'
+
+// Un avis d'erreur est une alerte (lue tout de suite) ; une information reste un simple état
+const PRESENTATION: Record<LocalNetworkNoticeContent['tone'], { role: 'alert' | 'status'; className: string }> = {
+  error: { role: 'alert', className: cn(typography.small, 'text-destructive') },
+  info: { role: 'status', className: cn(typography.xsmall, 'text-foreground/60') },
+}
+
+export function LocalNetworkNotice() {
+  const notice = describeLocalNetworkNotice(useLocalNetworkAccess())
+  if (!notice) return null
+  const { role, className } = PRESENTATION[notice.tone]
+  return (
+    <p role={role} className={className}>
+      {notice.text}
+    </p>
+  )
+}
+```
+
+```diff
+--- a/apps/chat/src/lan/LanPage.tsx
++++ b/apps/chat/src/lan/LanPage.tsx
+@@ -9,3 +9,4 @@
+ import { LanInspector } from './LanInspector'
+ import { LanTimeline } from './LanTimeline'
++import { LocalNetworkNotice } from './LocalNetworkNotice'
+ import { initialName, readLastAddress, resolveIdentity } from './local-prefs'
+@@ -114,3 +115,4 @@
+       {!active && (
+         <>
++          {canDiscover && <LocalNetworkNotice />}
+           {canHost && (
+```
+
+```ts
+//apps/chat/src/lan/__tests__/local-network-notice.test.ts
+import { describe, expect, it } from 'vitest'
+import { describeLocalNetworkNotice } from '../local-network-notice'
+
+const SETTINGS_PATH = 'Réglages > Attendancy Chat > Réseau local'
+
+describe('avis sur l\'autorisation réseau local', () => {
+  it('ne dit rien quand elle est sans objet ou accordée', () => {
+    expect(describeLocalNetworkNotice('notRequired')).toBeNull()
+    expect(describeLocalNetworkNotice('granted')).toBeNull()
+  })
+
+  it('explique où l\'autoriser quand l\'état est inconnu, sans en faire une erreur', () => {
+    const notice = describeLocalNetworkNotice('unknown')
+    expect(notice?.tone).toBe('info')
+    expect(notice?.text).toContain(SETTINGS_PATH)
+  })
+
+  it('signale le refus comme une erreur, avec le chemin des réglages', () => {
+    const notice = describeLocalNetworkNotice('denied')
+    expect(notice?.tone).toBe('error')
+    expect(notice?.text).toContain(SETTINGS_PATH)
+  })
+})
+```
+
+```diff
+--- a/apps/chat/src/lan/MUTATIONS.md
++++ b/apps/chat/src/lan/MUTATIONS.md
+@@ -200,1 +200,11 @@
+ | E6 | `actions/message.relayed.ts` | Dans `createRelayedMessagesAction`, retirer `if (data.created)` (tout canal est signalé, rejeu compris) | `un seul signal, pour les canaux distincts où un message a été créé`, `que des rejeux ou des refus : aucun signal` | `cd apps/web && bun x vitest run src/services/message/__tests__/message-signal.actions.unit.test.ts` |
++
++---
++
++## 9. `local-network-notice.ts` (iOS — Brique 6 : autorisation réseau local)
++
++| # | Fichier | Mutation (casse volontaire) | Test qui doit échouer | Commande de vérification |
++|---|---|---|---|---|
++| N1 | `local-network-notice.ts` | Dans `describeLocalNetworkNotice`, faire rendre `null` au cas `'unknown'` | `explique où l'autoriser quand l'état est inconnu, sans en faire une erreur` | `bun x vitest run apps/chat/src/lan/__tests__/local-network-notice.test.ts` |
++| N2 | `local-network-notice.ts` | Dans le cas `'denied'`, remplacer `tone: 'error'` par `tone: 'info'` | `signale le refus comme une erreur, avec le chemin des réglages` | `bun x vitest run apps/chat/src/lan/__tests__/local-network-notice.test.ts` |
++| N3 | `local-network-notice.ts` | Déplacer `case 'granted':` hors du `return null` (l'accès accordé affiche un avis) | `ne dit rien quand elle est sans objet ou accordée` | `bun x vitest run apps/chat/src/lan/__tests__/local-network-notice.test.ts` |
+```
+
+Pour vérifier chez vous : `cargo test -p attendancy-chat` (module `platform` et `lan`) et `bun x vitest run apps/chat/src/lan/__tests__/local-network-notice.test.ts`.
+
