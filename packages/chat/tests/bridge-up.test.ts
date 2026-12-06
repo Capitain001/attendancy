@@ -5,6 +5,7 @@ import { envelopeVolume } from '../src/volume'
 import type { Envelope } from '../src/types'
 
 const INTERVAL = 10_000
+const GATHER = 1_500
 
 const env = (id: string, sig: string | null = 'c2ln'): Envelope => ({
   v: 1,
@@ -47,6 +48,7 @@ function setup(options: Partial<BridgeUpDeps> = {}) {
     },
     interval: INTERVAL,
     maxInterval: 60_000,
+    gather: GATHER,
     batchSize: 2,
     capacity: 4,
     maxAttempts: 3,
@@ -93,7 +95,7 @@ describe('montée du pont', () => {
     t.receive(env('a'))
     expect(t.sent).toEqual([]) // rien ne part avant le cycle
 
-    await tick(INTERVAL)
+    await tick(GATHER)
     expect(t.sent).toEqual([['a']])
     expect(t.events).toContainEqual({
       kind: 'up_cycle',
@@ -188,7 +190,7 @@ describe('montée du pont', () => {
     t.bridge.start()
     await tick()
     t.receive(env('a'))
-    await tick(INTERVAL)
+    await tick(GATHER) // premier envoi, groupé (et non INTERVAL : le recul part de cet instant)
     expect(t.events).toContainEqual({ kind: 'up_failed', reason: 'hors ligne', delay: 20_000 })
 
     await tick(19_999)

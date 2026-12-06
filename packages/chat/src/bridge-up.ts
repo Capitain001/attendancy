@@ -1,3 +1,4 @@
+//packages/chat/src/bridge-up.ts
 import type { Envelope } from './types'
 import { envelopeVolume } from './volume'
 
@@ -8,7 +9,7 @@ import { envelopeVolume } from './volume'
 // Module générique, sans notion métier ni serveur ni relais : tout est injecté. Les messages
 // gardent leur auteur d'origine ; le pont n'est jamais une identité d'auteur.
 //
-// Durées (interval, maxInterval) : en millisecondes. Volumes : en octets (voir volume.ts).
+// Durées (interval, maxInterval, gather) : en millisecondes. Volumes : en octets (voir volume.ts).
 //
 // Source : les messages REÇUS du réseau local, au fil de l'eau (jamais ceux de l'hôte, qui
 // partent déjà par son propre moteur, ni ceux descendus du serveur, qui n'y remontent pas), plus
@@ -17,8 +18,8 @@ import { envelopeVolume } from './volume'
 // cas de débordement) : un redémarrage de l'application la perd.
 // Un message sans signature ne peut pas être prouvé côté serveur : il est écarté et compté.
 //
-// Cycle : toutes les `interval`, un lot d'au plus `batchSize` messages part en un seul envoi,
-// avec un verdict par message, dans l'ordre :
+// Cycle : un lot d'au plus `batchSize` messages part en un seul envoi, avec un verdict par
+// message, dans l'ordre :
 // - done : enregistré (ou déjà connu du serveur), retiré de la file ;
 // - retry : refus transitoire, remis en fin de file ; abandonné après `maxAttempts` verdicts retry ;
 // - drop : refus définitif, retiré de la file.
@@ -26,6 +27,17 @@ import { envelopeVolume } from './volume'
 // échec, plafonné). Un lot plein est suivi tout de suite d'un autre, dans la limite de maxChain.
 // Internet désactivé : aucun envoi ni cycle planifié, la file continue de se remplir ; il reprend
 // au retour d'Internet.
+//
+// Déclenchement : un message ajouté à la file planifie un envoi dans `gather`, pour regrouper une
+// rafale sans attendre le minuteur d'intervalle. Cette fenêtre n'est JAMAIS repoussée par les
+// arrivées suivantes (un trafic continu ne retarde pas l'envoi indéfiniment), et elle ne fait
+// qu'avancer un minuteur plus lointain, jamais reculer un minuteur plus proche.
+// - Le délai croissant après échec reste prioritaire : pendant un recul, une arrivée ne raccourcit
+//   rien.
+// - Un message ajouté PENDANT un envoi lève un marqueur « nouveau » : en fin d'envoi, le suivant
+//   part dans `gather`. Sans marqueur, le minuteur reprend l'intervalle normal : un message à
+//   réessayer (retry) ne boucle donc pas au rythme du groupage.
+// - Le minuteur d'intervalle ne sert plus qu'aux reprises, aux réessais et aux reculs.
 
 export type BridgeUpVerdict = 'done' | 'retry' | 'drop'
 
@@ -58,6 +70,8 @@ export type BridgeUpDeps = {
   internet: { enabled: () => boolean; subscribe: (cb: () => void) => () => void }
   interval?: number
   maxInterval?: number
+  // Délai entre l'arrivée d'un message et son envoi (regroupe une rafale, jamais repoussé)
+  gather?: number
   // Messages par envoi (le serveur en borne le nombre)
   batchSize?: number
   // Messages gardés en file au plus
@@ -98,6 +112,7 @@ export function createBridgeUp(deps: BridgeUpDeps): BridgeUp {
     internet,
     interval = 10_000,
     maxInterval = 60_000,
+    gather = 1_500,
     batchSize = 100,
     capacity = 1000,
     maxAttempts = 5,
@@ -115,6 +130,10 @@ export function createBridgeUp(deps: BridgeUpDeps): BridgeUp {
   let inFlight = -1
   let failures = 0
   let chain = 0
+  // Un message est entré dans la file depuis le début du dernier envoi : le suivant part dans `gather`
+  let fresh = false
+  // Instant (Date.now) auquel le minuteur en cours se déclenche
+  let due = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let unsubscribeInternet: (() => void) | undefined
   let unsubscribeLan: (() => void) | undefined
@@ -136,6 +155,23 @@ export function createBridgeUp(deps: BridgeUpDeps): BridgeUp {
     }
   }
 
+  function schedule(delay: number) {
+    clearTimeout(timer)
+    const mine = generation
+    due = Date.now() + delay
+    timer = setTimeout(() => void cycle(mine), delay)
+  }
+
+  // Un message vient d'entrer dans la file : planifie son envoi dans `gather`.
+  // - Pendant un envoi : rien, le marqueur `fresh` suffit (l'envoi replanifie en finissant).
+  // - Pendant un recul après échec : rien, le délai croissant reste prioritaire.
+  // - Internet coupé : rien, le retour d'Internet envoie tout de suite.
+  // - Un minuteur déjà armé plus tôt est gardé : la fenêtre n'est jamais repoussée.
+  function announce() {
+    if (!active || failures > 0 || inFlight === generation || !internet.enabled()) return
+    if (timer === undefined || Date.now() + gather < due) schedule(gather)
+  }
+
   function receive(env: Envelope) {
     if (!active) return
     if (!env.sig) {
@@ -144,6 +180,7 @@ export function createBridgeUp(deps: BridgeUpDeps): BridgeUp {
     }
     if (queue.has(env.id) || settled.has(env.id)) return
     queue.set(env.id, { env, attempts: 0 })
+    fresh = true
     if (queue.size > capacity) {
       let evicted = 0
       for (const id of queue.keys()) {
@@ -153,12 +190,7 @@ export function createBridgeUp(deps: BridgeUpDeps): BridgeUp {
       }
       emit({ kind: 'up_overflow', evicted })
     }
-  }
-
-  function schedule(delay: number) {
-    clearTimeout(timer)
-    const mine = generation
-    timer = setTimeout(() => void cycle(mine), delay)
+    announce()
   }
 
   function stop() {
@@ -173,6 +205,7 @@ export function createBridgeUp(deps: BridgeUpDeps): BridgeUp {
     unsubscribeInternet = undefined
     queue.clear()
     settled.clear()
+    fresh = false
   }
 
   function start() {
@@ -183,6 +216,7 @@ export function createBridgeUp(deps: BridgeUpDeps): BridgeUp {
     settled.clear()
     failures = 0
     chain = 0
+    fresh = false
     unsubscribeLan = subscribe(receive)
     unsubscribeInternet = internet.subscribe(() => {
       // Coupé : plus rien de planifié (un envoi déjà en vol finit, sans suite).
@@ -205,6 +239,8 @@ export function createBridgeUp(deps: BridgeUpDeps): BridgeUp {
 
   async function cycle(mine: number) {
     if (mine !== generation || inFlight === mine) return
+    // Le minuteur vient de se déclencher : plus rien n'est armé tant que l'envoi n'a pas replanifié
+    timer = undefined
     inFlight = mine
     let delay: number | null = null
     try {
@@ -220,11 +256,15 @@ export function createBridgeUp(deps: BridgeUpDeps): BridgeUp {
     if (!internet.enabled()) return null
     if (queue.size === 0) {
       chain = 0
+      fresh = false
       return interval
     }
 
     const batch = [...queue.entries()].slice(0, batchSize)
     const items = batch.map(([, entry]) => entry.env)
+    // Tout ce qui est entré avant ce point est dans la file lue ci-dessus : seules les arrivées
+    // pendant l'envoi lèveront de nouveau le marqueur
+    fresh = false
     let results: BridgeUpResult[]
     try {
       results = await send(items)
@@ -235,6 +275,7 @@ export function createBridgeUp(deps: BridgeUpDeps): BridgeUp {
       failures += 1
       const delay = Math.min(interval * 2 ** failures, maxInterval)
       emit({ kind: 'up_failed', reason: reasonOf(e), delay })
+      // Le recul est prioritaire : le marqueur est ignoré, le prochain envoi reprendra toute la file
       return delay
     }
     if (mine !== generation) return null
@@ -282,7 +323,8 @@ export function createBridgeUp(deps: BridgeUpDeps): BridgeUp {
       return 0
     }
     chain = 0
-    return interval
+    // Message arrivé pendant l'envoi : le groupage reprend. Sinon (retry compris) : rythme normal.
+    return fresh ? gather : interval
   }
 
   return { start, stop, add }
