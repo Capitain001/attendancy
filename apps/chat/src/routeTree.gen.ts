@@ -13,9 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as AuthRouteRouteImport } from './routes/auth/route'
 import { Route as LanRouteImport } from './routes/lan'
+import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AppChannelsRouteImport } from './routes/_app/channels'
 import { Route as AppLocalRouteImport } from './routes/_app/local'
-import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AppChannelsIndexRouteImport } from './routes/_app/channels.index'
 import { Route as AppChannelsChannelIdRouteImport } from './routes/_app/channels.$channelId'
@@ -39,6 +39,11 @@ const LanRoute = LanRouteImport.update({
   path: '/lan',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppAccountRoute = AppAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppChannelsRoute = AppChannelsRouteImport.update({
   id: '/channels',
   path: '/channels',
@@ -47,11 +52,6 @@ const AppChannelsRoute = AppChannelsRouteImport.update({
 const AppLocalRoute = AppLocalRouteImport.update({
   id: '/local',
   path: '/local',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppAccountRoute = AppAccountRouteImport.update({
-  id: '/account',
-  path: '/account',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AuthLoginRoute = AuthLoginRouteImport.update({
@@ -74,9 +74,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteRouteWithChildren
   '/lan': typeof LanRoute
+  '/account': typeof AppAccountRoute
   '/channels': typeof AppChannelsRouteWithChildren
   '/local': typeof AppLocalRoute
-  '/account': typeof AppAccountRoute
   '/auth/login': typeof AuthLoginRoute
   '/channels/$channelId': typeof AppChannelsChannelIdRoute
   '/channels/': typeof AppChannelsIndexRoute
@@ -85,8 +85,8 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteRouteWithChildren
   '/lan': typeof LanRoute
-  '/local': typeof AppLocalRoute
   '/account': typeof AppAccountRoute
+  '/local': typeof AppLocalRoute
   '/auth/login': typeof AuthLoginRoute
   '/channels/$channelId': typeof AppChannelsChannelIdRoute
   '/channels': typeof AppChannelsIndexRoute
@@ -97,9 +97,9 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteRouteWithChildren
   '/auth': typeof AuthRouteRouteWithChildren
   '/lan': typeof LanRoute
+  '/_app/account': typeof AppAccountRoute
   '/_app/channels': typeof AppChannelsRouteWithChildren
   '/_app/local': typeof AppLocalRoute
-  '/_app/account': typeof AppAccountRoute
   '/auth/login': typeof AuthLoginRoute
   '/_app/channels/$channelId': typeof AppChannelsChannelIdRoute
   '/_app/channels/': typeof AppChannelsIndexRoute
@@ -110,9 +110,9 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/lan'
+    | '/account'
     | '/channels'
     | '/local'
-    | '/account'
     | '/auth/login'
     | '/channels/$channelId'
     | '/channels/'
@@ -121,8 +121,8 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/lan'
-    | '/local'
     | '/account'
+    | '/local'
     | '/auth/login'
     | '/channels/$channelId'
     | '/channels'
@@ -132,9 +132,9 @@ export interface FileRouteTypes {
     | '/_app'
     | '/auth'
     | '/lan'
+    | '/_app/account'
     | '/_app/channels'
     | '/_app/local'
-    | '/_app/account'
     | '/auth/login'
     | '/_app/channels/$channelId'
     | '/_app/channels/'
@@ -177,6 +177,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LanRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/account': {
+      id: '/_app/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AppAccountRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/channels': {
       id: '/_app/channels'
       path: '/channels'
@@ -189,13 +196,6 @@ declare module '@tanstack/react-router' {
       path: '/local'
       fullPath: '/local'
       preLoaderRoute: typeof AppLocalRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/account': {
-      id: '/_app/account'
-      path: '/account'
-      fullPath: '/account'
-      preLoaderRoute: typeof AppAccountRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/auth/login': {
@@ -237,15 +237,15 @@ const AppChannelsRouteWithChildren = AppChannelsRoute._addFileChildren(
 )
 
 interface AppRouteRouteChildren {
+  AppAccountRoute: typeof AppAccountRoute
   AppChannelsRoute: typeof AppChannelsRouteWithChildren
   AppLocalRoute: typeof AppLocalRoute
-  AppAccountRoute: typeof AppAccountRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppAccountRoute: AppAccountRoute,
   AppChannelsRoute: AppChannelsRouteWithChildren,
   AppLocalRoute: AppLocalRoute,
-  AppAccountRoute: AppAccountRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(

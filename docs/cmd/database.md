@@ -51,12 +51,18 @@ bun run db:verify
 
 ### 3. Base de tests (Automatisé)
 
-Dans l'environnement de test, vous n'avez pas besoin d'appliquer chaque script manuellement. Le script de préparation de la base de données s'occupe d'exécuter l'intégralité des fichiers du dossier de manière automatique (par ordre alphabétique).
+Le script de préparation réinitialise la base configurée par `TEST_DATABASE_URL` avec `prisma migrate reset --force`, puis applique les fichiers SQL de `prisma/post-migrate` dans l'ordre alphabétique. Il ignore les fichiers dont l'en-tête contient `MODULE DIFFÉRÉ` ou `TEST_DB_SKIP` (par exemple ceux qui dépendent des schémas Supabase `auth` ou `storage`).
+
+> **Attention :** cette commande détruit et recrée le schéma de la base ciblée. Vérifiez que `TEST_DATABASE_URL` et, si nécessaire, `TEST_DIRECT_URL` désignent bien une base de test avant de la lancer.
 
 Pour tout initialiser :
 
 ```bash
-npm run test:db:setup
+# Depuis apps/web
+bun run test:db:setup
+
+# Depuis la racine du monorepo
+bun --filter @attendancy/web run test:db:setup
 ```
 
-*(En interne, ce script fait appel à `scripts/test/apply-post-migrate.js` qui va chercher récursivement tous les fichiers `.sql` dans `post-migrate` et exécuter un `db execute` sur chacun d'eux).*
+En interne, la commande exécute `scripts/test-db-setup.js` : après le reset Prisma, ce script parcourt récursivement les fichiers SQL, saute ceux marqués comme non applicables à la base de test, puis les applique avec un client PostgreSQL sur `TEST_DIRECT_URL` (ou une URL directe dérivée de `TEST_DATABASE_URL`).

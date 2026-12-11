@@ -14,17 +14,17 @@ export const Route = createFileRoute("/_app/channels")({
   component: ChannelsLayout,
 });
 
-export const mockGetChannels:GetChannelsDto =[
-    {
-    id: "mock-channel-1",
-    createdAt: new(Date),
-    name: "group A",
-    type: "GROUP",
-    isPrivate: false,
-    classId:"string",
-    groupId: "string",
-    }
-]
+// export const mockGetChannels:GetChannelsDto =[
+//     {
+//     id: "mock-channel-1",
+//     createdAt: new(Date),
+//     name: "group A",
+//     type: "GROUP",
+//     isPrivate: false,
+//     classId:"string",
+//     groupId: "string",
+//     }
+// ]
 
 function ChannelsLayout() {
   const { channelId } = useParams({ strict: false });
@@ -41,8 +41,9 @@ function ChannelsLayout() {
         {/* État de connexion toujours visible ; mène au panneau Réseau */}
         <ConnectivityBar />
         <div className="min-h-0 flex-1">
-          {/* <ChannelList channels={data.items} loading={loading} /> */}
-          <ChannelList channels={mockGetChannels} loading={loading} />
+          {/* <pre>{JSON.stringify(data.items, null, 2)}</pre> */}
+         <ChannelList channels={data.items} loading={loading} /> 
+
         </div>
         <ShellNav />
       </aside>

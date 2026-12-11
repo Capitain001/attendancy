@@ -1,6 +1,8 @@
 Passation – Attendancy Chat LAN (pont entre réseaux)
 État au 6 décembre 2026. Le dépôt GitHub est connecté à cette nouvelle session : lire uniquement les fichiers ciblés par la brique en cours, ne pas relire tout le dépôt ni redemander les fichiers. Légende : [LU] vu dans le code, [RAPPORTÉ] dit par l'utilisateur ou son IA interne (non vérifié), [ACTÉ] décidé, [SUPPOSÉ] hypothèse.
 
+github : https://github.com/Capitain001/attendancy/tree/main 
+
 1. Objectif
 Permettre à des appareils de réseaux LAN distincts de communiquer : un appareil connecté au LAN et à Internet sert de pont entre son réseau local et le serveur central. Le serveur central est le point de rencontre et la vérité ; le LAN reste du « au mieux » et doit fonctionner seul. Les messages gardent leur UUID (anti-doublons) et leur auteur d'origine : le pont n'est jamais une identité d'auteur.
 Périmètre : canaux de classe, salons, DM, synchronisation par lots (environ toutes les 10 s), historique initial d'environ 50 messages par canal, messages seulement (ni présence ni saisie), compteur de volume, arrêt du pont si Internet est désactivé. Hors périmètre : relais public de salon, fédération directe entre relais, WebRTC, VPN, Wi-Fi Direct/Nearby/BLE, chiffrement de bout en bout, connexion mobile comme transport direct du pont.

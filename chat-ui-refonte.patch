@@ -1,0 +1,2670 @@
+From ed0c1993f6ee4b53908442b80b6b309b8461a04a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 20:40:22 +0000
+Subject: [PATCH] =?UTF-8?q?feat(chat):=20refonte=20visuelle=20de=20apps/ch?=
+ =?UTF-8?q?at=20(shell,=20liste,=20fil,=20r=C3=A9seau,=20salon=20LAN,=20co?=
+ =?UTF-8?q?mpte)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Étape 1 - fondations : tokens --chat-*, cadre plein écran (dvh, zone sûre), thème,
+mouvement réduit ; RootLayout accepte chrome="none" ; shell responsive (liste | fil).
+Étape 2 - liste (sections, recherche locale, squelettes), fil (en-tête, états vides,
+bulles, états des messages en icône + texte), composer en capsule.
+Étape 3 - ConnectivityBar, useConnectivity, panneau Réseau unique (LayersSummary,
+InternetSwitch, BridgePanel) et ToggleSwitch natif.
+Étape 4 - /lan : réglage puis conversation plein format, panneau Détails, QR de l'adresse.
+Étape 5 - route /account (profil, appareil, clé de signature, signature invalide, déconnexion).
+---
+ apps/chat/index.html                          |  11 +-
+ apps/chat/src/components/ChannelList.tsx      | 187 +++++---
+ .../src/components/account/AccountPage.tsx    | 159 +++++++
+ .../components/network/ConnectivityBar.tsx    |  40 ++
+ .../src/components/network/LayersSummary.tsx  |  68 +++
+ .../src/components/network/useConnectivity.ts |  79 ++++
+ .../chat/src/components/shell/ScreenFrame.tsx |  52 +++
+ .../chat/src/components/shell/ShellHeader.tsx |  40 ++
+ apps/chat/src/components/shell/ShellNav.tsx   |  38 ++
+ apps/chat/src/components/shell/index.ts       |   4 +
+ apps/chat/src/components/ui/ToggleSwitch.tsx  |  46 ++
+ apps/chat/src/index.css                       | 103 ++++-
+ apps/chat/src/lan/BridgePanel.tsx             |  92 ++--
+ apps/chat/src/lan/InternetSwitch.tsx          |  35 +-
+ apps/chat/src/lan/LanInspector.tsx            |  24 +-
+ apps/chat/src/lan/LanPage.tsx                 | 410 ++++++++++--------
+ apps/chat/src/lan/LanTimeline.tsx             |  56 ++-
+ apps/chat/src/lan/RoomQr.tsx                  |  32 ++
+ apps/chat/src/routeTree.gen.ts                |  21 +
+ apps/chat/src/routes/__root.tsx               |   8 +-
+ apps/chat/src/routes/_app/account.tsx         |  15 +
+ .../src/routes/_app/channels.$channelId.tsx   |   5 +-
+ apps/chat/src/routes/_app/channels.index.tsx  |  14 +-
+ apps/chat/src/routes/_app/channels.tsx        |  33 +-
+ apps/chat/src/routes/_app/local.tsx           |  28 +-
+ apps/chat/src/routes/lan.tsx                  |  15 +-
+ packages/app/src/RootLayout.tsx               |  31 +-
+ .../ui/src/components/chat/ChatThread.tsx     |  13 +-
+ packages/ui/src/components/chat/Composer.tsx  |  21 +-
+ .../ui/src/components/chat/MessageBubble.tsx  |  36 +-
+ .../ui/src/components/chat/MessageList.tsx    |  21 +-
+ packages/ui/src/styles/ui/chat.ts             |  64 ++-
+ 32 files changed, 1390 insertions(+), 411 deletions(-)
+ create mode 100644 apps/chat/src/components/account/AccountPage.tsx
+ create mode 100644 apps/chat/src/components/network/ConnectivityBar.tsx
+ create mode 100644 apps/chat/src/components/network/LayersSummary.tsx
+ create mode 100644 apps/chat/src/components/network/useConnectivity.ts
+ create mode 100644 apps/chat/src/components/shell/ScreenFrame.tsx
+ create mode 100644 apps/chat/src/components/shell/ShellHeader.tsx
+ create mode 100644 apps/chat/src/components/shell/ShellNav.tsx
+ create mode 100644 apps/chat/src/components/shell/index.ts
+ create mode 100644 apps/chat/src/components/ui/ToggleSwitch.tsx
+ create mode 100644 apps/chat/src/lan/RoomQr.tsx
+ create mode 100644 apps/chat/src/routes/_app/account.tsx
+
+diff --git a/apps/chat/index.html b/apps/chat/index.html
+index bd72a5f..cb3891a 100644
+--- a/apps/chat/index.html
++++ b/apps/chat/index.html
+@@ -2,7 +2,16 @@
+ <html lang="fr">
+   <head>
+     <meta charset="UTF-8" />
+-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
++    <!-- viewport-fit=cover : le fond passe sous les barres système, le contenu reste dans la zone sûre
++         (voir env(safe-area-inset-*) dans index.css). interactive-widget : le clavier mobile réduit
++         la zone visible au lieu de recouvrir le champ de saisie. -->
++    <meta
++      name="viewport"
++      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
++    />
++    <meta name="color-scheme" content="light dark" />
++    <meta name="theme-color" content="#f6f5ee" media="(prefers-color-scheme: light)" />
++    <meta name="theme-color" content="#3a3a32" media="(prefers-color-scheme: dark)" />
+     <title>Attendancy Chat</title>
+   </head>
+   <body>
+diff --git a/apps/chat/src/components/ChannelList.tsx b/apps/chat/src/components/ChannelList.tsx
+index 6f012b4..e2710c5 100644
+--- a/apps/chat/src/components/ChannelList.tsx
++++ b/apps/chat/src/components/ChannelList.tsx
+@@ -1,5 +1,6 @@
++import { useMemo, useState } from "react";
+ import { Link } from "@tanstack/react-router";
+-import { typography } from "@attendancy/ui/styles";
++import { GraduationCap, Hash, Search, User, Users } from "lucide-react";
+ import { cn } from "@/lib/utils";
+ 
+ export type ChannelSummary = {
+@@ -15,12 +16,26 @@ const CHANNEL_TYPE_FALLBACK: Record<string, string> = {
+   DM: "Message direct",
+ };
+ 
++// Ordre et intitulé des sections de la liste ; un type inconnu tombe dans « Autres canaux ».
++const SECTIONS = [
++  { type: "ORG", title: "Général", icon: Hash },
++  { type: "CLASS", title: "Classes", icon: GraduationCap },
++  { type: "GROUP", title: "Groupes", icon: Users },
++  { type: "DM", title: "Messages directs", icon: User },
++] as const;
++
+ export function getChannelLabel(channel?: Pick<ChannelSummary, "name" | "type"> | null) {
+   const name = channel?.name?.trim();
+   if (name) return name;
+   return (channel?.type && CHANNEL_TYPE_FALLBACK[channel.type]) ?? "Canal";
+ }
+ 
++// Recherche insensible à la casse et aux accents : tout se fait sur la liste déjà en mémoire
++// (le cache hors ligne suffit, aucune requête).
++function normalize(value: string) {
++  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
++}
++
+ export function ChannelList({
+   channels,
+   loading,
+@@ -28,65 +43,125 @@ export function ChannelList({
+   channels: ChannelSummary[];
+   loading: boolean;
+ }) {
+-  return (
+-    <div className="flex h-full min-h-0 flex-col">
+-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+-        <h2 className={typography.h6}>Canaux</h2>
+-        <div className="flex items-center gap-1">
+-          <Link
+-            to="/lan"
+-            className={cn(
+-              typography.xsmall,
+-              "rounded-md px-2.5 py-1 font-medium text-foreground/80 transition-colors hover:bg-secondary hover:text-foreground",
+-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+-            )}
+-          >
+-            Salon LAN
+-          </Link>
+-          <Link
+-            to="/local"
+-            className={cn(
+-              typography.xsmall,
+-              "rounded-md px-2.5 py-1 font-medium text-foreground/80 transition-colors hover:bg-secondary hover:text-foreground",
+-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+-            )}
+-          >
+-            Réseau local
+-          </Link>
+-        </div>
++  const [query, setQuery] = useState("");
++
++  const sections = useMemo(() => {
++    const needle = normalize(query.trim());
++    const visible = needle
++      ? channels.filter((c) => normalize(getChannelLabel(c)).includes(needle))
++      : channels;
++
++    const known = SECTIONS.map((section) => ({
++      ...section,
++      items: visible.filter((c) => c.type === section.type),
++    }));
++    const knownTypes = new Set<string>(SECTIONS.map((s) => s.type));
++    const others = visible.filter((c) => !c.type || !knownTypes.has(c.type));
++    return [...known, { type: "OTHER", title: "Autres canaux", icon: Hash, items: others }].filter(
++      (section) => section.items.length > 0,
++    );
++  }, [channels, query]);
++
++  // Squelette de lignes (avatar + deux lignes de texte) à la place d'un texte de chargement
++  if (loading && channels.length === 0) {
++    return (
++      <div role="status" aria-label="Chargement des canaux" className="flex flex-col gap-1 p-3">
++        <span className="sr-only">Chargement des canaux…</span>
++        {Array.from({ length: 6 }, (_, i) => (
++          <div key={i} aria-hidden className="flex items-center gap-3 rounded-xl px-2 py-2">
++            <div className="size-11 shrink-0 animate-pulse rounded-full bg-chat-row-hover motion-reduce:animate-none" />
++            <div className="flex-1 space-y-2">
++              <div className="h-3 w-1/2 animate-pulse rounded bg-chat-row-hover motion-reduce:animate-none" />
++              <div className="h-2.5 w-1/3 animate-pulse rounded bg-chat-row-hover motion-reduce:animate-none" />
++            </div>
++          </div>
++        ))}
+       </div>
++    );
++  }
+ 
+-      {loading && channels.length === 0 ? (
+-        <p role="status" className={cn(typography.small, "p-4 text-foreground/70")}>
+-          Chargement des canaux…
+-        </p>
+-      ) : channels.length === 0 ? (
+-        <p className={cn(typography.small, "p-4 text-foreground/70")}>
++  if (channels.length === 0) {
++    return (
++      <div className="flex flex-col items-center gap-2 p-8 text-center">
++        <span className="grid size-14 place-items-center rounded-full bg-chat-row-active text-foreground/70">
++          <Hash className="size-6" aria-hidden />
++        </span>
++        <p className="text-sm text-foreground/70">
+           Vous n&apos;avez accès à aucun canal pour l&apos;instant.
+         </p>
+-      ) : (
+-        <nav aria-label="Canaux" className="min-h-0 flex-1 overflow-y-auto p-2">
+-          <ul className="flex flex-col gap-0.5">
+-            {channels.map((channel) => (
+-              <li key={channel.id}>
+-                {/* Le Link pose aria-current="page" et data-status="active" sur le canal ouvert */}
+-                <Link
+-                  to="/channels/$channelId"
+-                  params={{ channelId: channel.id }}
+-                  className={cn(
+-                    typography.small,
+-                    "block truncate rounded-md px-3 py-2 text-foreground/80 transition-colors hover:bg-secondary",
+-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+-                    "data-[status=active]:bg-secondary data-[status=active]:font-medium data-[status=active]:text-foreground",
+-                  )}
+-                >
+-                  {getChannelLabel(channel)}
+-                </Link>
+-              </li>
+-            ))}
+-          </ul>
+-        </nav>
+-      )}
++      </div>
++    );
++  }
++
++  return (
++    <div className="flex h-full min-h-0 flex-col">
++      {/* Recherche locale : filtre la liste affichée, sans réseau */}
++      <div className="shrink-0 p-3 pb-1">
++        <label className="relative block">
++          <span className="sr-only">Rechercher une discussion</span>
++          <Search
++            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-foreground/50"
++            aria-hidden
++          />
++          <input
++            type="search"
++            value={query}
++            onChange={(e) => setQuery(e.target.value)}
++            placeholder="Rechercher"
++            autoComplete="off"
++            className="h-10 w-full rounded-full bg-chat-surface-raised pl-9 pr-4 text-sm text-foreground ring-1 ring-chat-divider placeholder:text-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
++          />
++        </label>
++      </div>
++
++      <nav aria-label="Canaux" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
++        {sections.length === 0 && (
++          <p role="status" className="px-3 py-6 text-center text-sm text-foreground/60">
++            Aucune discussion ne correspond à « {query.trim()} ».
++          </p>
++        )}
++
++        {sections.map(({ type, title, icon: Icon, items }) => (
++          <section key={type} aria-label={title} className="mb-2">
++            <h2 className="px-3 pb-1 pt-3 text-[0.68rem] font-semibold uppercase tracking-wider text-foreground/50">
++              {title}
++            </h2>
++            <ul className="flex flex-col gap-0.5">
++              {items.map((channel) => (
++                <li key={channel.id}>
++                  {/* Le Link pose aria-current="page" et data-status="active" sur le canal ouvert */}
++                  <Link
++                    to="/channels/$channelId"
++                    params={{ channelId: channel.id }}
++                    className={cn(
++                      "flex min-h-chat-touch items-center gap-3 rounded-xl px-2 py-2 text-foreground/85 transition-colors hover:bg-chat-row-hover",
++                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
++                      "data-[status=active]:bg-chat-row-active data-[status=active]:text-foreground",
++                    )}
++                  >
++                    {/* Pastille : initiale du canal, icône du type en surimpression */}
++                    <span
++                      aria-hidden
++                      className="relative grid size-11 shrink-0 place-items-center rounded-full bg-chat-row-active text-base font-semibold"
++                    >
++                      {getChannelLabel(channel).charAt(0).toUpperCase()}
++                      <span className="absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-chat-surface ring-1 ring-chat-divider">
++                        <Icon className="size-3 text-foreground/70" />
++                      </span>
++                    </span>
++                    <span className="flex min-w-0 flex-1 flex-col">
++                      <span className="truncate text-sm font-medium">{getChannelLabel(channel)}</span>
++                      <span className="truncate text-xs text-foreground/55">
++                        {(channel.type && CHANNEL_TYPE_FALLBACK[channel.type]) ?? "Canal"}
++                      </span>
++                    </span>
++                  </Link>
++                </li>
++              ))}
++            </ul>
++          </section>
++        ))}
++      </nav>
+     </div>
+   );
+ }
+diff --git a/apps/chat/src/components/account/AccountPage.tsx b/apps/chat/src/components/account/AccountPage.tsx
+new file mode 100644
+index 0000000..b29cdc0
+--- /dev/null
++++ b/apps/chat/src/components/account/AccountPage.tsx
+@@ -0,0 +1,159 @@
++//apps/chat/src/components/account/AccountPage.tsx
++import { useEffect, useState, type ReactNode } from "react";
++import { KeyRound, LogOut, ShieldAlert, Smartphone } from "lucide-react";
++import { getDeviceId, getDevicePublicKey, logout, useAuthUser } from "@attendancy/auth";
++import { UserIcon } from "@attendancy/ui";
++import { cn } from "@/lib/utils";
++
++// Écran Compte : qui je suis, quel appareil est-ce, comment mes messages sont signés, et la
++// sortie (déconnexion avec effacement des données locales). Il explique aussi le cas critique
++// « messages refusés pour signature invalide », même si la rotation de clé reste à faire.
++
++const CARD = "flex flex-col gap-3 rounded-2xl bg-chat-surface-raised p-4 ring-1 ring-chat-divider";
++
++function Field({ label, children }: { label: string; children: ReactNode }) {
++  return (
++    <div className="flex items-baseline justify-between gap-4 text-sm">
++      <dt className="shrink-0 text-foreground/60">{label}</dt>
++      <dd className="min-w-0 break-all text-right font-medium text-foreground">{children}</dd>
++    </div>
++  );
++}
++
++// Empreinte courte de la clé publique : de quoi comparer deux appareils sans afficher la clé entière
++const shorten = (value: string) => `${value.slice(0, 8)}…${value.slice(-4)}`;
++
++export function AccountPage() {
++  const user = useAuthUser();
++  const userId = user?.id;
++  const [fingerprint, setFingerprint] = useState<string | null>(null);
++  const [keyProblem, setKeyProblem] = useState(false);
++  const [leaving, setLeaving] = useState(false);
++  const [leaveError, setLeaveError] = useState<string | null>(null);
++
++  // La clé est lue (ou créée si elle manque, comme à la connexion) : le stockage local peut
++  // être indisponible, on le dit au lieu de l'ignorer.
++  useEffect(() => {
++    if (!userId) return;
++    let cancelled = false;
++    getDevicePublicKey(userId)
++      .then((key) => {
++        if (!cancelled) {
++          setFingerprint(shorten(key));
++          setKeyProblem(false);
++        }
++      })
++      .catch(() => {
++        if (!cancelled) setKeyProblem(true);
++      });
++    return () => {
++      cancelled = true;
++    };
++  }, [userId]);
++
++  async function signOut() {
++    setLeaving(true);
++    setLeaveError(null);
++    try {
++      await logout();
++    } catch (error) {
++      setLeaveError(error instanceof Error ? error.message : String(error));
++      setLeaving(false);
++    }
++  }
++
++  return (
++    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 p-4 md:p-6">
++      <section aria-labelledby="acc-profile" className={cn(CARD, "flex-row items-center gap-4")}>
++        <UserIcon
++          name={user?.name}
++          avatarUrl={user?.avatar_url}
++          updatedAt={user?.updated_at}
++          status={user?.status}
++          className="size-14 shrink-0 border border-border/40 bg-muted"
++        />
++        <div className="min-w-0">
++          <h2 id="acc-profile" className="truncate text-lg font-semibold text-foreground">
++            {user?.name ?? "Compte"}
++          </h2>
++          <p className="truncate text-sm text-foreground/60">{user?.organization?.name ?? ""}</p>
++        </div>
++      </section>
++
++      <section aria-labelledby="acc-device" className={CARD}>
++        <h2 id="acc-device" className="flex items-center gap-2 text-base font-semibold text-foreground">
++          <Smartphone className="size-4 text-foreground/70" aria-hidden />
++          Cet appareil
++        </h2>
++        <dl className="flex flex-col gap-1.5">
++          <Field label="Identifiant">{shorten(getDeviceId())}</Field>
++        </dl>
++      </section>
++
++      <section aria-labelledby="acc-key" className={CARD}>
++        <h2 id="acc-key" className="flex items-center gap-2 text-base font-semibold text-foreground">
++          <KeyRound className="size-4 text-foreground/70" aria-hidden />
++          Signature des messages
++        </h2>
++        <p className="text-sm text-foreground/70">
++          Chaque message est signé par une clé propre à vous sur cet appareil. C&apos;est la preuve que vous en
++          êtes l&apos;auteur quand il traverse un autre réseau.
++        </p>
++        <dl className="flex flex-col gap-1.5">
++          <Field label="Clé de signature">
++            {keyProblem ? "Indisponible" : fingerprint ? `Prête (${fingerprint})` : "Lecture…"}
++          </Field>
++        </dl>
++        {keyProblem && (
++          <p role="alert" className="text-sm text-destructive">
++            Le stockage de l&apos;appareil ne permet pas de lire la clé. Vos messages ne pourront pas être signés.
++          </p>
++        )}
++      </section>
++
++      {/* Cas critique : le serveur refuse les messages (SIGNATURE_INVALID). Expliqué ici, car il ne
++          se corrige pas depuis l'écran des messages. */}
++      <section aria-labelledby="acc-refused" className={CARD}>
++        <h2 id="acc-refused" className="flex items-center gap-2 text-base font-semibold text-foreground">
++          <ShieldAlert className="size-4 text-foreground/70" aria-hidden />
++          Messages refusés par le serveur
++        </h2>
++        <p className="text-sm text-foreground/70">
++          Si vos messages restent refusés pour « signature invalide », la clé de cet appareil ne correspond plus à
++          celle que le serveur connaît pour vous. Cela arrive quand les données de l&apos;application ont été
++          effacées : une nouvelle clé a été créée, mais le serveur garde l&apos;ancienne.
++        </p>
++        <p className="text-sm text-foreground/70">
++          Le remplacement de clé n&apos;est pas encore disponible : contactez l&apos;administrateur de votre
++          organisation pour qu&apos;il réinitialise l&apos;enregistrement de cet appareil. Les messages déjà
++          reçus restent lisibles.
++        </p>
++      </section>
++
++      <section aria-labelledby="acc-leave" className={CARD}>
++        <h2 id="acc-leave" className="text-base font-semibold text-foreground">
++          Déconnexion
++        </h2>
++        <p className="text-sm text-foreground/70">
++          Se déconnecter efface les données conservées sur cet appareil (conversations en cache). Si des messages
++          sont encore en attente d&apos;envoi, attendez le retour de la connexion avant de vous déconnecter : ils
++          risquent sinon de ne jamais partir.
++        </p>
++        {leaveError && (
++          <p role="alert" className="text-sm text-destructive">
++            Déconnexion impossible : {leaveError}
++          </p>
++        )}
++        <button
++          type="button"
++          disabled={leaving}
++          onClick={() => void signOut()}
++          className="inline-flex min-h-chat-touch items-center justify-center gap-2 self-start rounded-xl bg-destructive px-5 text-sm font-medium text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
++        >
++          <LogOut className="size-4" aria-hidden />
++          {leaving ? "Déconnexion…" : "Se déconnecter"}
++        </button>
++      </section>
++    </div>
++  );
++}
+diff --git a/apps/chat/src/components/network/ConnectivityBar.tsx b/apps/chat/src/components/network/ConnectivityBar.tsx
+new file mode 100644
+index 0000000..2cf9cc5
+--- /dev/null
++++ b/apps/chat/src/components/network/ConnectivityBar.tsx
+@@ -0,0 +1,40 @@
++//apps/chat/src/components/network/ConnectivityBar.tsx
++import { Link } from "@tanstack/react-router";
++import { ChevronRight, Radio, Wifi, WifiOff } from "lucide-react";
++import { cn } from "@/lib/utils";
++import { useConnectivity, type ConnectivityLevel } from "./useConnectivity";
++
++// Bande d'état sous l'en-tête : toujours visible, discrète quand tout va bien, plus marquée
++// quand l'utilisateur doit savoir qu'il n'est pas relié au serveur. Elle mène au panneau Réseau.
++// L'état est dit en toutes lettres et par une icône : jamais la couleur seule.
++const VIEW: Record<ConnectivityLevel, { icon: typeof Wifi; tone: string }> = {
++  online: { icon: Wifi, tone: "text-foreground/60" },
++  lan: { icon: Radio, tone: "bg-chat-row-active text-foreground" },
++  offline: { icon: WifiOff, tone: "bg-muted text-foreground" },
++};
++
++export function ConnectivityBar({ className }: { className?: string }) {
++  const { level, label, hint } = useConnectivity();
++  const { icon: Icon, tone } = VIEW[level];
++
++  return (
++    <Link
++      to="/local"
++      title={hint}
++      role="status"
++      aria-label={`${label}. ${hint} Ouvrir le panneau Réseau.`}
++      className={cn(
++        "group flex min-h-9 shrink-0 items-center gap-2 border-b border-chat-divider px-4 text-xs font-medium transition-colors",
++        "hover:bg-chat-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
++        tone,
++        className,
++      )}
++    >
++      <Icon className="size-3.5 shrink-0" aria-hidden />
++      <span className="flex-1 truncate">{label}</span>
++      {/* En ligne : rien à signaler, le détail reste à portée sans occuper de place */}
++      {level !== "online" && <span className="truncate font-normal text-foreground/70 max-sm:hidden">{hint}</span>}
++      <ChevronRight className="size-3.5 shrink-0 opacity-50 transition-transform group-hover:translate-x-0.5" aria-hidden />
++    </Link>
++  );
++}
+diff --git a/apps/chat/src/components/network/LayersSummary.tsx b/apps/chat/src/components/network/LayersSummary.tsx
+new file mode 100644
+index 0000000..ffb18d9
+--- /dev/null
++++ b/apps/chat/src/components/network/LayersSummary.tsx
+@@ -0,0 +1,68 @@
++//apps/chat/src/components/network/LayersSummary.tsx
++import type { ReactNode } from "react";
++import { Cable, Globe, Radio, Server } from "lucide-react";
++import { cn } from "@/lib/utils";
++import { useConnectivity } from "./useConnectivity";
++
++// Vue d'ensemble en tête du panneau Réseau : le niveau actuel, puis une ligne par couche
++// (Internet de l'application, serveur, salon local, pont). Chaque ligne dit son état en texte.
++function Row({
++  icon,
++  title,
++  value,
++  on,
++}: {
++  icon: ReactNode;
++  title: string;
++  value: string;
++  on: boolean;
++}) {
++  return (
++    <li className="flex items-center gap-3 py-2.5">
++      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-chat-row-hover text-foreground/70">{icon}</span>
++      <span className="min-w-0 flex-1 text-sm font-medium text-foreground">{title}</span>
++      <span className="flex items-center gap-2 text-sm text-foreground/70">
++        {/* Point plein = actif, point creux = inactif */}
++        <span aria-hidden className={cn("size-2 rounded-full border", on ? "border-primary bg-primary" : "border-foreground/50")} />
++        {value}
++      </span>
++    </li>
++  );
++}
++
++export function LayersSummary() {
++  const c = useConnectivity();
++
++  const bridgeValue = !c.bridge.enabled
++    ? "Désactivé"
++    : c.bridge.phase === "paused"
++      ? "En pause"
++      : c.bridge.phase === "active"
++        ? "Actif"
++        : "En attente";
++
++  const lanValue = !c.lanActive
++    ? "Aucun salon"
++    : c.lanRole === "host"
++      ? c.lanPeers === null
++        ? "Salon ouvert"
++        : c.lanPeers === 0
++          ? "Salon ouvert, personne encore"
++          : `Salon ouvert, ${c.lanPeers} appareil${c.lanPeers > 1 ? "s" : ""}`
++      : "Salon rejoint";
++
++  return (
++    <section aria-labelledby="net-summary" className="rounded-2xl bg-chat-surface-raised p-4 ring-1 ring-chat-divider">
++      <h2 id="net-summary" className="text-lg font-semibold text-foreground">
++        {c.label}
++      </h2>
++      <p className="mt-0.5 text-sm text-foreground/65">{c.hint}</p>
++      <ul className="mt-2 divide-y divide-chat-divider">
++        <Row icon={<Globe className="size-4" aria-hidden />} title="Internet de l'application" value={c.internetEnabled ? "Activé" : "Désactivé"} on={c.internetEnabled} />
++        <Row icon={<Server className="size-4" aria-hidden />} title="Serveur" value={c.serverReachable ? "Joignable" : "Injoignable"} on={c.serverReachable} />
++        <Row icon={<Radio className="size-4" aria-hidden />} title="Réseau local" value={lanValue} on={c.lanActive} />
++        <Row icon={<Cable className="size-4" aria-hidden />} title="Pont" value={bridgeValue} on={c.bridge.enabled && c.bridge.phase === "active"} />
++      </ul>
++    </section>
++  );
++}
+diff --git a/apps/chat/src/components/network/useConnectivity.ts b/apps/chat/src/components/network/useConnectivity.ts
+new file mode 100644
+index 0000000..6d54c51
+--- /dev/null
++++ b/apps/chat/src/components/network/useConnectivity.ts
+@@ -0,0 +1,79 @@
++//apps/chat/src/components/network/useConnectivity.ts
++import { useIsOffline } from "@attendancy/auth";
++import { useInternetEnabled } from "@attendancy/cache";
++import { useBridge } from "../../lan/useBridge";
++import { useLanSession, useRoomState } from "../../lan/useLan";
++
++// Résumé de la connectivité en trois niveaux lisibles, sans jargon. Il assemble les couches qui
++// existent séparément dans l'application :
++//   1. appareil et serveur (useIsOffline : appareil sans réseau, serveur injoignable, session périmée),
++//   2. interrupteur Internet (décision de l'utilisateur),
++//   3. salon local (session /lan ou relais d'une séance /local),
++//   4. pont (serveur <-> salon local).
++// Le détail technique reste dans le panneau Réseau ; ici, seulement ce qui oriente l'utilisateur.
++
++export type ConnectivityLevel = "online" | "lan" | "offline";
++
++export type ConnectivitySummary = {
++  level: ConnectivityLevel;
++  label: string;
++  // Phrase d'explication courte, affichée dans le panneau et en infobulle
++  hint: string;
++  internetEnabled: boolean;
++  // Le serveur est atteignable (faux si Internet est coupé par l'utilisateur ou injoignable)
++  serverReachable: boolean;
++  lanActive: boolean;
++  // Nombre d'appareils connectés au salon quand cet appareil l'héberge, sinon null
++  lanPeers: number | null;
++  lanRole: "host" | "guest" | null;
++  bridge: ReturnType<typeof useBridge>;
++};
++
++export function useConnectivity(): ConnectivitySummary {
++  const internetEnabled = useInternetEnabled();
++  // Inclut déjà l'interrupteur : onlineManager est aligné dessus (voir packages/cache/src/client.ts)
++  const offline = useIsOffline();
++  const session = useLanSession();
++  const room = useRoomState(session.room);
++  const bridge = useBridge();
++
++  // Le salon compte comme actif s'il est rejoint et connecté, ou si le relais d'une séance /local
++  // tourne (le pont n'est en phase « active » ou « en pause » que dans ce cas).
++  const lanActive =
++    (session.phase === "active" && room?.status === "connected") || bridge.phase !== "stopped";
++
++  const serverReachable = !offline;
++
++  let level: ConnectivityLevel;
++  let label: string;
++  let hint: string;
++  if (serverReachable) {
++    level = "online";
++    label = "En ligne";
++    hint = "Vos messages passent par le serveur.";
++  } else if (lanActive) {
++    level = "lan";
++    label = "Réseau local seul";
++    hint = internetEnabled
++      ? "Le serveur est injoignable. Vous échangez avec les appareils du réseau local."
++      : "Internet est désactivé. Vous échangez avec les appareils du réseau local.";
++  } else {
++    level = "offline";
++    label = "Hors ligne";
++    hint = internetEnabled
++      ? "Aucune connexion au serveur. Vos messages partiront dès son retour."
++      : "Internet est désactivé. Vos messages partiront dès sa réactivation.";
++  }
++
++  return {
++    level,
++    label,
++    hint,
++    internetEnabled,
++    serverReachable,
++    lanActive,
++    lanPeers: session.role === "host" ? (session.hosting?.peers ?? null) : null,
++    lanRole: session.role,
++    bridge,
++  };
++}
+diff --git a/apps/chat/src/components/shell/ScreenFrame.tsx b/apps/chat/src/components/shell/ScreenFrame.tsx
+new file mode 100644
+index 0000000..caf1e73
+--- /dev/null
++++ b/apps/chat/src/components/shell/ScreenFrame.tsx
+@@ -0,0 +1,52 @@
++//apps/chat/src/components/shell/ScreenFrame.tsx
++import type { ReactNode } from "react";
++import { Link } from "@tanstack/react-router";
++import { ChevronLeft } from "lucide-react";
++import { cn } from "@/lib/utils";
++
++// Cadre d'un écran plein format (Salon LAN, Réseau) : barre fixe avec retour, contenu qui défile.
++// Le cadre de l'application ne défile jamais : c'est ce conteneur qui porte le défilement.
++export function ScreenFrame({
++  title,
++  backTo = "/channels",
++  backLabel = "Discussions",
++  actions,
++  children,
++  className,
++  fill = false,
++}: {
++  title: string;
++  backTo?: string;
++  backLabel?: string;
++  actions?: ReactNode;
++  children: ReactNode;
++  className?: string;
++  // true : le contenu occupe toute la hauteur et gère son propre défilement (écran de conversation)
++  fill?: boolean;
++}) {
++  return (
++    <div className="flex min-h-0 flex-1 flex-col bg-chat-surface">
++      <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-chat-divider px-2 md:px-4">
++        <Link
++          to={backTo}
++          aria-label={`Retour : ${backLabel}`}
++          className="inline-flex min-h-chat-touch items-center gap-1 rounded-lg px-2 text-sm text-foreground/70 transition-colors hover:bg-chat-row-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
++        >
++          <ChevronLeft className="size-5" aria-hidden />
++          <span className="max-sm:sr-only">{backLabel}</span>
++        </Link>
++        <h1 className="min-w-0 flex-1 truncate text-base font-semibold text-foreground">{title}</h1>
++        {actions}
++      </header>
++      <div
++        className={cn(
++          "min-h-0 flex-1",
++          fill ? "flex flex-col" : "overflow-y-auto overscroll-contain",
++          className,
++        )}
++      >
++        {children}
++      </div>
++    </div>
++  );
++}
+diff --git a/apps/chat/src/components/shell/ShellHeader.tsx b/apps/chat/src/components/shell/ShellHeader.tsx
+new file mode 100644
+index 0000000..fcd29ba
+--- /dev/null
++++ b/apps/chat/src/components/shell/ShellHeader.tsx
+@@ -0,0 +1,40 @@
++//apps/chat/src/components/shell/ShellHeader.tsx
++import { useAuthUser } from "@attendancy/auth";
++import { ModeToggle, UserIcon } from "@attendancy/ui";
++import { cn } from "@/lib/utils";
++
++// En-tête du volet gauche : identité de l'utilisateur et thème. La déconnexion vit dans l'écran Compte (elle efface
++// les données locales, mieux vaut l'expliquer avant). Les réglages
++// d'appareil et de compte plus complets viendront avec l'écran Compte (étape 5).
++export function ShellHeader({ className }: { className?: string }) {
++  const user = useAuthUser();
++
++  return (
++    <header
++      className={cn(
++        "flex min-h-14 shrink-0 items-center gap-3 border-b border-chat-divider px-4",
++        className,
++      )}
++    >
++      <UserIcon
++        name={user?.name}
++        avatarUrl={user?.avatar_url}
++        updatedAt={user?.updated_at}
++        status={user?.status}
++        className="size-9 shrink-0 border border-border/40 bg-muted"
++      />
++
++      <div className="min-w-0 flex-1">
++        <h1 className="truncate text-base font-semibold leading-tight text-foreground">
++          Discussions
++        </h1>
++        {/* Nom de l'organisation : repère discret, sans jargon technique */}
++        <p className="truncate text-xs leading-tight text-foreground/60">
++          {user?.organization?.name ?? user?.name ?? "Attendancy Chat"}
++        </p>
++      </div>
++
++      <ModeToggle />
++    </header>
++  );
++}
+diff --git a/apps/chat/src/components/shell/ShellNav.tsx b/apps/chat/src/components/shell/ShellNav.tsx
+new file mode 100644
+index 0000000..65d55c5
+--- /dev/null
++++ b/apps/chat/src/components/shell/ShellNav.tsx
+@@ -0,0 +1,38 @@
++//apps/chat/src/components/shell/ShellNav.tsx
++import { Link } from "@tanstack/react-router";
++import { MessagesSquare, Radio, UserRound, Wifi } from "lucide-react";
++import { cn } from "@/lib/utils";
++
++// Quatre destinations, sans jargon. Le lien actif est porté par data-status (posé par le Link),
++// et aria-current="page" : l'état ne dépend pas de la couleur seule.
++const ITEMS = [
++  { to: "/channels", label: "Discussions", icon: MessagesSquare },
++  { to: "/lan", label: "Salon LAN", icon: Radio },
++  { to: "/local", label: "Réseau", icon: Wifi },
++  { to: "/account", label: "Compte", icon: UserRound },
++] as const;
++
++export function ShellNav({ className }: { className?: string }) {
++  return (
++    <nav
++      aria-label="Navigation principale"
++      className={cn("grid shrink-0 grid-cols-4 gap-1 border-t border-chat-divider p-1.5", className)}
++    >
++      {ITEMS.map(({ to, label, icon: Icon }) => (
++        <Link
++          key={to}
++          to={to}
++          className={cn(
++            "flex min-h-chat-touch flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-[0.7rem] font-medium leading-tight text-foreground/65",
++            "transition-colors hover:bg-chat-row-hover hover:text-foreground",
++            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
++            "data-[status=active]:bg-chat-row-active data-[status=active]:text-foreground",
++          )}
++        >
++          <Icon className="size-5" aria-hidden />
++          {label}
++        </Link>
++      ))}
++    </nav>
++  );
++}
+diff --git a/apps/chat/src/components/shell/index.ts b/apps/chat/src/components/shell/index.ts
+new file mode 100644
+index 0000000..9d5cc75
+--- /dev/null
++++ b/apps/chat/src/components/shell/index.ts
+@@ -0,0 +1,4 @@
++//apps/chat/src/components/shell/index.ts
++export { ShellHeader } from "./ShellHeader";
++export { ShellNav } from "./ShellNav";
++export { ScreenFrame } from "./ScreenFrame";
+diff --git a/apps/chat/src/components/ui/ToggleSwitch.tsx b/apps/chat/src/components/ui/ToggleSwitch.tsx
+new file mode 100644
+index 0000000..24dc775
+--- /dev/null
++++ b/apps/chat/src/components/ui/ToggleSwitch.tsx
+@@ -0,0 +1,46 @@
++//apps/chat/src/components/ui/ToggleSwitch.tsx
++import type { ReactNode } from "react";
++import { cn } from "@/lib/utils";
++
++// Interrupteur natif : une case à cocher avec le rôle « switch », habillée en CSS pur (états
++// portés par :checked via peer, aucun JavaScript de style). Clavier, lecteur d'écran et formulaires
++// fonctionnent comme pour n'importe quelle case.
++export function ToggleSwitch({
++  checked,
++  onChange,
++  label,
++  description,
++  className,
++}: {
++  checked: boolean;
++  onChange: (checked: boolean) => void;
++  label: ReactNode;
++  description?: ReactNode;
++  className?: string;
++}) {
++  return (
++    <label className={cn("flex min-h-chat-touch cursor-pointer items-center justify-between gap-4", className)}>
++      <span className="flex min-w-0 flex-col">
++        <span className="text-sm font-medium text-foreground">{label}</span>
++        {description && <span className="text-xs text-foreground/60">{description}</span>}
++      </span>
++      <span className="relative inline-flex shrink-0">
++        <input
++          type="checkbox"
++          role="switch"
++          checked={checked}
++          onChange={(e) => onChange(e.target.checked)}
++          className="peer sr-only"
++        />
++        <span
++          aria-hidden
++          className="h-7 w-12 rounded-full bg-foreground/25 transition-colors peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background"
++        />
++        <span
++          aria-hidden
++          className="absolute left-0.5 top-0.5 size-6 rounded-full bg-background shadow transition-transform peer-checked:translate-x-5"
++        />
++      </span>
++    </label>
++  );
++}
+diff --git a/apps/chat/src/index.css b/apps/chat/src/index.css
+index 1c92ff4..4b47598 100644
+--- a/apps/chat/src/index.css
++++ b/apps/chat/src/index.css
+@@ -11,13 +11,112 @@
+   --font-geist-sans:
+     system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+   --font-geist-mono: ui-monospace, SFMono-Regular, monospace;
++
++  /* ── Tokens du chat ─────────────────────────────────────────────────────────
++     Construits sur la palette du design system (jamais de couleur en dur) : un changement de
++     thème les suit tout seul. Unités documentées ici une fois :
++     - durées en millisecondes, via var(--chat-motion-*)
++     - hauteurs minimales tactiles en rem (2.75rem = 44 px, seuil d'accessibilité) */
++  --chat-bubble-own: color-mix(in oklab, var(--primary) 22%, var(--background));
++  --chat-bubble-own-foreground: var(--foreground);
++  --chat-bubble-other: var(--card);
++  --chat-bubble-other-foreground: var(--card-foreground);
++  --chat-surface: var(--background);
++  --chat-surface-raised: var(--card-elevated);
++  --chat-divider: color-mix(in oklab, var(--foreground) 10%, transparent);
++  --chat-row-hover: color-mix(in oklab, var(--foreground) 5%, transparent);
++  --chat-row-active: color-mix(in oklab, var(--primary) 16%, transparent);
++  --chat-touch-target: 2.75rem;
++  --chat-sidebar-width: 22rem;
++  --chat-motion-fast: 120ms;
++  --chat-motion-base: 220ms;
++}
++
++.dark {
++  --chat-bubble-own: color-mix(in oklab, var(--primary) 30%, var(--background));
++  --chat-row-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
++  --chat-row-active: color-mix(in oklab, var(--primary) 24%, transparent);
++}
++
++/* Exposition Tailwind : bg-chat-bubble-own, text-chat-bubble-own-foreground, etc. */
++@theme inline {
++  --color-chat-bubble-own: var(--chat-bubble-own);
++  --color-chat-bubble-own-foreground: var(--chat-bubble-own-foreground);
++  --color-chat-bubble-other: var(--chat-bubble-other);
++  --color-chat-bubble-other-foreground: var(--chat-bubble-other-foreground);
++  --color-chat-surface: var(--chat-surface);
++  --color-chat-surface-raised: var(--chat-surface-raised);
++  --color-chat-divider: var(--chat-divider);
++  --color-chat-row-hover: var(--chat-row-hover);
++  --color-chat-row-active: var(--chat-row-active);
++  --spacing-chat-touch: var(--chat-touch-target);
++}
++
++/* ── Cadre de l'application ───────────────────────────────────────────────────
++   Une application, pas une page : la fenêtre ne défile jamais, seuls les volets défilent.
++   dvh suit les barres d'URL et le clavier mobiles (100vh les ignore). La zone sûre est
++   appliquée par le cadre (.chat-frame) et non par le body : un padding sur le body, ajouté à
++   une hauteur de 100vh, faisait déborder la page. */
++html,
++body,
++#root {
++  height: 100%;
+ }
+ 
+-/* Respect des barres système Android/iOS (viewport-fit=cover actif dans index.html).
+-   Le fond s'étend en edge-to-edge mais le contenu reste dans la zone sûre. */
+ body {
++  overflow: hidden;
++  overscroll-behavior: none;
++  -webkit-tap-highlight-color: transparent;
++  text-rendering: optimizeLegibility;
++}
++
++.chat-frame {
++  height: 100dvh;
+   padding-top: env(safe-area-inset-top);
+   padding-bottom: env(safe-area-inset-bottom);
+   padding-left: env(safe-area-inset-left);
+   padding-right: env(safe-area-inset-right);
+ }
++
++/* Barres de défilement fines et discrètes, sans casser le défilement natif tactile */
++@media (hover: hover) {
++  * {
++    scrollbar-width: thin;
++    scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent;
++  }
++}
++
++/* Entrée d'un volet (liste → conversation sur mobile). Désactivée si l'utilisateur
++   demande moins de mouvement. */
++@keyframes chat-pane-in {
++  from {
++    opacity: 0;
++    transform: translateX(0.75rem);
++  }
++  to {
++    opacity: 1;
++    transform: none;
++  }
++}
++
++/* Mobile seulement : sur bureau les deux volets sont côte à côte, rien à animer.
++   (Écrit en CSS et non en utilitaire : une règle hors @layer l'emporte sur md:animate-none.) */
++@media (max-width: 767px) {
++  .chat-pane-in {
++    animation: chat-pane-in var(--chat-motion-base) ease-out both;
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .chat-pane-in {
++    animation: none;
++  }
++
++  *,
++  *::before,
++  *::after {
++    scroll-behavior: auto !important;
++    transition-duration: 0.01ms !important;
++    animation-duration: 0.01ms !important;
++  }
++}
+diff --git a/apps/chat/src/lan/BridgePanel.tsx b/apps/chat/src/lan/BridgePanel.tsx
+index 2665fa5..bdf865a 100644
+--- a/apps/chat/src/lan/BridgePanel.tsx
++++ b/apps/chat/src/lan/BridgePanel.tsx
+@@ -1,12 +1,13 @@
+ //apps/chat/src/lan/BridgePanel.tsx
+-import { card, typography } from '@attendancy/ui/styles'
+-import { cn } from '@/lib/utils'
++import type { ReactNode } from 'react'
++import { ArrowDown, ArrowUp, Cable } from 'lucide-react'
+ import { setBridgeEnabled } from './bridge'
+ import { useBridge } from './useBridge'
++import { ToggleSwitch } from '../components/ui/ToggleSwitch'
+ 
+ // Pont entre réseaux : relie le salon local de la séance au serveur central, dans les deux sens.
+ // Interrupteur propre au pont (Internet reste coupé par InternetSwitch, qui met le pont en pause).
+-// Contrôle natif : une case à cocher avec le rôle « switch ».
++// Contrôle natif : une case à cocher avec le rôle « switch » (ToggleSwitch).
+ 
+ // Volume en octets, affiché en o, Ko ou Mo
+ const formatVolume = (volume: number) =>
+@@ -16,9 +17,34 @@ const formatVolume = (volume: number) =>
+       ? `${(volume / 1024).toFixed(1)} Ko`
+       : `${(volume / 1024 / 1024).toFixed(1)} Mo`
+ 
++// Une tuile de chiffres : sens du transfert, volume, puis le détail en une ligne
++function Tile({
++  icon,
++  title,
++  volume,
++  children,
++}: {
++  icon: ReactNode
++  title: string
++  volume: number
++  children: ReactNode
++}) {
++  return (
++    <div className="rounded-xl bg-chat-row-hover p-3">
++      <p className="flex items-center gap-1.5 text-xs font-medium text-foreground/65">
++        {icon}
++        {title}
++      </p>
++      <p className="mt-1 text-xl font-semibold text-foreground">{formatVolume(volume)}</p>
++      <div className="mt-1 text-xs text-foreground/65">{children}</div>
++    </div>
++  )
++}
++
+ export function BridgePanel() {
+   const { enabled, phase, down, up } = useBridge()
+ 
++  // Le libellé garde la raison d'un arrêt : Internet coupé, ou aucune séance locale ouverte
+   const status = !enabled
+     ? 'désactivé'
+     : phase === 'paused'
+@@ -28,36 +54,48 @@ export function BridgePanel() {
+         : "en attente d'une séance locale ouverte"
+ 
+   return (
+-    <section aria-labelledby="lan-bridge" className={cn(card.soft, 'flex flex-col gap-2')}>
+-      <h2 id="lan-bridge" className={typography.h6}>
++    <section
++      aria-labelledby="lan-bridge"
++      className="flex flex-col gap-3 rounded-2xl bg-chat-surface-raised p-4 ring-1 ring-chat-divider"
++    >
++      <h2 id="lan-bridge" className="flex items-center gap-2 text-base font-semibold text-foreground">
++        <Cable className="size-4 text-foreground/70" aria-hidden />
+         Pont vers le serveur
+       </h2>
+-      <label className="flex items-center gap-3">
+-        <input
+-          type="checkbox"
+-          role="switch"
+-          checked={enabled}
+-          onChange={(e) => setBridgeEnabled(e.target.checked)}
+-          className="size-4"
+-        />
+-        <span className={cn(typography.small, 'font-medium')}>Pont : {status}</span>
+-      </label>
+-      <p className={cn(typography.xsmall, 'text-foreground/70')}>
++      <ToggleSwitch checked={enabled} onChange={setBridgeEnabled} label={`Pont : ${status}`} />
++      <p className="text-sm text-foreground/70">
+         Le pont recopie dans la séance locale les messages du serveur, et sur le serveur les messages signés reçus
+         du réseau local. Il consomme des données Internet.
+       </p>
+-      <p className={cn(typography.xsmall, 'text-foreground/70')}>
+-        Reçu du serveur : {down.posted} nouveau(x) sur {down.fetched} lu(s) ({formatVolume(down.volume)}).
+-      </p>
+-      <p className={cn(typography.xsmall, 'text-foreground/70')}>
+-        Envoyé au serveur : {up.done} enregistré(s) sur {up.sent} envoi(s), {up.queued} en attente (
+-        {formatVolume(up.volume)}).
+-        {up.skipped > 0 ? ` ${up.skipped} message(s) non signé(s) non transmis.` : ''}
+-        {up.dropped > 0 ? ` ${up.dropped} refusé(s) par le serveur.` : ''}
+-        {up.evicted > 0 ? ` ${up.evicted} perdu(s) (file pleine).` : ''}
+-      </p>
++
++      {/* Volumes de la séance du pont (remis à zéro à chaque démarrage) */}
++      <div className="grid grid-cols-2 gap-2">
++        <Tile icon={<ArrowDown className="size-3.5" aria-hidden />} title="Reçu du serveur" volume={down.volume}>
++          {down.posted} nouveau(x) sur {down.fetched} lu(s)
++        </Tile>
++        <Tile icon={<ArrowUp className="size-3.5" aria-hidden />} title="Envoyé au serveur" volume={up.volume}>
++          {up.done} enregistré(s) sur {up.sent} envoi(s)
++        </Tile>
++      </div>
++
++      {/* File montante : ce qui attend, et ce qui n'est pas parti (jamais silencieux) */}
++      <ul className="flex flex-col gap-1 text-sm text-foreground/75">
++        <li>{up.queued} message(s) en attente d&apos;envoi</li>
++        {up.skipped > 0 && <li>{up.skipped} message(s) non signé(s) non transmis</li>}
++        {up.dropped > 0 && (
++          <li role="alert" className="font-medium text-destructive">
++            {up.dropped} message(s) refusé(s) par le serveur
++          </li>
++        )}
++        {up.evicted > 0 && (
++          <li role="alert" className="font-medium text-destructive">
++            {up.evicted} message(s) perdu(s) (file pleine)
++          </li>
++        )}
++      </ul>
++
+       {down.problem || up.problem ? (
+-        <p className={cn(typography.xsmall, 'text-foreground/70')} role="status">
++        <p className="rounded-xl bg-chat-row-active px-3 py-2 text-sm text-foreground" role="status">
+           {down.problem ? `Lecture : ${down.problem}. ` : ''}
+           {up.problem ? `Envoi : ${up.problem}.` : ''}
+         </p>
+diff --git a/apps/chat/src/lan/InternetSwitch.tsx b/apps/chat/src/lan/InternetSwitch.tsx
+index afba24d..c948b99 100644
+--- a/apps/chat/src/lan/InternetSwitch.tsx
++++ b/apps/chat/src/lan/InternetSwitch.tsx
+@@ -1,36 +1,33 @@
+ //apps\chat\src\lan\InternetSwitch.tsx
++import { Globe } from 'lucide-react'
+ import { setInternetEnabled, useInternetEnabled } from '@attendancy/cache'
+-import { card, typography } from '@attendancy/ui/styles'
+-import { cn } from '@/lib/utils'
++import { ToggleSwitch } from '../components/ui/ToggleSwitch'
+ 
+ // Interrupteur Internet : coupe les requêtes de l'application (serveur, Supabase, temps réel),
+-// pas le réseau local. Contrôle natif : une case à cocher avec le rôle « switch ».
++// pas le réseau local. Contrôle natif : une case à cocher avec le rôle « switch » (ToggleSwitch).
+ export function InternetSwitch() {
+   const enabled = useInternetEnabled()
+ 
+   return (
+-    <section aria-labelledby="lan-internet" className={cn(card.soft, 'flex flex-col gap-2')}>
+-      <h2 id="lan-internet" className={typography.h6}>
++    <section
++      aria-labelledby="lan-internet"
++      className="flex flex-col gap-3 rounded-2xl bg-chat-surface-raised p-4 ring-1 ring-chat-divider"
++    >
++      <h2 id="lan-internet" className="flex items-center gap-2 text-base font-semibold text-foreground">
++        <Globe className="size-4 text-foreground/70" aria-hidden />
+         Internet
+       </h2>
+-      <label className="flex items-center gap-3">
+-        <input
+-          type="checkbox"
+-          role="switch"
+-          checked={enabled}
+-          onChange={(e) => setInternetEnabled(e.target.checked)}
+-          className="size-4"
+-        />
+-        <span className={cn(typography.small, 'font-medium')}>
+-          Utiliser Internet : {enabled ? 'activé' : 'désactivé'}
+-        </span>
+-      </label>
+-      <p className={cn(typography.xsmall, 'text-foreground/70')}>
++      <ToggleSwitch
++        checked={enabled}
++        onChange={setInternetEnabled}
++        label={`Utiliser Internet : ${enabled ? 'activé' : 'désactivé'}`}
++      />
++      <p className="text-sm text-foreground/70">
+         {enabled
+           ? "L'application échange avec le serveur comme d'habitude."
+           : "Mode hors ligne : l'application n'envoie plus aucune requête au serveur. Le chat en ligne garde ses messages en attente et les envoie au retour d'Internet. Le salon local n'est pas concerné."}
+       </p>
+-      <p className={cn(typography.xsmall, 'text-foreground/60')}>
++      <p className="text-xs text-foreground/55">
+         Cet interrupteur coupe l&apos;application, pas l&apos;appareil : le système ou une autre application peuvent
+         encore utiliser Internet.
+       </p>
+diff --git a/apps/chat/src/lan/LanInspector.tsx b/apps/chat/src/lan/LanInspector.tsx
+index a33df0a..f10404c 100644
+--- a/apps/chat/src/lan/LanInspector.tsx
++++ b/apps/chat/src/lan/LanInspector.tsx
+@@ -1,7 +1,5 @@
+ //apps\chat\src\lan\LanInspector.tsx
+ import type { LanRoomState } from '@attendancy/chat'
+-import { card, typography } from '@attendancy/ui/styles'
+-import { cn } from '@/lib/utils'
+ import { describeEvent, formatLatency, formatTime } from './format'
+ import type { LanSessionState } from './session'
+ 
+@@ -20,7 +18,7 @@ function Row({ label, value }: { label: string; value: string }) {
+ export function LanInspector({ session, room }: { session: LanSessionState; room: LanRoomState | null }) {
+   if (!room || !session.role) {
+     return (
+-      <aside aria-label="Inspecteur" className={cn(card.soft, typography.small, 'text-foreground/60')}>
++      <aside aria-label="Inspecteur" className="rounded-2xl bg-chat-surface-raised p-4 text-sm text-foreground/60 ring-1 ring-chat-divider">
+         Ouvrez ou rejoignez un salon pour voir ce qui se passe.
+       </aside>
+     )
+@@ -43,11 +41,11 @@ export function LanInspector({ session, room }: { session: LanSessionState; room
+ 
+   return (
+     <aside aria-label="Inspecteur" className="flex flex-col gap-4">
+-      <section aria-labelledby="lan-inspect-state" className={cn(card.soft, 'flex flex-col gap-2')}>
+-        <h2 id="lan-inspect-state" className={typography.h6}>
++      <section aria-labelledby="lan-inspect-state" className="flex flex-col gap-2 rounded-2xl bg-chat-surface-raised p-4 ring-1 ring-chat-divider">
++        <h2 id="lan-inspect-state" className="text-base font-semibold text-foreground">
+           Connexion
+         </h2>
+-        <dl className={cn(typography.small, 'flex flex-col gap-1')}>
++        <dl className="flex flex-col gap-1 text-sm">
+           <Row label="Rôle" value={session.role === 'host' ? 'Hôte' : 'Invité'} />
+           <Row label="Transport" value={session.role === 'host' ? 'local (même appareil)' : 'réseau (WebSocket)'} />
+           <Row label="Adresse" value={address} />
+@@ -59,11 +57,11 @@ export function LanInspector({ session, room }: { session: LanSessionState; room
+         </dl>
+       </section>
+ 
+-      <section aria-labelledby="lan-inspect-counts" className={cn(card.soft, 'flex flex-col gap-2')}>
+-        <h2 id="lan-inspect-counts" className={typography.h6}>
++      <section aria-labelledby="lan-inspect-counts" className="flex flex-col gap-2 rounded-2xl bg-chat-surface-raised p-4 ring-1 ring-chat-divider">
++        <h2 id="lan-inspect-counts" className="text-base font-semibold text-foreground">
+           Messages
+         </h2>
+-        <dl className={cn(typography.small, 'flex flex-col gap-1')}>
++        <dl className="flex flex-col gap-1 text-sm">
+           <Row label="Envoyés (confirmés)" value={String(stats.sent)} />
+           <Row label="Reçus" value={String(stats.received)} />
+           <Row label="Refusés" value={String(stats.failed)} />
+@@ -72,12 +70,12 @@ export function LanInspector({ session, room }: { session: LanSessionState; room
+         </dl>
+       </section>
+ 
+-      <details open className={cn(card.soft, 'flex flex-col gap-2')}>
+-        <summary className={cn(typography.h6, 'cursor-pointer')}>Journal</summary>
++      <details open className="flex flex-col gap-2 rounded-2xl bg-chat-surface-raised p-4 ring-1 ring-chat-divider">
++        <summary className="cursor-pointer text-base font-semibold text-foreground">Journal</summary>
+         {room.journal.length === 0 ? (
+-          <p className={cn(typography.xsmall, 'text-foreground/60')}>Rien pour l&apos;instant.</p>
++          <p className="text-xs text-foreground/60">Rien pour l&apos;instant.</p>
+         ) : (
+-          <ol className={cn(typography.xsmall, 'flex max-h-72 flex-col gap-1 overflow-y-auto')}>
++          <ol className="flex max-h-72 flex-col gap-1 overflow-y-auto text-xs">
+             {[...room.journal].reverse().map((entry, i) => {
+               const line = describeEvent(entry.event)
+               return (
+diff --git a/apps/chat/src/lan/LanPage.tsx b/apps/chat/src/lan/LanPage.tsx
+index bb5fb2c..403b9d1 100644
+--- a/apps/chat/src/lan/LanPage.tsx
++++ b/apps/chat/src/lan/LanPage.tsx
+@@ -1,8 +1,9 @@
+ //apps\chat\src\lan\LanPage.tsx
+ import { useEffect, useState, type FormEvent } from 'react'
++import { Radio, Search, Send, SlidersHorizontal, Users, X } from 'lucide-react'
+ import { useAuthUser } from '@attendancy/auth'
+ import { describeLan } from '@attendancy/ui'
+-import { button, card, typography } from '@attendancy/ui/styles'
++import { chat } from '@attendancy/ui/styles/ui/chat'
+ import { cn } from '@/lib/utils'
+ import { ROOM_PORT } from './constants'
+ import type { DiscoveryState } from './discovery-controller'
+@@ -13,14 +14,22 @@ import { HOSTING_NOTE_TEXT, type HostingNote } from './lan-capabilities'
+ import { LocalNetworkNotice } from './LocalNetworkNotice'
+ import { initialName, readLastAddress, resolveIdentity } from './local-prefs'
+ import { tauriKeepAliveStatus, tauriOpenBatterySettings, type KeepAliveStatus } from '../native/keepalive'
++import { RoomQr } from './RoomQr'
+ import { lanSession, type LanSessionState } from './session'
+ import { useLanSession, useRoomState } from './useLan'
+ 
+ // Page /lan : le salon LAN seul, sans le chat en ligne. Hors du layout `_app` : ni
+ // ChatSyncProvider, ni liste de canaux, ni outbox. Elle ne demande aucune session.
++// Deux états visuels : réglage (héberger, rejoindre) tant que rien n'est ouvert, puis
++// conversation plein format avec un panneau « Détails » (inviter, Internet, inspecteur).
+ 
+ const FIELD =
+-  'h-9 w-full rounded-md border border-foreground/20 bg-background px-3 text-sm disabled:opacity-60'
++  'h-11 w-full rounded-xl bg-chat-surface-raised px-3 text-sm text-foreground ring-1 ring-chat-divider placeholder:text-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60'
++const BUTTON_PRIMARY =
++  'inline-flex min-h-chat-touch items-center justify-center rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground transition-all hover:shadow-[0_0_0_3px_var(--color-fill-subtle)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
++const BUTTON_SECONDARY =
++  'inline-flex min-h-chat-touch items-center justify-center self-start rounded-xl bg-chat-row-hover px-4 text-sm font-medium text-foreground transition-colors hover:bg-chat-row-active disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
++const CARD = 'flex flex-col gap-3 rounded-2xl bg-chat-surface-raised p-4 ring-1 ring-chat-divider'
+ 
+ export function LanPage() {
+   const user = useAuthUser()
+@@ -31,6 +40,7 @@ export function LanPage() {
+   const accountName = user && 'name' in user ? ((user as { name?: string | null }).name ?? null) : null
+   const [name, setName] = useState(() => initialName(accountName))
+   const [address, setAddress] = useState(() => readLastAddress() ?? '')
++  const [showDetails, setShowDetails] = useState(false)
+ 
+   // Reprise : relais du salon resté ouvert (rechargement), ou séance /local qui l'occupe
+   useEffect(() => {
+@@ -49,53 +59,94 @@ export function LanPage() {
+     return () => lanSession.stopDiscovery()
+   }, [phase, canDiscover])
+ 
++  const active = phase === 'active'
++  const isHost = active && session.role === 'host'
++
++  // L'hôte qui vient d'ouvrir le salon a besoin de l'adresse tout de suite : on ouvre les détails
++  useEffect(() => {
++    if (isHost) setShowDetails(true)
++  }, [isHost])
++  // Salon fermé : le panneau n'a plus d'objet
++  useEffect(() => {
++    if (!active) setShowDetails(false)
++  }, [active])
++
+   const view = describeLan(room?.status ?? 'idle', room?.failure ?? null)
+ 
+   return (
+-    <div className="mx-auto grid w-full max-w-5xl gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+-      <div className="flex min-w-0 flex-col gap-4">
+-        <div className="flex items-center justify-between gap-3">
+-          <h1 className={typography.h5}>Réseau local</h1>
+-          <p role="status" className={cn(typography.small, 'flex items-center gap-2 font-medium')}>
+-            <span
+-              aria-hidden
+-              className={cn(
+-                'inline-block size-2.5 shrink-0 rounded-full border-2',
+-                view.tone === 'on' && 'border-primary bg-primary',
+-                view.tone === 'wait' && 'border-dashed border-foreground/60',
+-                view.tone === 'error' && 'border-destructive bg-destructive',
+-                view.tone === 'off' && 'border-foreground/60',
+-              )}
+-            />
+-            {view.label}
+-          </p>
+-        </div>
+-        {view.detail && (
+-          <p role="alert" className={cn(typography.small, 'text-destructive')}>
+-            {view.detail}
+-          </p>
++    <div className="relative flex min-h-0 flex-1 flex-col">
++      {/* Bandeau d'état du salon : toujours là, dit l'état en texte et par un point */}
++      <div className="flex min-h-12 shrink-0 items-center gap-3 border-b border-chat-divider px-4">
++        <p role="status" className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium text-foreground">
++          <span
++            aria-hidden
++            className={cn(
++              'inline-block size-2.5 shrink-0 rounded-full border-2',
++              view.tone === 'on' && 'border-primary bg-primary',
++              view.tone === 'wait' && 'border-dashed border-foreground/60',
++              view.tone === 'error' && 'border-destructive bg-destructive',
++              view.tone === 'off' && 'border-foreground/60',
++            )}
++          />
++          <span className="truncate">{view.label}</span>
++        </p>
++        {active && (
++          <>
++            <button
++              type="button"
++              onClick={() => setShowDetails((v) => !v)}
++              aria-pressed={showDetails}
++              className={cn(chat.textButton, 'inline-flex items-center gap-1.5 text-sm', showDetails && 'bg-chat-row-active text-foreground')}
++            >
++              <SlidersHorizontal className="size-4" aria-hidden />
++              Détails
++            </button>
++            <button type="button" onClick={() => void lanSession.leave()} className={cn(chat.textButton, 'text-sm')}>
++              {session.role === 'host' ? 'Fermer le salon' : 'Quitter'}
++            </button>
++          </>
+         )}
+-
+-        <InternetSwitch />
+-
+-        <Controls
+-          session={session}
+-          name={name}
+-          onName={setName}
+-          address={address}
+-          onAddress={setAddress}
+-        />
+-
+-        <LanTimeline messages={room?.messages ?? []} onRetry={(id) => void lanSession.retry(id)} />
+-        <Composer disabled={!session.room} />
+       </div>
++      {view.detail && (
++        <p role="alert" className="border-b border-chat-divider bg-chat-row-active px-4 py-2 text-sm text-destructive">
++          {view.detail}
++        </p>
++      )}
+ 
+-      <LanInspector session={session} room={room} />
++      {active ? (
++        <div className="flex min-h-0 flex-1">
++          <div className="flex min-w-0 flex-1 flex-col">
++            <LanTimeline messages={room?.messages ?? []} onRetry={(id) => void lanSession.retry(id)} />
++            <Composer disabled={!session.room} />
++          </div>
++          {showDetails && (
++            <aside
++              aria-label="Détails du salon"
++              className="flex flex-col gap-4 overflow-y-auto bg-chat-surface p-4 max-lg:absolute max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-12 max-lg:z-20 lg:w-80 lg:shrink-0 lg:border-l lg:border-chat-divider"
++            >
++              <button
++                type="button"
++                onClick={() => setShowDetails(false)}
++                aria-label="Fermer les détails"
++                className={cn(chat.iconButton, 'self-end lg:hidden')}
++              >
++                <X className="size-4" aria-hidden />
++              </button>
++              <Invite session={session} />
++              <InternetSwitch />
++              <LanInspector session={session} room={room} />
++            </aside>
++          )}
++        </div>
++      ) : (
++        <Setup session={session} name={name} onName={setName} address={address} onAddress={setAddress} />
++      )}
+     </div>
+   )
+ }
+ 
+-function Controls({
++// Réglage : rien n'est ouvert. Héberger, rejoindre un salon trouvé, ou saisir une adresse.
++function Setup({
+   session,
+   name,
+   onName,
+@@ -108,9 +159,8 @@ function Controls({
+   address: string
+   onAddress: (address: string) => void
+ }) {
+-  const active = session.phase === 'active'
+   const busy = session.phase === 'starting'
+-  const { canHost, canDiscover, hostingNote } = session.capabilities
++  const { canHost, canDiscover } = session.capabilities
+ 
+   function join(e: FormEvent) {
+     e.preventDefault()
+@@ -118,120 +168,130 @@ function Controls({
+   }
+ 
+   return (
+-    <section aria-labelledby="lan-config" className={cn(card.soft, 'flex flex-col gap-4')}>
+-      <h2 id="lan-config" className={typography.h6}>
+-        Configuration
+-      </h2>
+-
+-      <label className="flex flex-col gap-1">
+-        <span className={cn(typography.small, 'font-medium')}>Nom affiché</span>
+-        <input
+-          value={name}
+-          onChange={(e) => onName(e.target.value)}
+-          disabled={active || busy}
+-          maxLength={100}
+-          className={FIELD}
+-        />
+-        <span className={cn(typography.xsmall, 'text-foreground/60')}>
+-          Déclaré par cet appareil : les autres ne peuvent pas le vérifier. Les appareils du réseau le voient
+-          aussi dans l&apos;annonce du salon.
+-        </span>
+-      </label>
+-
+-      {!active && (
+-        <>
++    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
++      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 p-4 md:p-6">
++        <section aria-labelledby="lan-config" className={CARD}>
++          <h2 id="lan-config" className="text-base font-semibold text-foreground">
++            Votre nom dans le salon
++          </h2>
++          <label className="flex flex-col gap-1.5">
++            <span className="sr-only">Nom affiché</span>
++            <input value={name} onChange={(e) => onName(e.target.value)} disabled={busy} maxLength={100} className={FIELD} />
++            <span className="text-xs text-foreground/60">
++              Déclaré par cet appareil : les autres ne peuvent pas le vérifier. Les appareils du réseau le voient
++              aussi dans l&apos;annonce du salon.
++            </span>
++          </label>
+           <LocalNetworkNotice />
+-          {canHost && (
+-            <div className="flex flex-col gap-2">
+-              <h3 className={cn(typography.small, 'font-medium')}>Héberger le salon</h3>
+-              {session.foreignRelay ? (
+-                <>
+-                  <p className={cn(typography.small, 'text-foreground/70')}>
+-                    Une séance ouverte depuis la page Local occupe le relais de cette application. Fermez-la pour
+-                    ouvrir le salon.
+-                  </p>
+-                  <button
+-                    type="button"
+-                    onClick={() => void lanSession.closeForeignRelay()}
+-                    className={cn(button.secondary, 'self-start')}
+-                  >
+-                    Fermer la séance Local
+-                  </button>
+-                </>
+-              ) : (
++        </section>
++
++        {canHost && (
++          <section aria-labelledby="lan-host" className={CARD}>
++            <h2 id="lan-host" className="flex items-center gap-2 text-base font-semibold text-foreground">
++              <Radio className="size-4 text-foreground/70" aria-hidden />
++              Héberger le salon
++            </h2>
++            {session.foreignRelay ? (
++              <>
++                <p className="text-sm text-foreground/70">
++                  Une séance ouverte depuis la page Réseau occupe le relais de cette application. Fermez-la pour
++                  ouvrir le salon.
++                </p>
++                <button type="button" onClick={() => void lanSession.closeForeignRelay()} className={BUTTON_SECONDARY}>
++                  Fermer la séance Réseau
++                </button>
++              </>
++            ) : (
++              <>
++                <p className="text-sm text-foreground/70">
++                  Ouvrez un salon sur ce réseau : les autres appareils le verront dans leur liste.
++                </p>
+                 <button
+                   type="button"
+                   disabled={busy}
+                   onClick={() => void lanSession.host(resolveIdentity(name))}
+-                  className={cn(button.primary, 'self-start')}
++                  className={cn(BUTTON_PRIMARY, 'self-start')}
+                 >
+                   {busy ? 'Ouverture…' : 'Ouvrir le salon'}
+                 </button>
+-              )}
+-            </div>
+-          )}
++              </>
++            )}
++          </section>
++        )}
++
++        {canDiscover && (
++          <FoundRooms
++            discovery={session.discovery}
++            disabled={busy}
++            onJoin={(host, port) => lanSession.join(resolveIdentity(name), `${host}:${port}`)}
++          />
++        )}
+ 
+-          {canDiscover && (
+-            <FoundRooms
+-              discovery={session.discovery}
+-              disabled={busy}
+-              onJoin={(host, port) => lanSession.join(resolveIdentity(name), `${host}:${port}`)}
++        <form onSubmit={join} className={CARD}>
++          <h2 className="text-base font-semibold text-foreground">Rejoindre par adresse</h2>
++          <label className="flex flex-col gap-1.5">
++            <span className="text-xs text-foreground/60">Adresse de l&apos;hôte (affichée sur son écran)</span>
++            <input
++              value={address}
++              onChange={(e) => onAddress(e.target.value)}
++              placeholder={`192.168.1.20:${ROOM_PORT}`}
++              inputMode="decimal"
++              autoComplete="off"
++              className={FIELD}
+             />
+-          )}
++          </label>
++          <button type="submit" disabled={busy || !address.trim()} className={cn(BUTTON_PRIMARY, 'self-start')}>
++            Rejoindre
++          </button>
++        </form>
+ 
+-          <form onSubmit={join} className="flex flex-col gap-2">
+-            <h3 className={cn(typography.small, 'font-medium')}>Rejoindre par adresse</h3>
+-            <label className="flex flex-col gap-1">
+-              <span className={cn(typography.xsmall, 'text-foreground/60')}>
+-                Adresse de l&apos;hôte (affichée sur son écran)
+-              </span>
+-              <input
+-                value={address}
+-                onChange={(e) => onAddress(e.target.value)}
+-                placeholder={`192.168.1.20:${ROOM_PORT}`}
+-                inputMode="decimal"
+-                autoComplete="off"
+-                className={FIELD}
+-              />
+-            </label>
+-            <button type="submit" disabled={busy || !address.trim()} className={cn(button.primary, 'self-start')}>
+-              Rejoindre
+-            </button>
+-          </form>
+-        </>
+-      )}
++        {session.problem && (
++          <p role="alert" className="rounded-xl bg-chat-row-active px-4 py-3 text-sm text-destructive">
++            {session.problem.message}
++          </p>
++        )}
++      </div>
++    </div>
++  )
++}
+ 
+-      {active && (
+-        <div className="flex flex-col gap-2">
+-          {session.role === 'host' && session.hosting ? (
+-            <>
+-              <p className={cn(typography.small, 'text-foreground/70')}>
+-                Salon ouvert et annoncé sur le réseau : les autres appareils le voient dans leur liste. Sinon, ils
+-                saisissent l&apos;une de ces adresses :
+-              </p>
+-              <ul className={cn(typography.small, 'flex flex-col gap-1 font-mono')}>
+-                {session.hosting.addresses.map((a) => (
+-                  <li key={a} className="select-all">
+-                    {a}:{session.hosting?.port}
+-                  </li>
+-                ))}
+-              </ul>
+-              <HostingNoteSection note={hostingNote} />
+-            </>
+-          ) : (
+-            <p className={cn(typography.small, 'text-foreground/70')}>Salon rejoint : {session.target}</p>
+-          )}
+-          <button type="button" onClick={() => void lanSession.leave()} className={cn(button.secondary, 'self-start')}>
+-            {session.role === 'host' ? 'Fermer le salon' : 'Quitter'}
+-          </button>
+-        </div>
+-      )}
++// Hôte : adresses à communiquer, QR de la meilleure adresse, consigne de la plateforme.
++// Invité : le salon rejoint. Affiché dans le panneau Détails.
++function Invite({ session }: { session: LanSessionState }) {
++  const { hostingNote } = session.capabilities
+ 
+-      {session.problem && (
+-        <p role="alert" className={cn(typography.small, 'text-destructive')}>
+-          {session.problem.message}
+-        </p>
+-      )}
++  if (session.role !== 'host' || !session.hosting) {
++    return (
++      <section className={CARD}>
++        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
++          <Users className="size-4 text-foreground/70" aria-hidden />
++          Salon rejoint
++        </h2>
++        <p className="text-sm text-foreground/70">{session.target}</p>
++      </section>
++    )
++  }
++
++  const best = `${session.hosting.addresses[0] ?? ''}:${session.hosting.port}`
++  return (
++    <section aria-labelledby="lan-invite" className={CARD}>
++      <h2 id="lan-invite" className="flex items-center gap-2 text-base font-semibold text-foreground">
++        <Users className="size-4 text-foreground/70" aria-hidden />
++        Inviter des appareils
++      </h2>
++      <p className="text-sm text-foreground/70">
++        Salon ouvert et annoncé sur le réseau : les autres appareils le voient dans leur liste. Sinon, ils saisissent
++        l&apos;une de ces adresses :
++      </p>
++      <ul className="flex flex-col gap-1 font-mono text-sm">
++        {session.hosting.addresses.map((a) => (
++          <li key={a} className="select-all">
++            {a}:{session.hosting?.port}
++          </li>
++        ))}
++      </ul>
++      {session.hosting.addresses[0] && <RoomQr value={best} />}
++      <HostingNoteSection note={hostingNote} />
+     </section>
+   )
+ }
+@@ -248,17 +308,20 @@ function FoundRooms({
+   onJoin: (host: string, port: number) => void
+ }) {
+   return (
+-    <div className="flex flex-col gap-2">
+-      <h3 className={cn(typography.small, 'font-medium')}>Salons trouvés sur le réseau</h3>
++    <section aria-labelledby="lan-found" className={CARD}>
++      <h2 id="lan-found" className="flex items-center gap-2 text-base font-semibold text-foreground">
++        <Search className="size-4 text-foreground/70" aria-hidden />
++        Salons trouvés sur le réseau
++      </h2>
+ 
+       {discovery.problem && (
+-        <p role="alert" className={cn(typography.small, 'text-destructive')}>
++        <p role="alert" className="text-sm text-destructive">
+           {discovery.problem.message} Saisissez l&apos;adresse de l&apos;hôte ci-dessous.
+         </p>
+       )}
+ 
+       {!discovery.problem && discovery.rooms.length === 0 && (
+-        <p role="status" className={cn(typography.xsmall, 'text-foreground/60')}>
++        <p role="status" className="text-sm text-foreground/60">
+           {discovery.running
+             ? "Aucun salon trouvé pour l'instant. Si l'hôte a bien ouvert le sien, votre réseau bloque peut-être la recherche automatique : saisissez son adresse ci-dessous."
+             : 'Recherche en cours…'}
+@@ -270,27 +333,22 @@ function FoundRooms({
+           {discovery.rooms.map((r) => (
+             <li
+               key={`${r.host}:${r.port}`}
+-              className="flex items-center justify-between gap-3 rounded-md border border-foreground/10 px-3 py-2"
++              className="flex items-center justify-between gap-3 rounded-xl bg-chat-row-hover px-3 py-2"
+             >
+-              <span className={cn(typography.small, 'flex min-w-0 flex-col')}>
+-                <span className="truncate font-medium">{r.name}</span>
++              <span className="flex min-w-0 flex-col">
++                <span className="truncate text-sm font-medium">{r.name}</span>
+                 <span className="font-mono text-xs text-foreground/60">
+                   {r.host}:{r.port}
+                 </span>
+               </span>
+-              <button
+-                type="button"
+-                disabled={disabled}
+-                onClick={() => onJoin(r.host, r.port)}
+-                className={cn(button.primary, 'shrink-0')}
+-              >
++              <button type="button" disabled={disabled} onClick={() => onJoin(r.host, r.port)} className={cn(BUTTON_PRIMARY, 'shrink-0')}>
+                 Rejoindre
+               </button>
+             </li>
+           ))}
+         </ul>
+       )}
+-    </div>
++    </section>
+   )
+ }
+ 
+@@ -308,18 +366,20 @@ function Composer({ disabled }: { disabled: boolean }) {
+   // Envoyer reste possible hors connexion : le message échoue avec sa raison et se renvoie,
+   // ce qui montre précisément ce qui se passe
+   return (
+-    <form onSubmit={submit} className="flex gap-2">
+-      <input
+-        value={text}
+-        onChange={(e) => setText(e.target.value)}
+-        disabled={disabled}
+-        placeholder={disabled ? 'Ouvrez ou rejoignez un salon' : 'Écrire un message…'}
+-        aria-label="Message"
+-        className={FIELD}
+-      />
+-      <button type="submit" disabled={disabled || !text.trim()} className={button.primary}>
+-        Envoyer
+-      </button>
++    <form onSubmit={submit} className={chat.composer}>
++      <div className={chat.composerBox}>
++        <input
++          value={text}
++          onChange={(e) => setText(e.target.value)}
++          disabled={disabled}
++          placeholder={disabled ? 'Ouvrez ou rejoignez un salon' : 'Écrire un message'}
++          aria-label="Message"
++          className={cn(chat.field, 'h-10 min-h-0 py-0 text-sm')}
++        />
++        <button type="submit" disabled={disabled || !text.trim()} aria-label="Envoyer" className={chat.sendButton}>
++          <Send className="size-4" aria-hidden />
++        </button>
++      </div>
+     </form>
+   )
+ }
+@@ -329,7 +389,7 @@ function HostingNoteSection({ note }: { note: HostingNote | null }) {
+   if (!note) return null
+   return (
+     <>
+-      <p className={cn(typography.xsmall, 'text-foreground/60')}>{HOSTING_NOTE_TEXT[note]}</p>
++      <p className="text-xs text-foreground/60">{HOSTING_NOTE_TEXT[note]}</p>
+       {note === 'keepAlive' && <KeepAliveNotice />}
+     </>
+   )
+@@ -375,7 +435,7 @@ function KeepAliveNotice() {
+ 
+   if (statusError) {
+     return (
+-      <p role="alert" className={cn(typography.xsmall, 'text-destructive')}>
++      <p role="alert" className="text-xs text-destructive">
+         Impossible de lire l&apos;état du service de maintien : {statusError}
+       </p>
+     )
+@@ -385,27 +445,27 @@ function KeepAliveNotice() {
+   return (
+     <>
+       {!status.running && (
+-        <p role="alert" className={cn(typography.xsmall, 'text-destructive')}>
++        <p role="alert" className="text-xs text-destructive">
+           Le maintien en arrière-plan n&apos;a pas démarré : gardez l&apos;application ouverte au premier plan.
+         </p>
+       )}
+       {status.running && !status.notificationsEnabled && (
+-        <p className={cn(typography.xsmall, 'text-foreground/60')}>
++        <p className="text-xs text-foreground/60">
+           Notifications refusées : le salon reste ouvert, mais sans notification visible. Autorisez-les dans les
+           réglages du téléphone pour voir son état.
+         </p>
+       )}
+       {status.running && status.batteryOptimized && (
+         <div className="flex flex-col gap-2">
+-          <p className={cn(typography.xsmall, 'text-foreground/60')}>
++          <p className="text-xs text-foreground/60">
+             Pour que le salon tienne écran éteint longtemps, retirez l&apos;optimisation de batterie de cette
+             application.
+           </p>
+-          <button type="button" onClick={() => void openBatterySettings()} className={cn(button.secondary, 'self-start')}>
++          <button type="button" onClick={() => void openBatterySettings()} className={BUTTON_SECONDARY}>
+             Réglages de la batterie
+           </button>
+           {settingsError && (
+-            <p role="alert" className={cn(typography.xsmall, 'text-destructive')}>
++            <p role="alert" className="text-xs text-destructive">
+               Impossible d&apos;ouvrir les réglages de batterie : {settingsError}
+             </p>
+           )}
+diff --git a/apps/chat/src/lan/LanTimeline.tsx b/apps/chat/src/lan/LanTimeline.tsx
+index 894095f..bf1c99e 100644
+--- a/apps/chat/src/lan/LanTimeline.tsx
++++ b/apps/chat/src/lan/LanTimeline.tsx
+@@ -1,11 +1,13 @@
+ //apps\chat\src\lan\LanTimeline.tsx
++import { AlertCircle, Check, Clock, MessagesSquare } from 'lucide-react'
+ import type { RoomMessage } from '@attendancy/chat'
+-import { button, typography } from '@attendancy/ui/styles'
++import { chat } from '@attendancy/ui/styles/ui/chat'
+ import { cn } from '@/lib/utils'
+ import { formatTime, reasonLabel } from './format'
+ 
+ // Messages du salon. Le défilement est natif : `flex-col-reverse` ancre la liste en bas, et les
+ // messages sont rendus du plus récent au plus ancien pour apparaître dans l'ordre normal.
++// Même langage visuel que le chat en ligne (bulles, états en icône + texte).
+ 
+ export function LanTimeline({
+   messages,
+@@ -16,48 +18,56 @@ export function LanTimeline({
+ }) {
+   if (messages.length === 0) {
+     return (
+-      <p role="status" className={cn(typography.small, 'rounded-md border border-dashed border-foreground/20 p-6 text-center text-foreground/60')}>
+-        Aucun message pour l&apos;instant.
+-      </p>
++      <div role="status" className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
++        <span className="grid size-14 place-items-center rounded-full bg-chat-row-active text-foreground/70">
++          <MessagesSquare className="size-6" aria-hidden />
++        </span>
++        <p className="text-sm text-foreground/70">Aucun message pour l&apos;instant. Écrivez le premier ci-dessous.</p>
++      </div>
+     )
+   }
+ 
+   return (
+     <ol
+       aria-label="Messages du salon"
+-      className="flex h-[50vh] flex-col-reverse gap-2 overflow-y-auto rounded-md border border-foreground/10 p-3"
++      className="flex min-h-0 flex-1 flex-col-reverse gap-1.5 overflow-y-auto overscroll-contain px-3 py-4 md:px-6"
+     >
+       {[...messages].reverse().map((m) => (
+-        <li
+-          key={m.id}
+-          className={cn(
+-            'flex max-w-[85%] flex-col gap-0.5 rounded-md px-3 py-2',
+-            m.own ? 'self-end bg-primary/10' : 'self-start bg-foreground/5',
+-          )}
+-        >
+-          <span className={cn(typography.xsmall, 'text-foreground/60')}>
+-            {m.own ? 'Moi' : (m.authorName ?? 'Anonyme')} · {formatTime(m.createdAt)}
+-          </span>
+-          <p className={cn(typography.small, 'whitespace-pre-wrap break-words')}>{m.content}</p>
+-          {m.own && <Delivery message={m} onRetry={onRetry} />}
++        <li key={m.id} className={cn('flex flex-col', m.own ? 'items-end' : 'items-start')}>
++          {!m.own && <span className="mb-1 px-1 text-xs font-medium text-foreground/70">{m.authorName ?? 'Anonyme'}</span>}
++          <div className={cn(chat.bubble, m.own ? chat.bubbleOwn : chat.bubbleOther, m.status === 'sending' && chat.bubbleSending, m.status === 'failed' && chat.bubbleFailed)}>
++            <p className="whitespace-pre-wrap text-sm">{m.content}</p>
++          </div>
++          <div className="mt-1 flex items-center gap-2 px-1 text-xs text-foreground/55">
++            <time>{formatTime(m.createdAt)}</time>
++            {m.own && <Delivery message={m} onRetry={onRetry} />}
++          </div>
+         </li>
+       ))}
+     </ol>
+   )
+ }
+ 
+-// Le texte dit l'état : jamais la couleur seule
++// Le texte dit l'état : jamais la couleur seule (l'icône l'accompagne)
+ function Delivery({ message, onRetry }: { message: RoomMessage; onRetry: (id: string) => void }) {
+   if (message.status === 'sending') {
+-    return <span className={cn(typography.xsmall, 'text-foreground/60')}>Envoi…</span>
++    return (
++      <span className="inline-flex items-center gap-1">
++        <Clock className="size-3" aria-hidden /> Envoi…
++      </span>
++    )
+   }
+   if (message.status === 'sent') {
+-    return <span className={cn(typography.xsmall, 'text-foreground/60')}>✓ Confirmé par le relais</span>
++    return (
++      <span className="inline-flex items-center gap-1">
++        <Check className="size-3.5" aria-hidden /> Confirmé par le relais
++      </span>
++    )
+   }
+   return (
+-    <span className={cn(typography.xsmall, 'flex items-center gap-2 text-destructive')}>
+-      ✕ Refusé : {reasonLabel(message.reason ?? 'unknown')}
+-      <button type="button" onClick={() => onRetry(message.id)} className={cn(button.secondary, 'px-2 py-0.5 text-xs')}>
++    <span className="inline-flex items-center gap-2 text-destructive">
++      <AlertCircle className="size-3.5" aria-hidden /> Refusé : {reasonLabel(message.reason ?? 'unknown')}
++      <button type="button" onClick={() => onRetry(message.id)} className={chat.textButton}>
+         Réessayer
+       </button>
+     </span>
+diff --git a/apps/chat/src/lan/RoomQr.tsx b/apps/chat/src/lan/RoomQr.tsx
+new file mode 100644
+index 0000000..aa17078
+--- /dev/null
++++ b/apps/chat/src/lan/RoomQr.tsx
+@@ -0,0 +1,32 @@
++//apps/chat/src/lan/RoomQr.tsx
++import { useEffect, useState } from 'react'
++import QRCode from 'qrcode'
++
++// QR de l'adresse du salon (« ip:port »), pour la montrer à un autre appareil sans la dicter.
++// Généré en image (data URL) : aucun HTML injecté. Fond blanc imposé : un lecteur de QR exige un
++// fort contraste clair, même en thème sombre.
++export function RoomQr({ value, size = 168 }: { value: string; size?: number }) {
++  const [src, setSrc] = useState<string | null>(null)
++
++  useEffect(() => {
++    let cancelled = false
++    QRCode.toDataURL(value, { margin: 1, width: size * 2, errorCorrectionLevel: 'M' })
++      .then((url) => {
++        if (!cancelled) setSrc(url)
++      })
++      .catch(() => {
++        // Le QR n'est qu'une aide : l'adresse en clair reste affichée à côté
++        if (!cancelled) setSrc(null)
++      })
++    return () => {
++      cancelled = true
++    }
++  }, [value, size])
++
++  if (!src) return null
++  return (
++    <div className="self-start rounded-xl bg-white p-2">
++      <img src={src} width={size} height={size} alt={`QR de l'adresse du salon : ${value}`} />
++    </div>
++  )
++}
+diff --git a/apps/chat/src/routeTree.gen.ts b/apps/chat/src/routeTree.gen.ts
+index 31d5d0f..5a8f662 100644
+--- a/apps/chat/src/routeTree.gen.ts
++++ b/apps/chat/src/routeTree.gen.ts
+@@ -15,6 +15,7 @@ import { Route as AuthRouteRouteImport } from './routes/auth/route'
+ import { Route as LanRouteImport } from './routes/lan'
+ import { Route as AppChannelsRouteImport } from './routes/_app/channels'
+ import { Route as AppLocalRouteImport } from './routes/_app/local'
++import { Route as AppAccountRouteImport } from './routes/_app/account'
+ import { Route as AuthLoginRouteImport } from './routes/auth/login'
+ import { Route as AppChannelsIndexRouteImport } from './routes/_app/channels.index'
+ import { Route as AppChannelsChannelIdRouteImport } from './routes/_app/channels.$channelId'
+@@ -48,6 +49,11 @@ const AppLocalRoute = AppLocalRouteImport.update({
+   path: '/local',
+   getParentRoute: () => AppRouteRoute,
+ } as any)
++const AppAccountRoute = AppAccountRouteImport.update({
++  id: '/account',
++  path: '/account',
++  getParentRoute: () => AppRouteRoute,
++} as any)
+ const AuthLoginRoute = AuthLoginRouteImport.update({
+   id: '/login',
+   path: '/login',
+@@ -70,6 +76,7 @@ export interface FileRoutesByFullPath {
+   '/lan': typeof LanRoute
+   '/channels': typeof AppChannelsRouteWithChildren
+   '/local': typeof AppLocalRoute
++  '/account': typeof AppAccountRoute
+   '/auth/login': typeof AuthLoginRoute
+   '/channels/$channelId': typeof AppChannelsChannelIdRoute
+   '/channels/': typeof AppChannelsIndexRoute
+@@ -79,6 +86,7 @@ export interface FileRoutesByTo {
+   '/auth': typeof AuthRouteRouteWithChildren
+   '/lan': typeof LanRoute
+   '/local': typeof AppLocalRoute
++  '/account': typeof AppAccountRoute
+   '/auth/login': typeof AuthLoginRoute
+   '/channels/$channelId': typeof AppChannelsChannelIdRoute
+   '/channels': typeof AppChannelsIndexRoute
+@@ -91,6 +99,7 @@ export interface FileRoutesById {
+   '/lan': typeof LanRoute
+   '/_app/channels': typeof AppChannelsRouteWithChildren
+   '/_app/local': typeof AppLocalRoute
++  '/_app/account': typeof AppAccountRoute
+   '/auth/login': typeof AuthLoginRoute
+   '/_app/channels/$channelId': typeof AppChannelsChannelIdRoute
+   '/_app/channels/': typeof AppChannelsIndexRoute
+@@ -103,6 +112,7 @@ export interface FileRouteTypes {
+     | '/lan'
+     | '/channels'
+     | '/local'
++    | '/account'
+     | '/auth/login'
+     | '/channels/$channelId'
+     | '/channels/'
+@@ -112,6 +122,7 @@ export interface FileRouteTypes {
+     | '/auth'
+     | '/lan'
+     | '/local'
++    | '/account'
+     | '/auth/login'
+     | '/channels/$channelId'
+     | '/channels'
+@@ -123,6 +134,7 @@ export interface FileRouteTypes {
+     | '/lan'
+     | '/_app/channels'
+     | '/_app/local'
++    | '/_app/account'
+     | '/auth/login'
+     | '/_app/channels/$channelId'
+     | '/_app/channels/'
+@@ -179,6 +191,13 @@ declare module '@tanstack/react-router' {
+       preLoaderRoute: typeof AppLocalRouteImport
+       parentRoute: typeof AppRouteRoute
+     }
++    '/_app/account': {
++      id: '/_app/account'
++      path: '/account'
++      fullPath: '/account'
++      preLoaderRoute: typeof AppAccountRouteImport
++      parentRoute: typeof AppRouteRoute
++    }
+     '/auth/login': {
+       id: '/auth/login'
+       path: '/login'
+@@ -220,11 +239,13 @@ const AppChannelsRouteWithChildren = AppChannelsRoute._addFileChildren(
+ interface AppRouteRouteChildren {
+   AppChannelsRoute: typeof AppChannelsRouteWithChildren
+   AppLocalRoute: typeof AppLocalRoute
++  AppAccountRoute: typeof AppAccountRoute
+ }
+ 
+ const AppRouteRouteChildren: AppRouteRouteChildren = {
+   AppChannelsRoute: AppChannelsRouteWithChildren,
+   AppLocalRoute: AppLocalRoute,
++  AppAccountRoute: AppAccountRoute,
+ }
+ 
+ const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
+diff --git a/apps/chat/src/routes/__root.tsx b/apps/chat/src/routes/__root.tsx
+index 6c88c2b..7871ba1 100644
+--- a/apps/chat/src/routes/__root.tsx
++++ b/apps/chat/src/routes/__root.tsx
+@@ -5,10 +5,14 @@ export const Route = createRootRouteWithContext<RouterContext>()({
+   component: ChatRootLayout,
+ });
+ 
++// Pas d'en-tête partagé : le chat a son propre shell (voir components/shell). `.chat-frame`
++// fixe la hauteur à celle de l'écran visible et applique la zone sûre (index.css).
+ function ChatRootLayout() {
+   return (
+-    <div className="min-h-screen bg-background text-foreground">
+-      <RootLayout />
++    <div className="chat-frame flex flex-col bg-background text-foreground">
++      <div className="flex min-h-0 flex-1 flex-col">
++        <RootLayout chrome="none" />
++      </div>
+     </div>
+   );
+ }
+diff --git a/apps/chat/src/routes/_app/account.tsx b/apps/chat/src/routes/_app/account.tsx
+new file mode 100644
+index 0000000..0d4d16b
+--- /dev/null
++++ b/apps/chat/src/routes/_app/account.tsx
+@@ -0,0 +1,15 @@
++import { createFileRoute } from "@tanstack/react-router";
++import { AccountPage } from "../../components/account/AccountPage";
++import { ScreenFrame } from "../../components/shell";
++
++export const Route = createFileRoute("/_app/account")({
++  component: AccountRoute,
++});
++
++function AccountRoute() {
++  return (
++    <ScreenFrame title="Compte">
++      <AccountPage />
++    </ScreenFrame>
++  );
++}
+diff --git a/apps/chat/src/routes/_app/channels.$channelId.tsx b/apps/chat/src/routes/_app/channels.$channelId.tsx
+index 751afef..e3c13b3 100644
+--- a/apps/chat/src/routes/_app/channels.$channelId.tsx
++++ b/apps/chat/src/routes/_app/channels.$channelId.tsx
+@@ -1,5 +1,6 @@
+ import { useMemo } from "react";
+ import { createFileRoute, Link } from "@tanstack/react-router";
++import { ChevronLeft } from "lucide-react";
+ import { useAuthUser } from "@attendancy/auth";
+ import { toPresenceUser } from "@attendancy/user";
+ import { ChatThread } from "@attendancy/ui";
+@@ -33,8 +34,8 @@ function ChannelPage() {
+       anonymousName={ANONYMOUS_NAME}
+       {...chatState}
+       leading={
+-        <Link to="/channels" className={chat.backLink}>
+-          Canaux
++        <Link to="/channels" aria-label="Retour aux discussions" className={chat.backLink}>
++          <ChevronLeft className="size-5" aria-hidden />
+         </Link>
+       }
+     />
+diff --git a/apps/chat/src/routes/_app/channels.index.tsx b/apps/chat/src/routes/_app/channels.index.tsx
+index 71ab7e1..0f339d9 100644
+--- a/apps/chat/src/routes/_app/channels.index.tsx
++++ b/apps/chat/src/routes/_app/channels.index.tsx
+@@ -1,16 +1,20 @@
+ import { createFileRoute } from "@tanstack/react-router";
+-import { typography } from "@attendancy/ui/styles";
+-import { cn } from "@/lib/utils";
++import { MessagesSquare } from "lucide-react";
+ 
+ export const Route = createFileRoute("/_app/channels/")({
+   component: NoChannelSelected,
+ });
+ 
++// Visible seulement sur bureau (sur mobile, ce volet est masqué tant qu'aucun canal n'est ouvert)
+ function NoChannelSelected() {
+   return (
+-    <div className="flex h-full items-center justify-center p-8">
+-      <p className={cn(typography.medium, "text-foreground/70")}>
+-        Choisissez un canal pour voir la conversation.
++    <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
++      <span className="grid size-16 place-items-center rounded-full bg-chat-row-active text-foreground/70">
++        <MessagesSquare className="size-7" aria-hidden />
++      </span>
++      <p className="text-base font-medium text-foreground">Vos discussions</p>
++      <p className="max-w-xs text-sm text-foreground/60">
++        Choisissez un canal dans la liste pour afficher la conversation.
+       </p>
+     </div>
+   );
+diff --git a/apps/chat/src/routes/_app/channels.tsx b/apps/chat/src/routes/_app/channels.tsx
+index ce4ed91..8081d9a 100644
+--- a/apps/chat/src/routes/_app/channels.tsx
++++ b/apps/chat/src/routes/_app/channels.tsx
+@@ -1,8 +1,12 @@
+-// Mise en page : liste des canaux + fil ouvert. Sur mobile, un seul volet à la fois.
++// Mise en page : volet gauche (en-tête, liste des canaux, navigation) + conversation ouverte.
++// Mobile : un seul volet à la fois, la conversation entre avec une courte translation.
++// Bureau : deux colonnes côte à côte.
+ import { createFileRoute, Outlet, useParams } from "@tanstack/react-router";
+ import { cn } from "@/lib/utils";
+ import { useChannels } from "@/hooks/data/channels/useChannels";
+ import { ChannelList } from "../../components/ChannelList";
++import { ShellHeader, ShellNav } from "../../components/shell";
++import { ConnectivityBar } from "../../components/network/ConnectivityBar";
+ import { api } from "@rpc-api";
+ import { GetChannelsDto } from "@attendancy/types";
+ 
+@@ -26,17 +30,30 @@ function ChannelsLayout() {
+   const { channelId } = useParams({ strict: false });
+   const { data, loading } = useChannels();
+   return (
+-    <div className="flex min-h-0 flex-1">
+-      <div
++    <div className="flex min-h-0 flex-1 bg-chat-surface">
++      <aside
+         className={cn(
+-          "w-80 shrink-0 border-r border-border max-md:w-full",
++          "flex min-h-0 w-[var(--chat-sidebar-width)] shrink-0 flex-col border-r border-chat-divider max-md:w-full",
+           channelId && "max-md:hidden",
+         )}
+       >
+-         {/* <ChannelList channels={data.items} loading={loading} /> */}
+-        <ChannelList channels={mockGetChannels} loading={loading} />
+-      </div>
+-      <main className={cn("min-w-0 flex-1", !channelId && "max-md:hidden")}>
++        <ShellHeader />
++        {/* État de connexion toujours visible ; mène au panneau Réseau */}
++        <ConnectivityBar />
++        <div className="min-h-0 flex-1">
++          {/* <ChannelList channels={data.items} loading={loading} /> */}
++          <ChannelList channels={mockGetChannels} loading={loading} />
++        </div>
++        <ShellNav />
++      </aside>
++      {/* La conversation entre en glissant sur mobile ; sur bureau elle est toujours là */}
++      <main
++        className={cn(
++          "min-w-0 flex-1",
++          !channelId && "max-md:hidden",
++          channelId && "chat-pane-in",
++        )}
++      >
+         <Outlet />
+       </main>
+     </div>
+diff --git a/apps/chat/src/routes/_app/local.tsx b/apps/chat/src/routes/_app/local.tsx
+index 76b70c3..d396290 100644
+--- a/apps/chat/src/routes/_app/local.tsx
++++ b/apps/chat/src/routes/_app/local.tsx
+@@ -1,12 +1,15 @@
+ //apps/chat/src/routes/_app/local.tsx
+ import { useMemo } from 'react'
+-import { createFileRoute, Link } from '@tanstack/react-router'
++import { createFileRoute } from '@tanstack/react-router'
+ import { isTauri } from '@tauri-apps/api/core'
+ import { useAuthUser } from '@attendancy/auth'
+ import { LanPanel } from '@/modules/chat/lan/LanPanel'
+ import { BridgePanel } from '../../lan/BridgePanel'
+ import { tauriHub } from '../../native/host'
+ import { useLocalHost } from '../../native/LocalHostProvider'
++import { ScreenFrame } from '../../components/shell'
++import { LayersSummary } from '../../components/network/LayersSummary'
++import { InternetSwitch } from '../../lan/InternetSwitch'
+ 
+ export const Route = createFileRoute('/_app/local')({
+   component: LocalPage,
+@@ -28,14 +31,13 @@ function LocalPage() {
+   const hostStartOptions = useMemo(() => (userId ? { hostUserId: userId } : undefined), [userId])
+ 
+   return (
+-    <div className="min-h-0 flex-1 overflow-y-auto">
+-      <div className="mx-auto w-full max-w-xl px-6 pt-4">
+-        <Link
+-          to="/channels"
+-          className="inline-flex items-center text-sm text-foreground/70 hover:text-foreground"
+-        >
+-          ← Canaux
+-        </Link>
++    <ScreenFrame title="Réseau">
++      {/* Panneau Réseau unique : vue d'ensemble, Internet, pont, puis le salon local lui-même */}
++      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-4 md:px-6">
++        <LayersSummary />
++        <InternetSwitch />
++        {/* Le pont n'existe que là où le relais existe : dans l'application */}
++        {hub ? <BridgePanel /> : null}
+       </div>
+       <LanPanel
+         hub={hub}
+@@ -43,12 +45,6 @@ function LocalPage() {
+         onHostStarted={localHost?.attach}
+         onHostStopped={localHost?.detach}
+       />
+-      {/* Le pont n'existe que là où le relais existe : dans l'application */}
+-      {hub ? (
+-        <div className="mx-auto w-full max-w-xl px-6 pb-6">
+-          <BridgePanel />
+-        </div>
+-      ) : null}
+-    </div>
++    </ScreenFrame>
+   )
+ }
+diff --git a/apps/chat/src/routes/lan.tsx b/apps/chat/src/routes/lan.tsx
+index 8e3481e..97dc281 100644
+--- a/apps/chat/src/routes/lan.tsx
++++ b/apps/chat/src/routes/lan.tsx
+@@ -1,8 +1,17 @@
+-//apps\chat\src\routes\lan.tsx
+ import { createFileRoute } from '@tanstack/react-router'
+ import { LanPage } from '../lan/LanPage'
++import { ScreenFrame } from '../components/shell'
+ 
+-// Hors du layout `_app` : aucune garde d'auth, aucun fournisseur du chat en ligne
++// Hors du layout `_app` : aucune garde d'auth, aucun fournisseur du chat en ligne.
++// Même cadre visuel que le reste de l'application (barre de retour, contenu défilant).
+ export const Route = createFileRoute('/lan')({
+-  component: LanPage,
++  component: LanRoute,
+ })
++
++function LanRoute() {
++  return (
++    <ScreenFrame title="Salon LAN" fill>
++      <LanPage />
++    </ScreenFrame>
++  )
++}
+diff --git a/packages/app/src/RootLayout.tsx b/packages/app/src/RootLayout.tsx
+index e34b2c0..2e592d1 100644
+--- a/packages/app/src/RootLayout.tsx
++++ b/packages/app/src/RootLayout.tsx
+@@ -4,7 +4,12 @@ import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
+ import { AppProvider, MainLayout, Header } from "@attendancy/ui";
+ import { useAuthUser, useIsOffline, logout } from "@attendancy/auth";
+ 
+-export function RootLayout() {
++// "default" : en-tête partagé + zone défilante (teacher, desktop).
++// "none"    : aucun cadre, l'application fournit son propre shell (apps/chat). Les fournisseurs
++//             (nuqs, thème, toasts) restent montés dans les deux cas.
++export type RootChrome = "default" | "none";
++
++export function RootLayout({ chrome = "default" }: { chrome?: RootChrome } = {}) {
+   // Session locale : immédiate, sans réseau. L'en-tête a toujours un utilisateur (donc le
+   // menu et le bouton de déconnexion), même serveur éteint ou hors ligne.
+   const user = useAuthUser();
+@@ -13,17 +18,21 @@ export function RootLayout() {
+   return (
+     <NuqsAdapter>
+       <AppProvider>
+-        <MainLayout
+-          header={
+-            <Header
+-              user={user ?? undefined}
+-              onSignOut={logout}
+-              isOffline={isOffline}
+-            />
+-          }
+-        >
++        {chrome === "none" ? (
+           <Outlet />
+-        </MainLayout>
++        ) : (
++          <MainLayout
++            header={
++              <Header
++                user={user ?? undefined}
++                onSignOut={logout}
++                isOffline={isOffline}
++              />
++            }
++          >
++            <Outlet />
++          </MainLayout>
++        )}
+       </AppProvider>
+     </NuqsAdapter>
+   );
+diff --git a/packages/ui/src/components/chat/ChatThread.tsx b/packages/ui/src/components/chat/ChatThread.tsx
+index b66f4d0..dc1aa63 100644
+--- a/packages/ui/src/components/chat/ChatThread.tsx
++++ b/packages/ui/src/components/chat/ChatThread.tsx
+@@ -2,6 +2,7 @@
+ 'use client'
+ 
+ import { useCallback, useRef } from 'react'
++import { Bell, BellOff, WifiOff } from 'lucide-react'
+ import { cn } from '../../lib/utils'
+ import { typography } from '../../styles/ui'
+ import { chat } from '../../styles/ui/chat'
+@@ -59,8 +60,12 @@ export function ChatThread({
+     <section aria-label={title} className={chat.shell}>
+       <header className={chat.header}>
+         {leading}
++        {/* Pastille d'initiale : repère visuel du canal, comme l'avatar d'une conversation */}
++        <span aria-hidden className={chat.headerAvatar}>
++          {title.trim().charAt(0).toUpperCase() || '#'}
++        </span>
+         <div className="min-w-0 flex-1">
+-          <h1 className={cn(typography.h6, 'truncate')}>{title}</h1>
++          <h1 className={cn(typography.h6, 'truncate !text-base font-semibold')}>{title}</h1>
+           <p className={cn(typography.xsmall, 'flex flex-wrap items-center gap-x-3 text-foreground/70')}>
+             <span className="flex items-center gap-1.5">
+               {/* Point plein = connecté, point creux = hors ligne : l'état ne dépend pas de la couleur */}
+@@ -75,15 +80,17 @@ export function ChatThread({
+           type="button"
+           onClick={toggleMute}
+           aria-pressed={isMuted}
++          aria-label="Couper les notifications de ce canal"
+           title="Couper les notifications de ce canal"
+-          className={cn(typography.xsmall, chat.textButton, isMuted && 'bg-secondary text-foreground')}
++          className={cn(chat.iconButton, isMuted && 'bg-chat-row-active text-foreground')}
+         >
+-          Sourdine
++          {isMuted ? <BellOff className="size-4" aria-hidden /> : <Bell className="size-4" aria-hidden />}
+         </button>
+       </header>
+ 
+       {offline && (
+         <p role="status" className={cn(typography.xsmall, chat.banner)}>
++          <WifiOff className="size-3.5 shrink-0" aria-hidden />
+           Hors ligne. Vos messages partiront dès que la connexion reviendra.
+         </p>
+       )}
+diff --git a/packages/ui/src/components/chat/Composer.tsx b/packages/ui/src/components/chat/Composer.tsx
+index 722e73a..69809ba 100644
+--- a/packages/ui/src/components/chat/Composer.tsx
++++ b/packages/ui/src/components/chat/Composer.tsx
+@@ -1,9 +1,10 @@
+ // packages/ui/src/components/chat/Composer.tsx
+ 'use client'
+ 
++import { Send, X } from 'lucide-react'
+ import { useLayoutEffect, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
+ import { cn } from '../../lib/utils'
+-import { button, typography } from '../../styles/ui'
++import { typography } from '../../styles/ui'
+ import { chat } from '../../styles/ui/chat'
+ import { DEFAULT_MESSAGE_MAX_LENGTH, type ReplyPreview } from './types'
+ 
+@@ -59,13 +60,13 @@ export function Composer({
+             <p className="font-medium">Réponse à {replyingTo.authorName ?? 'un message'}</p>
+             <p className="line-clamp-1 text-foreground/70">{replyingTo.content}</p>
+           </div>
+-          <button type="button" onClick={onCancelReply} className={cn(typography.xsmall, chat.textButton)}>
+-            Annuler
++          <button type="button" onClick={onCancelReply} aria-label="Annuler la réponse" title="Annuler la réponse" className={chat.iconButton}>
++            <X className="size-4" aria-hidden />
+           </button>
+         </div>
+       )}
+ 
+-      <div className="flex items-end gap-2">
++      <div className={chat.composerBox}>
+         <textarea
+           ref={inputRef}
+           value={value}
+@@ -75,11 +76,17 @@ export function Composer({
+           aria-label="Message"
+           onChange={(e) => onChange(e.target.value)}
+           onKeyDown={onKeyDown}
+-          className={cn(typography.small, chat.field)}
++          className={cn(typography.small, 'text-sm text-foreground', chat.field)}
+         />
+         {/* mouseDown : garde le focus (et le clavier mobile ouvert) dans la zone de saisie */}
+-        <button type="submit" disabled={!value.trim()} onMouseDown={(e) => e.preventDefault()} className={button.primary}>
+-          Envoyer
++        <button
++          type="submit"
++          disabled={!value.trim()}
++          aria-label="Envoyer"
++          onMouseDown={(e) => e.preventDefault()}
++          className={chat.sendButton}
++        >
++          <Send className="size-4" aria-hidden />
+         </button>
+       </div>
+ 
+diff --git a/packages/ui/src/components/chat/MessageBubble.tsx b/packages/ui/src/components/chat/MessageBubble.tsx
+index 5b459f2..77ff0fb 100644
+--- a/packages/ui/src/components/chat/MessageBubble.tsx
++++ b/packages/ui/src/components/chat/MessageBubble.tsx
+@@ -3,6 +3,7 @@
+ 'use client'
+ 
+ import { useEffect, useRef, useState } from 'react'
++import { AlertCircle, Check, Clock, CornerUpLeft, Pencil, Trash2, WifiOff } from 'lucide-react'
+ import { cn } from '../../lib/utils'
+ import { typography } from '../../styles/ui'
+ import { chat } from '../../styles/ui/chat'
+@@ -154,15 +155,28 @@ export function MessageBubble({
+       <div className={cn(typography.xsmall, chat.meta, own && 'justify-end')}>
+         <time dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
+         {message.editedAt && <span title={`Modifié à ${formatTime(message.editedAt)}`}>modifié</span>}
+-        {status === 'pending' && <span>Envoi en cours…</span>}
++        {status === 'pending' && (
++          <span className="inline-flex items-center gap-1">
++            <Clock className="size-3" aria-hidden /> Envoi en cours…
++          </span>
++        )}
++        {status === 'sent' && own && (
++          <span className="inline-flex items-center" title="Enregistré sur le serveur">
++            <Check className="size-3.5" aria-hidden />
++            <span className="sr-only">Envoyé</span>
++          </span>
++        )}
+         {status === 'failed' && (
+-          <span role="alert" className="text-destructive">
+-            Échec de l&apos;envoi
++          <span role="alert" className="inline-flex items-center gap-1 text-destructive">
++            <AlertCircle className="size-3.5" aria-hidden /> Échec de l&apos;envoi
+           </span>
+         )}
+         {status === 'unverified' && (
+-          <span title="Reçu d'un appareil du réseau local : l'expéditeur est déclaré, pas vérifié, et le serveur n'a pas encore confirmé ce message">
+-            Reçu en local, non confirmé
++          <span
++            className="inline-flex items-center gap-1"
++            title="Reçu d'un appareil du réseau local : l'expéditeur est déclaré, pas vérifié, et le serveur n'a pas encore confirmé ce message"
++          >
++            <WifiOff className="size-3" aria-hidden /> Reçu en local, non confirmé
+           </span>
+         )}
+ 
+@@ -188,16 +202,16 @@ export function MessageBubble({
+               </span>
+             ) : (
+               <>
+-                <button type="button" className={chat.textButton} onClick={() => actions.onReply(message.id)}>
+-                  Répondre
++                <button type="button" aria-label="Répondre" title="Répondre" className={chat.iconButton} onClick={() => actions.onReply(message.id)}>
++                  <CornerUpLeft className="size-4" aria-hidden />
+                 </button>
+                 {own && (
+                   <>
+-                    <button type="button" className={chat.textButton} onClick={() => setEditing(true)}>
+-                      Modifier
++                    <button type="button" aria-label="Modifier" title="Modifier" className={chat.iconButton} onClick={() => setEditing(true)}>
++                      <Pencil className="size-4" aria-hidden />
+                     </button>
+-                    <button type="button" className={chat.textButton} onClick={() => setConfirmingDelete(true)}>
+-                      Supprimer
++                    <button type="button" aria-label="Supprimer" title="Supprimer" className={chat.iconButton} onClick={() => setConfirmingDelete(true)}>
++                      <Trash2 className="size-4" aria-hidden />
+                     </button>
+                   </>
+                 )}
+diff --git a/packages/ui/src/components/chat/MessageList.tsx b/packages/ui/src/components/chat/MessageList.tsx
+index d4eae84..b23d5be 100644
+--- a/packages/ui/src/components/chat/MessageList.tsx
++++ b/packages/ui/src/components/chat/MessageList.tsx
+@@ -3,6 +3,7 @@
+ 'use client'
+ 
+ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
++import { ArrowDown, MessagesSquare } from 'lucide-react'
+ import { toast } from 'sonner'
+ import { cn } from '../../lib/utils'
+ import { typography } from '../../styles/ui'
+@@ -186,13 +187,24 @@ export function MessageList({
+           messages.length > 0 && <p className={cn(typography.xsmall, chat.note)}>Début de la conversation</p>
+         )}
+ 
++        {/* Squelettes à la place d'un texte : la forme de la conversation apparaît tout de suite */}
+         {loading && messages.length === 0 && (
+-          <p role="status" className={cn(typography.small, chat.note)}>
+-            Chargement des messages…
+-          </p>
++          <div role="status" aria-label="Chargement des messages" className="flex flex-col gap-3 py-2">
++            <span className="sr-only">Chargement des messages…</span>
++            {['w-2/3 self-start', 'w-1/2 self-end', 'w-3/4 self-start', 'w-2/5 self-end'].map((c, i) => (
++              <div key={i} aria-hidden className={cn(chat.skeleton, 'h-12', c)} />
++            ))}
++          </div>
+         )}
+         {!loading && messages.length === 0 && (
+-          <p className={cn(typography.small, chat.note)}>Aucun message pour l&apos;instant. Écrivez le premier ci-dessous.</p>
++          <div className="flex flex-col items-center gap-2 py-16 text-center">
++            <span className="grid size-14 place-items-center rounded-full bg-chat-row-active text-foreground/70">
++              <MessagesSquare className="size-6" aria-hidden />
++            </span>
++            <p className={cn(typography.small, 'text-sm text-foreground/70')}>
++              Aucun message pour l&apos;instant. Écrivez le premier ci-dessous.
++            </p>
++          </div>
+         )}
+ 
+         <ol aria-label="Messages">
+@@ -228,6 +240,7 @@ export function MessageList({
+           }}
+           className={cn(typography.xsmall, chat.jumpPill)}
+         >
++          <ArrowDown className="size-3.5" aria-hidden />
+           {unseen === 0 ? 'Aller au dernier message' : unseen === 1 ? '1 nouveau message' : `${unseen} nouveaux messages`}
+         </button>
+       )}
+diff --git a/packages/ui/src/styles/ui/chat.ts b/packages/ui/src/styles/ui/chat.ts
+index eb1d884..fb41268 100644
+--- a/packages/ui/src/styles/ui/chat.ts
++++ b/packages/ui/src/styles/ui/chat.ts
+@@ -2,7 +2,9 @@
+ 
+ // Classes propres au chat, construites uniquement avec les tokens sémantiques du design system
+ // (jamais de couleur en dur). Les états ne reposent pas sur la couleur seule : bordure
+-// pointillée, point creux, libellé texte.
++// pointillée, point creux, icône et libellé texte.
++// Les tokens `chat-*` (bulles, séparateurs, survol) sont définis par l'application qui monte le
++// chat (apps/chat/src/index.css).
+ import { cn } from '../../lib/utils'
+ 
+ const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+@@ -17,53 +19,69 @@ const hoverReveal = cn(
+ 
+ // Bouton textuel compact : actions de message, bandeaux, liens d'état
+ const textButton = cn(
+-  'rounded-md px-2 py-1 text-foreground/70 transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50',
++  'rounded-md px-2 py-1 text-foreground/70 transition-colors hover:bg-chat-row-hover hover:text-foreground disabled:opacity-50',
++  focus,
++)
++
++// Bouton rond à icône seule (en-tête, actions de message). Zone tactile confortable.
++const iconButton = cn(
++  'inline-grid size-9 shrink-0 place-items-center rounded-full text-foreground/65 transition-colors',
++  'hover:bg-chat-row-hover hover:text-foreground disabled:opacity-50',
+   focus,
+ )
+ 
+ export const chat = {
+   focus,
+   textButton,
++  iconButton,
+ 
+-  shell: 'flex h-full min-h-0 flex-col bg-background text-foreground',
+-  header: 'flex items-center gap-3 border-b border-border px-4 py-3',
+-  backLink: cn('hidden items-center rounded-md px-2 py-1 text-foreground/70 hover:bg-secondary max-md:inline-flex', focus),
++  shell: 'flex h-full min-h-0 flex-col bg-chat-surface text-foreground',
++  header: 'flex min-h-14 items-center gap-2 border-b border-chat-divider bg-chat-surface px-2 md:px-4',
++  backLink: cn('inline-grid size-9 shrink-0 place-items-center rounded-full text-foreground/70 hover:bg-chat-row-hover md:hidden', focus),
++  headerAvatar: 'grid size-10 shrink-0 place-items-center rounded-full bg-chat-row-active text-sm font-semibold text-foreground',
+   dot: 'inline-block size-2 shrink-0 rounded-full border',
+-  banner: 'border-b border-border bg-secondary px-4 py-2 text-foreground',
++  banner: 'flex items-center gap-2 border-b border-chat-divider bg-chat-row-active px-4 py-2 text-foreground',
+ 
+   listWrap: 'relative min-h-0 flex-1',
+   // overflow-anchor: la position est restaurée à la main (Safari ne l'implémente pas) ;
+   // laisser le navigateur ancrer aussi corrigerait deux fois.
+-  scroller: 'h-full overflow-y-auto overscroll-contain px-4 py-4 [overflow-anchor:none]',
+-  day: 'my-4 flex justify-center',
+-  dayLabel: 'rounded-full bg-secondary px-3 py-1 text-foreground/70',
++  scroller: 'h-full overflow-y-auto overscroll-contain px-3 py-4 md:px-6 [overflow-anchor:none]',
++  day: 'sticky top-1 z-10 my-4 flex justify-center',
++  dayLabel: 'rounded-full bg-chat-surface-raised px-3 py-1 text-foreground/70 shadow-sm ring-1 ring-chat-divider',
+   note: 'py-2 text-center text-foreground/60',
+   jumpPill: cn(
+-    'absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-border bg-card px-4 py-2 text-card-foreground shadow-md',
++    'absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-chat-surface-raised px-4 py-2 text-foreground shadow-lg ring-1 ring-chat-divider',
+     focus,
+   ),
+ 
+   row: 'group flex flex-col',
+   author: 'mb-1 px-1 font-medium text-foreground/80',
+-  bubble: 'max-w-[min(36rem,85%)] break-words rounded-2xl px-3 py-2',
+-  bubbleOwn: 'rounded-br-md bg-secondary text-foreground',
+-  bubbleOther: 'rounded-bl-md border border-border bg-card text-card-foreground',
++  bubble: 'max-w-[min(36rem,85%)] break-words rounded-2xl px-3.5 py-2 shadow-sm',
++  bubbleOwn: 'rounded-br-md bg-chat-bubble-own text-chat-bubble-own-foreground',
++  bubbleOther: 'rounded-bl-md bg-chat-bubble-other text-chat-bubble-other-foreground ring-1 ring-chat-divider',
+   bubbleSending: 'opacity-70',
+-  bubbleFailed: 'border border-destructive',
+-  bubbleUnverified: 'border-dashed',
++  bubbleFailed: 'ring-2 ring-destructive',
++  bubbleUnverified: 'border border-dashed border-foreground/40',
+   highlight: 'ring-2 ring-ring',
+-  quote: 'mb-2 block w-full border-l-2 border-border pl-2 text-left text-foreground/70',
+-  meta: 'mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-foreground/60',
+-  actions: cn('flex items-center gap-1', hoverReveal),
++  quote: 'mb-2 block w-full rounded-lg border-l-4 border-primary/60 bg-chat-row-hover py-1 pl-2 pr-2 text-left text-foreground/70',
++  meta: 'mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-foreground/55',
++  actions: cn('flex items-center gap-0.5', hoverReveal),
+   editor: cn(
+     'min-h-[2.5rem] w-full min-w-[16rem] resize-none rounded-[var(--radius)] border border-border bg-input-surface px-3 py-2 text-foreground focus-visible:border-input-focus',
+     focus,
+   ),
+ 
+-  composer: 'border-t border-border px-4 py-3',
+-  field: cn(
+-    'max-h-40 min-h-[2.5rem] w-full resize-none rounded-[var(--radius)] border border-border bg-input-surface px-3 py-2 text-foreground placeholder:text-foreground/50 focus-visible:border-input-focus',
++  composer: 'border-t border-chat-divider bg-chat-surface px-3 py-2 md:px-6 md:py-3',
++  // Champ + bouton d'envoi dans une même capsule : un seul bloc visuel, comme les messageries modernes
++  composerBox: 'flex items-end gap-1 rounded-3xl bg-chat-surface-raised py-1.5 pl-4 pr-1.5 ring-1 ring-chat-divider focus-within:ring-2 focus-within:ring-ring',
++  field: 'max-h-40 min-h-[2.5rem] w-full resize-none bg-transparent py-2 text-foreground outline-none placeholder:text-foreground/50',
++  sendButton: cn(
++    'inline-grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-all',
++    'hover:shadow-[0_0_0_3px_var(--color-fill-subtle)] disabled:bg-transparent disabled:text-foreground/30 disabled:shadow-none',
+     focus,
+   ),
+-  replyBar: 'mb-2 flex items-start gap-2 border-l-2 border-border pl-2',
+-} as const
+\ No newline at end of file
++  replyBar: 'mb-2 flex items-start gap-2 rounded-xl border-l-4 border-primary/60 bg-chat-row-hover py-1.5 pl-3 pr-1',
++
++  // Squelette : bloc pulsé pendant le chargement, à la place d'un texte « Chargement… »
++  skeleton: 'animate-pulse rounded-2xl bg-chat-row-hover motion-reduce:animate-none',
++} as const
+-- 
+2.43.0
+

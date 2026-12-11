@@ -14,11 +14,28 @@ import { signalBridge } from '../signal'
 // session, jamais de l'entrée.
 export async function createMessageAction(input: CreateMessageInput) {
   const auth = await authAccess()
-  if (!auth.data) return { error: auth.error, code: auth.code }
+  if (!auth.data) {
+    if (process.env.NODE_ENV === 'development') {
+      console.warn('[createMessageAction] authentication rejected', {
+        code: auth.code,
+        error: auth.error,
+      })
+    }
+    return { error: auth.error, code: auth.code }
+  }
   const { user, orgId } = auth.data
 
   const parsed = v.safeParse(createMessageSchema, input)
   if (!parsed.success) {
+    if (process.env.NODE_ENV === 'development') {
+      console.warn(
+        '[createMessageAction] validation failed',
+        parsed.issues.map(({ message, path }) => ({
+          message,
+          path: path?.map((item) => item.key),
+        })),
+      )
+    }
     return { error: parsed.issues[0]?.message ?? ERRORS.BAD_REQUEST, code: ERROR_CODES.VALIDATION }
   }
 
@@ -31,6 +48,9 @@ export async function createMessageAction(input: CreateMessageInput) {
     if (message.created) signalBridge({ orgId, by: user.id, channelIds: [parsed.output.channelId] })
     return { data: message }
   } catch (e) {
+    if (process.env.NODE_ENV === 'development') {
+      console.error('[createMessageAction] message creation failed', e)
+    }
     return buildError(e)
   }
 }
