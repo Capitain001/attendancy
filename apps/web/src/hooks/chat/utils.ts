@@ -17,6 +17,7 @@ export const mapMessages = (messages: GetMessagesDto = []): RealtimeMessage[] =>
     user: {
       id: user?.id ?? null,
       name: getFullName(user?.firstName, user?.lastName) ?? ANONYMOUS_NAME,
+      avatarUrl: user?.avatar_url ?? null,
     },
   }))
 

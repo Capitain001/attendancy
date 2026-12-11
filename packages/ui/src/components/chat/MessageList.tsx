@@ -2,7 +2,7 @@
 //packages\ui\src\components\chat\MessageList.tsx
 'use client'
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, MessagesSquare } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '../../lib/utils'
@@ -10,7 +10,7 @@ import { typography } from '../../styles/ui'
 import { chat } from '../../styles/ui/chat'
 import { MessageBubble } from './MessageBubble'
 import type { ChatMessage, MessageActions } from './types'
-import { dayLabel, isSameDay, startsGroup } from './utils'
+import { dayLabel, groupByDay, startsGroup } from './utils'
 
 // En dessous de cette distance du bas, on considère que la personne « suit » la conversation
 const NEAR_BOTTOM_PX = 96
@@ -207,27 +207,27 @@ export function MessageList({
           </div>
         )}
 
+        {/* Un <li> par jour : l'étiquette de date est collante DANS son groupe uniquement */}
         <ol aria-label="Messages">
-          {messages.map((message, i) => {
-            const prev = messages[i - 1]
-            const newDay = !prev || !isSameDay(prev.createdAt, message.createdAt)
-            return (
-              <Fragment key={message.id}>
-                {newDay && (
-                  <li className={chat.day}>
-                    <span className={cn(typography.xsmall, chat.dayLabel)}>{dayLabel(message.createdAt)}</span>
-                  </li>
-                )}
-                <MessageBubble
-                  message={message}
-                  showAuthor={!message.isOwn && startsGroup(prev, message)}
-                  highlighted={message.id === highlightId}
-                  actions={bubbleActions}
-                  maxLength={maxLength}
-                />
-              </Fragment>
-            )
-          })}
+          {groupByDay(messages).map((group) => (
+            <li key={group.key} className={chat.dayGroup}>
+              <h3 className={chat.day}>
+                <span className={cn(typography.xsmall, chat.dayLabel)}>{dayLabel(group.items[0].message.createdAt)}</span>
+              </h3>
+              <ol>
+                {group.items.map(({ message, prev }) => (
+                  <MessageBubble
+                    key={message.id}
+                    message={message}
+                    showAuthor={!message.isOwn && startsGroup(prev, message)}
+                    highlighted={message.id === highlightId}
+                    actions={bubbleActions}
+                    maxLength={maxLength}
+                  />
+                ))}
+              </ol>
+            </li>
+          ))}
         </ol>
       </div>
 

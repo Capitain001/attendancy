@@ -1,7 +1,7 @@
 // packages/ui/src/components/chat/Composer.tsx
 'use client'
 
-import { Send, X } from 'lucide-react'
+import { CornerDownLeft, Send, X } from 'lucide-react'
 import { useLayoutEffect, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { cn } from '../../lib/utils'
 import { typography } from '../../styles/ui'
@@ -56,12 +56,13 @@ export function Composer({
     <form onSubmit={onSubmit} className={chat.composer}>
       {replyingTo && (
         <div className={chat.replyBar}>
-          <div className={cn(typography.xsmall, 'min-w-0 flex-1')}>
-            <p className="font-medium">Réponse à {replyingTo.authorName ?? 'un message'}</p>
-            <p className="line-clamp-1 text-foreground/70">{replyingTo.content}</p>
+          <CornerDownLeft className="size-3.5 shrink-0 text-primary" aria-hidden />
+          <div className={cn(typography.xsmall, 'flex min-w-0 flex-1 items-center gap-2')}>
+            <span className="shrink-0 font-semibold text-primary">{replyingTo.authorName ?? 'Un message'}</span>
+            <span className="truncate text-foreground/65">{replyingTo.content}</span>
           </div>
-          <button type="button" onClick={onCancelReply} aria-label="Annuler la réponse" title="Annuler la réponse" className={chat.iconButton}>
-            <X className="size-4" aria-hidden />
+          <button type="button" onClick={onCancelReply} aria-label="Annuler la citation" title="Annuler la citation" className={chat.iconButton}>
+            <X className="size-3.5" aria-hidden />
           </button>
         </div>
       )}

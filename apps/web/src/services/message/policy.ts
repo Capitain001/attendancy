@@ -34,6 +34,14 @@ const ERRORS = {
   SIGNATURE_KEY_UNKNOWN: { error: "Clé d'appareil non enregistrée", code: ERROR_CODES.NOT_FOUND },
 } as const satisfies Record<MessageRefusal, { error: string; code: ErrorCode }>
 
+// Retrouve le refus métier à partir du texte d'erreur conservé dans l'outbox (le code d'erreur,
+// partagé entre plusieurs refus, ne les distingue pas). null = refus inconnu (erreur serveur, réseau...).
+export function refusalFromError(error: string | undefined): MessageRefusal | null {
+  if (!error) return null
+  const found = (Object.keys(ERRORS) as MessageRefusal[]).find((key) => ERRORS[key].error === error)
+  return found ?? null
+}
+
 export const MESSAGE = {
   ERRORS,
   // Refus qui se résorbent seuls (le parent arrivera sur le serveur plus tard).

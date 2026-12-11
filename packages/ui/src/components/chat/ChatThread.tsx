@@ -42,6 +42,7 @@ export function ChatThread({
   typingUsers,
   isMuted,
   toggleMute,
+  fixDevice,
   maxLength = DEFAULT_MESSAGE_MAX_LENGTH,
   anonymousName = DEFAULT_ANONYMOUS_NAME,
 }: ChatThreadProps) {
@@ -109,6 +110,7 @@ export function ChatThread({
           onDelete: deleteMessage,
           onRetry: retryMessage,
           onDiscard: discardMessage,
+          onFixDevice: fixDevice,
         }}
       />
 

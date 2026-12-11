@@ -161,7 +161,11 @@ export function createChatSync(deps: ChatSyncDeps) {
       if ('error' in result) {
         // Refus transitoire (ex. parent pas encore synchronisé) : on garde pending, jusqu'à la limite de date
         const expired = now().getTime() - Date.parse(item.createdAt) > MAX_BACKDATE_MS
-        if (result.retryable && !expired) continue
+        if (result.retryable && !expired) {
+          // Une seule écriture par motif : pas de rendu à chaque passage du moteur
+          if (item.error !== result.error) await outbox.note(item.id, result.error)
+          continue
+        }
         await outbox.markFailed(item.id, result.error)
         failed++
       } else {

@@ -27,7 +27,9 @@ export type RealtimeMessage = Pick<PersistedMessage, 'id' | 'content' | 'parentI
   createdAt: string
   // Posé par le serveur à chaque édition (null = jamais modifié). Sert aussi de version.
   editedAt: string | null
-  user: { id: string | null; name: string }
+  // avatarUrl : renseigné pour les messages du serveur (l'auteur y est joint) ; complété par la
+  // présence pour les messages reçus en temps réel
+  user: { id: string | null; name: string; avatarUrl?: string | null }
 }
 
 // Édition reçue ou émise : surcouche d'affichage par-dessus le message (cache / temps réel)

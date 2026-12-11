@@ -7,10 +7,11 @@ import { useRealtimeChat, type RealtimeMessage } from '@/hooks/chat/use-realtime
 import { useOnline } from '@/hooks/chat/useOnline'
 import { ANONYMOUS_NAME } from '@/hooks/chat/constants'
 import { useChannelMute } from '@/hooks/chat/useChannelMute'
-import type { ChatMessage, MessageStatus, ReplyPreview } from '@/hooks/chat/types'
+import type { ChatMessage, MessageProblem, MessageStatus, ReplyPreview } from '@/hooks/chat/types'
 import { useMessages } from '@/hooks/data/messages/useMessages'
 import { mapMessages, mapReplySnapshots, resolveReplyTo } from '@/hooks/chat/utils'
 import { truncatePreview } from '@/services/message/utils'
+import { refusalFromError, type MessageRefusal } from '@/services/message/policy'
 import type { PresenceUser } from '@attendancy/user'
 import { useChatSync, useChatSyncState, registerRealtimeSender } from '@/modules/chat'
 
@@ -18,6 +19,22 @@ interface UseChatProps {
   channelId: string
   user?: PresenceUser
   onMessage?: (messages: ChatMessage[]) => void
+}
+
+// Refus conservé dans l'outbox -> motif affiché sur le message (icône + phrase côté interface)
+const PROBLEM_KIND: Partial<Record<MessageRefusal, MessageProblem['kind']>> = {
+  SIGNATURE_KEY_UNKNOWN: 'device',
+  SIGNATURE_INVALID: 'signature',
+  SIGNATURE_MISSING: 'signature',
+  PARENT_MISSING: 'parent',
+  PARENT_WRONG_CHANNEL: 'parent',
+  NOT_MEMBER: 'access',
+}
+
+function toProblem(error: string | undefined): MessageProblem | null {
+  if (!error) return null
+  const refusal = refusalFromError(error)
+  return { kind: (refusal && PROBLEM_KIND[refusal]) || 'other', detail: error }
 }
 
 export const useChat = ({
@@ -144,6 +161,12 @@ export const useChat = ({
     add(unverified, 'inbox')
     add(pending, 'outbox')
     const failedIds = new Set(outboxItems.filter((i) => i.status === 'failed').map((i) => i.id))
+    const outboxErrors = new Map(outboxItems.map((i) => [i.id, i.error]))
+    // Avatars : le serveur joint l'auteur à ses messages ; la présence complète les messages reçus
+    // en temps réel (seuls les utilisateurs connectés y figurent), l'utilisateur courant ses envois
+    const presenceAvatars = new Map(
+      Object.values(connectedUsers).map((u) => [u.id, u.avatar_url ?? null] as const),
+    )
 
     const snapshots = mapReplySnapshots(data?.items)
 
@@ -170,14 +193,23 @@ export const useChat = ({
               ? 'unverified'
               : 'sent'
 
+        const own = !!user?.id && message.user.id === user.id
         return {
           ...message,
-          isOwn: !!user?.id && message.user.id === user.id,
+          user: {
+            ...message.user,
+            avatarUrl:
+              message.user.avatarUrl ??
+              (own ? (user?.avatar_url ?? null) : message.user.id ? (presenceAvatars.get(message.user.id) ?? null) : null),
+          },
+          isOwn: own,
           status,
           replyTo: resolveReplyTo(message.parentId, loadedById, snapshots, deletedIds),
+          // Un message envoyé reste « en attente » ou « échoué » avec son dernier refus connu
+          problem: source === 'outbox' ? toProblem(outboxErrors.get(message.id)) : null,
         }
       })
-  }, [data?.items, realtimeMessages, outboxItems, inboxEnvelopes, patches, deletedIds, channelId, user?.id, user?.name])
+  }, [data?.items, realtimeMessages, outboxItems, inboxEnvelopes, patches, deletedIds, channelId, user?.id, user?.name, user?.avatar_url, connectedUsers])
 
   // Aperçu du bandeau : dérivé des messages affichés, donc à jour si le parent est édité
   const replyingTo = useMemo<ReplyPreview | null>(() => {

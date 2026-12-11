@@ -35,7 +35,7 @@ export function LanTimeline({
       {[...messages].reverse().map((m) => (
         <li key={m.id} className={cn('flex flex-col', m.own ? 'items-end' : 'items-start')}>
           {!m.own && <span className="mb-1 px-1 text-xs font-medium text-foreground/70">{m.authorName ?? 'Anonyme'}</span>}
-          <div className={cn(chat.bubble, m.own ? chat.bubbleOwn : chat.bubbleOther, m.status === 'sending' && chat.bubbleSending, m.status === 'failed' && chat.bubbleFailed)}>
+          <div className={cn(chat.bubble, 'max-w-[min(36rem,85%)]', m.own ? chat.bubbleOwn : chat.bubbleOther, m.status === 'sending' && chat.bubbleSending, m.status === 'failed' && chat.bubbleFailed)}>
             <p className="whitespace-pre-wrap text-sm">{m.content}</p>
           </div>
           <div className="mt-1 flex items-center gap-2 px-1 text-xs text-foreground/55">

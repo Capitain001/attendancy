@@ -40,3 +40,21 @@ export function typingLabel(names: string[]) {
   if (names.length === 2) return `${names[0]} et ${names[1]} écrivent…`
   return 'Plusieurs personnes écrivent…'
 }
+
+// Découpe la liste (déjà triée) en groupes d'un jour. `prev` est le message précédent dans toute
+// la liste, y compris celui de la veille : il sert à décider si l'auteur est répété.
+export function groupByDay(messages: ChatMessage[]) {
+  const groups: { key: string; items: { message: ChatMessage; prev: ChatMessage | undefined }[] }[] = []
+  messages.forEach((message, i) => {
+    const prev = messages[i - 1]
+    const current = groups[groups.length - 1]
+    if (current && prev && isSameDay(prev.createdAt, message.createdAt)) {
+      current.items.push({ message, prev })
+    } else {
+      // Clé = jour local : stable quand des messages plus anciens du même jour arrivent en haut
+      const d = new Date(message.createdAt)
+      groups.push({ key: `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`, items: [{ message, prev }] })
+    }
+  })
+  return groups
+}

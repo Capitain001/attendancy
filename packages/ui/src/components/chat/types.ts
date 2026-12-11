@@ -7,6 +7,17 @@ export const DEFAULT_ANONYMOUS_NAME = 'Anonyme'
 
 export type MessageStatus = 'pending' | 'sent' | 'failed' | 'unverified'
 
+// Pourquoi un message n'est pas parti (voir apps/web/src/hooks/chat/types.ts, même union) :
+//   device    : l'appareil n'est pas enregistré sur ce serveur (clé de signature inconnue)
+//   signature : signature refusée (clé différente de celle connue du serveur)
+//   parent    : le message cité n'est pas encore sur le serveur (se résorbe seul)
+//   access    : accès au canal refusé
+//   other     : autre refus (texte du serveur dans `detail`)
+export type MessageProblem = {
+  kind: 'device' | 'signature' | 'parent' | 'access' | 'other'
+  detail: string
+}
+
 export type ReplyPreview = {
   id: string
   authorName: string | null
@@ -20,10 +31,11 @@ export type ChatMessage = {
   parentId: string | null
   createdAt: string
   editedAt: string | null
-  user: { id: string | null; name: string }
+  user: { id: string | null; name: string; avatarUrl?: string | null }
   isOwn: boolean
   status: MessageStatus
   replyTo: ReplyPreview | null
+  problem?: MessageProblem | null
 }
 
 export interface MessageActions {
@@ -33,6 +45,8 @@ export interface MessageActions {
   onDelete: (id: string) => Promise<boolean>
   onRetry: (id: string, options?: { withoutReply?: boolean }) => unknown
   onDiscard: (id: string) => unknown
+  // Réenregistre cet appareil auprès du serveur ; true = fait. Absent : le bouton n'est pas proposé.
+  onFixDevice?: () => Promise<boolean>
 }
 
 export interface ChatThreadProps {
@@ -60,6 +74,7 @@ export interface ChatThreadProps {
   typingUsers: ReadonlyArray<{ name?: string | null }>
   isMuted: boolean
   toggleMute: () => void
+  fixDevice?: () => Promise<boolean>
   maxLength?: number
   anonymousName?: string
 }

@@ -63,6 +63,9 @@ export function createOutbox({
     add,
     remove,
     markFailed: (id: string, error: string) => patch(id, { status: 'failed', error }),
+    // Dernier refus d'un message qui RESTE en attente (réessai automatique) : sans cela le motif
+    // du blocage n'existe nulle part et la liste affiche seulement « en attente ».
+    note: (id: string, error: string) => patch(id, { error }),
     // `sig` accompagne `parentId` : le parent est signé, le changer oblige à re-signer
     retry: (id: string, change?: Partial<Pick<OutboxItem, 'parentId' | 'sig'>>) =>
       patch(id, { status: 'pending', error: undefined, ...change }),

@@ -15,7 +15,7 @@ export const typography = {
 
   body: cn("text-sm text-text-secondary leading-relaxed"),
 
-  small: cn("text-xs text-text-subtle leading-relaxed"),
+  small: cn("text-xs leading-relaxed"),
 
   // ─── Typographie éditoriale ────────────────────────────────────────────────
 
