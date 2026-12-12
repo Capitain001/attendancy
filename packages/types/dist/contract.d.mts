@@ -1191,6 +1191,7 @@ declare function getMessagesAction(input: GetMessagesInput): Promise<{
         editedAt: Date | null;
         user: {
             id: string;
+            updatedAt: Date;
             avatar_url: string | null;
             firstName: string | null;
             lastName: string | null;
@@ -1236,6 +1237,7 @@ declare function getOlderMessagesAction(input: GetOlderMessagesInput): Promise<{
             editedAt: Date | null;
             user: {
                 id: string;
+                updatedAt: Date;
                 avatar_url: string | null;
                 firstName: string | null;
                 lastName: string | null;
@@ -1294,6 +1296,7 @@ declare function updateMessageAction(input: UpdateMessageInput): Promise<{
         editedAt: Date | null;
         user: {
             id: string;
+            updatedAt: Date;
             avatar_url: string | null;
             firstName: string | null;
             lastName: string | null;
@@ -1331,6 +1334,7 @@ declare function getMessages(channelId: string, orgId: string, limit?: number): 
     editedAt: Date | null;
     user: {
         id: string;
+        updatedAt: Date;
         avatar_url: string | null;
         firstName: string | null;
         lastName: string | null;
@@ -1570,7 +1574,15 @@ declare function getChannelsAction(): Promise<{
     error: string;
     data?: undefined;
 } | {
-    data: GetChannelsDto;
+    data: {
+        type: __generated_prisma_enums.ChannelType;
+        id: string;
+        classId: string | null;
+        groupId: string | null;
+        name: string | null;
+        createdAt: Date;
+        isPrivate: boolean;
+    }[];
     error?: undefined;
 }>;
 declare function getChannelAction(channelId: string): Promise<{
@@ -1687,7 +1699,7 @@ declare function getChannel(channelId: string, orgId: string): Promise<{
     isPrivate: boolean;
 } | null>;
 
-type GetChannelsDto$1 = Awaited<ReturnType<typeof getChannels>>;
+type GetChannelsDto = Awaited<ReturnType<typeof getChannels>>;
 type GetChannelDto = Awaited<ReturnType<typeof getChannel>>;
 
 declare const ACTIONS: {
@@ -1767,4 +1779,4 @@ type ApiInput<K extends ApiAction> = Parameters<ApiClient[K]>[0];
 type ApiOutput<K extends ApiAction> = Awaited<ReturnType<ApiClient[K]>>;
 type StartSessionInput = ApiInput<'startSessionAction'>;
 
-export type { ApiAction, ApiClient, ApiInput, ApiOutput, CreateChannelInput, CreateMessageInput, CreateScheduleInput, GetChannelDto, GetChannelsDto$1 as GetChannelsDto, GetClassesDto, GetMessagesDto, GetNotificationsForUserDto, GetScheduleAttendancesDto, GetSchedulesDto, GetTeacherDailyScheduleDto, GetTeacherNextScheduleDto, GetUnreadCountForUserDto, GetUnreadNotificationsForUserDto, NotificationEvent, NotificationItem, PublicOrganization, PublicUserInfo, ResourceType, StartSessionInput, UpdateChannelDataInput, UpdateMessageDataInput, UpdateScheduleDataInput };
+export type { ApiAction, ApiClient, ApiInput, ApiOutput, CreateChannelInput, CreateMessageInput, CreateScheduleInput, GetChannelDto, GetChannelsDto, GetClassesDto, GetMessagesDto, GetNotificationsForUserDto, GetScheduleAttendancesDto, GetSchedulesDto, GetTeacherDailyScheduleDto, GetTeacherNextScheduleDto, GetUnreadCountForUserDto, GetUnreadNotificationsForUserDto, NotificationEvent, NotificationItem, PublicOrganization, PublicUserInfo, ResourceType, StartSessionInput, UpdateChannelDataInput, UpdateMessageDataInput, UpdateScheduleDataInput };
