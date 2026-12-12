@@ -24,6 +24,9 @@ export function mapMessageUser(
       firstName: name ?? null,
       lastName: null,
       avatar_url: avatar_url ?? null,
+      // Version inconnue (époque) : jamais lue, l'avatar de nos propres messages n'est pas affiché
+      // et le retour serveur remplace ce faux auteur
+      updatedAt: new Date(0),
     },
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { truncatePreview } from '@/services/message/utils'
-import { mapReplySnapshots, resolveReplyTo } from './utils'
+import { mapMessages, mapReplySnapshots, resolveReplyTo } from './utils'
 import type { RealtimeMessage } from './use-realtime-chat'
 import type { ReplyPreview } from './types'
 import type { GetMessagesDto } from '@/services/message'
@@ -43,7 +43,7 @@ describe('reply-to resolution & truncatePreview', () => {
             content: 'Message d origine',
             user: { id: 'u-1', firstName: 'Alice', lastName: 'Dupont' },
           },
-          user: { id: 'u-2', firstName: 'Bob', lastName: null, avatar_url: null },
+          user: { id: 'u-2', firstName: 'Bob', lastName: null, avatar_url: null, updatedAt: new Date(0) },
         },
         {
           id: 'msg-2',
@@ -59,7 +59,7 @@ describe('reply-to resolution & truncatePreview', () => {
             content: 'Message d origine',
             user: { id: 'u-1', firstName: 'Alice', lastName: 'Dupont' },
           },
-          user: { id: 'u-3', firstName: 'Charlie', lastName: null, avatar_url: null },
+          user: { id: 'u-3', firstName: 'Charlie', lastName: null, avatar_url: null, updatedAt: new Date(0) },
         },
         {
           id: 'msg-3',
@@ -70,7 +70,7 @@ describe('reply-to resolution & truncatePreview', () => {
           channelId: 'chan-1',
           parentId: null,
           parent: null,
-          user: { id: 'u-1', firstName: 'Alice', lastName: null, avatar_url: null },
+          user: { id: 'u-1', firstName: 'Alice', lastName: null, avatar_url: null, updatedAt: new Date(0) },
         },
       ]
 
@@ -100,7 +100,7 @@ describe('reply-to resolution & truncatePreview', () => {
             content: null,
             user: { id: 'u-1', firstName: 'Alice', lastName: null },
           },
-          user: { id: 'u-2', firstName: 'Bob', lastName: null, avatar_url: null },
+          user: { id: 'u-2', firstName: 'Bob', lastName: null, avatar_url: null, updatedAt: new Date(0) },
         },
       ]
 
@@ -111,6 +111,44 @@ describe('reply-to resolution & truncatePreview', () => {
         content: null,
         state: 'deleted',
       })
+    })
+  })
+
+  describe('mapMessages', () => {
+    // Message minimal du serveur : seul l'auteur varie d'un test à l'autre
+    const serverMessage = (user: unknown) =>
+      ({
+        id: 'msg-1',
+        content: 'Salut',
+        createdAt: new Date('2026-12-01T09:00:00.000Z'),
+        updatedAt: new Date('2026-12-01T09:00:00.000Z'),
+        editedAt: null,
+        channelId: 'chan-1',
+        parentId: null,
+        parent: null,
+        user,
+      }) as unknown as GetMessagesDto[number]
+
+    it('transmet la version du profil de l’auteur (ISO) pour rafraîchir son avatar', () => {
+      const [mapped] = mapMessages([
+        serverMessage({ id: 'u-1', firstName: 'Alice', lastName: null, avatar_url: 'https://a/b.png', updatedAt: new Date('2026-12-01T10:00:00.000Z') }),
+      ])
+
+      expect(mapped?.user.updatedAt).toBe('2026-12-01T10:00:00.000Z')
+    })
+
+    it('accepte une date déjà sérialisée (cache persisté)', () => {
+      const [mapped] = mapMessages([
+        serverMessage({ id: 'u-1', firstName: 'Alice', lastName: null, avatar_url: null, updatedAt: '2026-12-01T10:00:00.000Z' }),
+      ])
+
+      expect(mapped?.user.updatedAt).toBe('2026-12-01T10:00:00.000Z')
+    })
+
+    it('laisse updatedAt à null quand l’auteur est supprimé', () => {
+      const [mapped] = mapMessages([serverMessage(null)])
+
+      expect(mapped?.user).toMatchObject({ id: null, updatedAt: null })
     })
   })
 

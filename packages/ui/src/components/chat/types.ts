@@ -31,7 +31,8 @@ export type ChatMessage = {
   parentId: string | null
   createdAt: string
   editedAt: string | null
-  user: { id: string | null; name: string; avatarUrl?: string | null }
+  // updatedAt : version du profil, pour rafraîchir un avatar remplacé (même URL, nouveau contenu)
+  user: { id: string | null; name: string; avatarUrl?: string | null; updatedAt?: string | null }
   isOwn: boolean
   status: MessageStatus
   replyTo: ReplyPreview | null

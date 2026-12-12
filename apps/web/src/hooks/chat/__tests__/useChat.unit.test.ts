@@ -33,6 +33,8 @@ vi.mock('react', async (importOriginal) => {
       }
       return [states[idx], setters[idx]]
     }),
+    // Pas de rendu React : une ref est un simple conteneur (valeur initiale) recréé à chaque appel
+    useRef: vi.fn((initial: any) => ({ current: initial })),
     useMemo: vi.fn((fn: () => any) => fn()),
     useCallback: vi.fn((fn: (...args: any[]) => any) => fn),
     useEffect: vi.fn((fn: () => any) => {
@@ -107,6 +109,11 @@ vi.mock('@/modules/chat', () => ({
 
 vi.mock('@/hooks/data/messages/useMessages', () => ({
   useMessages: () => mockMessages,
+}))
+
+// « En ligne » : sans ce mock, useOnline appelle useSyncExternalStore (vrai hook React) hors rendu
+vi.mock('@/hooks/chat/useOnline', () => ({
+  useOnline: () => true,
 }))
 
 vi.mock('@/hooks/chat/use-realtime-chat', () => ({

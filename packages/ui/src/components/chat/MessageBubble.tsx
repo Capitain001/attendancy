@@ -276,7 +276,12 @@ export function MessageBubble({
       {/* Avatar des pairs, une fois par groupe ; une cale garde les bulles alignées dans le groupe */}
       {!own &&
         (showAuthor ? (
-          <UserIcon name={message.user.name} avatarUrl={message.user.avatarUrl} className={chat.avatar} />
+          <UserIcon
+            name={message.user.name}
+            avatarUrl={message.user.avatarUrl}
+            updatedAt={message.user.updatedAt}
+            className={chat.avatar}
+          />
         ) : (
           <span aria-hidden className={chat.avatarSpacer} />
         ))}

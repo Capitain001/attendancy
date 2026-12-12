@@ -14,7 +14,8 @@ export const messageSelect = {
   updatedAt: true,
   channelId: true,
   parentId: true,
-  user: { select: { id: true, firstName: true, lastName: true, avatar_url: true } },
+  // updatedAt : version du profil, pour que UserIcon recharge un avatar remplacé (même URL)
+  user: { select: { id: true, firstName: true, lastName: true, avatar_url: true, updatedAt: true } },
   parent: {
     select: {
       id: true,

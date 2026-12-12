@@ -97,6 +97,7 @@ describe("useMessages", () => {
         firstName: "Alice Martin",
         lastName: null,
         avatar_url: "https://avatar.png",
+        updatedAt: new Date(0),
       },
     });
   });
@@ -145,6 +146,7 @@ describe("useMessages", () => {
         firstName: "Alice",
         lastName: null,
         avatar_url: "https://avatar.png",
+        updatedAt: new Date(0),
       },
     });
   });

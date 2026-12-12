@@ -18,6 +18,8 @@ export const mapMessages = (messages: GetMessagesDto = []): RealtimeMessage[] =>
       id: user?.id ?? null,
       name: getFullName(user?.firstName, user?.lastName) ?? ANONYMOUS_NAME,
       avatarUrl: user?.avatar_url ?? null,
+      // Version du profil (ISO) : change quand l'avatar est remplacé, UserIcon recharge alors l'image
+      updatedAt: user?.updatedAt ? new Date(user.updatedAt).toISOString() : null,
     },
   }))
 

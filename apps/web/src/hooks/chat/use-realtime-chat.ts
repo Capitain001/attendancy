@@ -29,7 +29,9 @@ export type RealtimeMessage = Pick<PersistedMessage, 'id' | 'content' | 'parentI
   editedAt: string | null
   // avatarUrl : renseigné pour les messages du serveur (l'auteur y est joint) ; complété par la
   // présence pour les messages reçus en temps réel
-  user: { id: string | null; name: string; avatarUrl?: string | null }
+  // updatedAt : version du profil de l'auteur (messages du serveur uniquement), pour rafraîchir
+  // l'avatar ; absent des messages temps réel, dont l'avatar vient de la présence
+  user: { id: string | null; name: string; avatarUrl?: string | null; updatedAt?: string | null }
 }
 
 // Édition reçue ou émise : surcouche d'affichage par-dessus le message (cache / temps réel)
