@@ -83,7 +83,9 @@ export async function getDaySchedulesAction(
 }
 
 export async function getCourseScheduleAction(courseId: string) {
-  const auth = await authAccess({ requiredRole: 'DIRECTION' })
+  // allowPersonalOrg : comme les autres actions de planning, le prof propriétaire d'une
+  // org PERSONAL lit les séances de son cours (fiche du cours perso).
+  const auth = await authAccess({ requiredRole: 'DIRECTION', allowPersonalOrg: true })
   if (!auth.data) return { error: auth.error }
   const { orgId } = auth.data
 

@@ -8,6 +8,9 @@ import type { CourseFormValues } from "@/components/personal/teacher/section/Per
 import { updatePersonalCourseAction } from "@/features/personal/services/course";
 import { personal } from "@/modules/personal/paths";
 import { getCourseDetailAction, removeCourseAction } from "@/services/course";
+import { getPlanningResourcesAction } from "@/services/planning";
+import { getCourseScheduleAction } from "@/services/schedule";
+import { getCurrentTeacherId } from "@/services/teacher";
 import { withParams } from "@/utils/server/form/action";
 
 export const metadata: Metadata = {
@@ -24,7 +27,10 @@ export default async function ClassCourseDetailPage({ params }: ClassCourseDetai
   await connection();
   const { slug, classId, courseId } = await params;
 
-  const courseResult = await getCourseDetailAction(courseId);
+  const [courseResult, teacherId] = await Promise.all([
+    getCourseDetailAction(courseId),
+    getCurrentTeacherId(),
+  ]);
   const course = "data" in courseResult ? courseResult.data : null;
 
   // Le cours doit appartenir à la classe de l'URL
@@ -33,6 +39,27 @@ export default async function ClassCourseDetailPage({ params }: ClassCourseDetai
   }
 
   const coursesHref = `${personal.classes(slug)}/${classId}/courses`;
+  // Planning complet de la classe : destination du lien « autres séances »
+  const planningHref = `${personal.home(slug)}/planning?classId=${classId}`;
+
+  // Séances du cours (lecture riche : prof, groupe, verrou, notes...) et ressources de
+  // la classe pour le formulaire de séance. Les deux sont indépendantes : en parallèle.
+  const [scheduleResult, resourcesResult] = await Promise.all([
+    getCourseScheduleAction(courseId),
+    getPlanningResourcesAction(classId),
+  ]);
+  const schedules = "data" in scheduleResult && scheduleResult.data ? scheduleResult.data : [];
+
+  // Le formulaire planifie ce cours uniquement : on ne lui laisse que lui dans la liste
+  // (le cours est alors présélectionné, sans sélecteur à manipuler).
+  // null = ressources indisponibles : la planification est alors désactivée dans l'écran.
+  const resources =
+    "data" in resourcesResult && resourcesResult.data
+      ? {
+          ...resourcesResult.data,
+          courses: resourcesResult.data.courses.filter((c) => c.id === courseId),
+        }
+      : null;
 
   // Modifie le cours. courseId vient des params de la page, jamais du client.
   // Le résultat revient à la sheet : erreur affichée dans la sheet, ou fermeture en succès.
@@ -56,6 +83,10 @@ export default async function ClassCourseDetailPage({ params }: ClassCourseDetai
     <PersonalCourseDetailScreen
       course={course}
       coursesHref={coursesHref}
+      planningHref={planningHref}
+      schedules={schedules}
+      resources={resources}
+      teacherId={teacherId}
       onUpdate={updateCourseForm}
       onRemove={removeCourseForm}
     />
