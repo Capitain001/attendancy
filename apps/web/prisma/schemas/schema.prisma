@@ -1,7 +1,7 @@
 generator client {
   provider        = "prisma-client"
   output          = "../../../../packages/db/src/generated"
-  previewFeatures = ["partialIndexes"]
+  previewFeatures = ["partialIndexes", "relationJoins"]
   //  output   = "../../src/generated/prisma"
 }
 

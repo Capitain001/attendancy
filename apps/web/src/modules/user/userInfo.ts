@@ -8,6 +8,7 @@ import { jwtDecode } from "jwt-decode"
 import { getUser, setUser, removeUser } from "./lru-cache"
 import { headers } from "next/headers"
 import { createBearerClient } from "@/utils/supabase/bearer"
+import { timed } from "@/lib/timing"
 
 
 export interface GetUserInfoOptions {
@@ -40,7 +41,8 @@ export interface GetUserInfoOptions {
  */
 const getSessionOnce = cache(async () => {
   const supabase = await createClient()
-  return supabase.auth.getSession()
+  // Chronométré (LOG_TIMINGS=1) : décodage local du JWT, sauf renouvellement du token (réseau)
+  return timed('supabase.auth.getSession', () => supabase.auth.getSession())
 })
 
 
@@ -82,9 +84,12 @@ const getUserId = cache(async (): Promise<string | null> => {
  */
 const fetchUserFromSupabase = cache(async (userId: string) => {
   const bearer = await getBearerToken()
-  const { data: { user }, error } = bearer
-    ? await createBearerClient().auth.getUser(bearer)
-    : await (await createClient()).auth.getUser()
+  // Chronométré (LOG_TIMINGS=1) : appel RÉSEAU à Supabase Auth. Absent du log = cache LRU utilisé.
+  const { data: { user }, error } = await timed('supabase.auth.getUser', async () =>
+    bearer
+      ? await createBearerClient().auth.getUser(bearer)
+      : await (await createClient()).auth.getUser(),
+  )
 
   if (error || !user) return null
   // Vérification de sécurité: l'userId doit correspondre
@@ -205,4 +210,3 @@ export async function getUserInfo(
 
 
 // Utiliser directement getUserInfo() avec les options appropriées
-

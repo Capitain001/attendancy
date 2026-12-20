@@ -114,10 +114,11 @@ export function ChatThread({
         }}
       />
 
-      {/* Hauteur réservée : l'apparition de l'indicateur ne fait pas bouger la liste */}
-      <p className={cn(typography.xsmall, 'h-5 px-4 text-foreground/70')}>
-        {typingLabel(typingUsers.map((u) => u.name ?? anonymousName))}
-      </p>
+      {typingUsers.length > 0 && (
+        <p className={cn(typography.xsmall, 'h-5 px-4 text-foreground/70')}>
+          {typingLabel(typingUsers.map((u) => u.name ?? anonymousName))}
+        </p>
+      )}
 
       <Composer
         value={newMessage}

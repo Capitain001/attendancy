@@ -54,6 +54,9 @@ export async function getMessages(channelId: string, orgId: string, limit = MESS
   const rows = await prisma.message.findMany({
     where: { channelId, deletedAt: null, channel: { orgId } },
     select: messageSelect,
+    // 'join' : auteur, parent et auteur du parent chargés dans UNE requête SQL (LATERAL JOIN).
+    // Sans cela, le log montre la stratégie 'query' : 4 requêtes en série vers la base distante.
+    relationLoadStrategy: 'join',
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit,
   })
@@ -81,6 +84,8 @@ export async function getOlderMessages(
       ],
     },
     select: messageSelect,
+    // Même stratégie que getMessages : une seule requête SQL pour les relations
+    relationLoadStrategy: 'join',
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit + 1, // +1 : détecte la page suivante sans count(*)
   })

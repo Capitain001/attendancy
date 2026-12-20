@@ -76,20 +76,24 @@ export function TeacherDailyScheduleList<S extends ListSchedule>({
   const progress = m.progress(done, total)
 
   return (
-    <section className="group/past flex flex-1 flex-col gap-10 bg-background px-4 py-8">
+        <section className="group/past flex flex-1 flex-col gap-8 bg-background px-4 py-8 sm:gap-10">
       <header className="flex flex-col items-center gap-2">
         <h1 className="text-center text-2xl font-semibold text-foreground">{m.title}</h1>
 
-        {total > 0 &&
-          (hasToggle ? (
-            // Le compteur est le déclencheur : il déplie les séances passées
-            <label className="cursor-pointer text-sm tabular-nums text-muted-foreground  transition-colors hover:text-foreground has-[input:focus-visible]:text-foreground">
-              <input type="checkbox" className="sr-only" />
-              {progress}
-            </label>
-          ) : (
-            <p className="text-sm tabular-nums text-muted-foreground">{progress}</p>
-          ))}
+        {total > 0 && (
+          // Un seul élément pour le compteur : interactif (dépliant) seulement s'il y a des séances passées
+          <label
+            className={cn(
+              'text-sm tabular-nums text-muted-foreground',
+              hasToggle &&
+                'cursor-pointer transition-colors hover:text-foreground has-[input:focus-visible]:text-foreground',
+            )}
+          >
+            {/* Le checkbox n'existe que si le dépliage est possible */}
+            {hasToggle && <input type="checkbox" className="sr-only" />}
+            {progress}
+          </label>
+        )}
       </header>
 
       {items.length > 0 ? (

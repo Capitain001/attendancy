@@ -52,9 +52,14 @@ export function TeacherDailyOverview<S extends ScheduleCardSchedule>({
 
       {schedule ? (
         <>
-          <div className="min-w-0 uppercase leading-tight text-xl" onClick={() => onScheduleClick?.(schedule)}>
+          {/* Conteneur centré : le nom du cours et l'horaire héritent du même alignement */}
+          <div
+            className="min-w-0 uppercase leading-tight text-xl text-center"
+            onClick={() => onScheduleClick?.(schedule)}
+          >
             <p className="truncate font-medium text-foreground">{schedule.course.name}</p>
-            <span className="inline-block w-full text-sm text-center text-muted-foreground">
+            {/* Plus besoin de text-center ici, hérité du parent */}
+            <span className="inline-block w-full text-sm text-muted-foreground">
               {formatTime(schedule.startTime)} - {formatTime(schedule.endTime)}
             </span>
           </div>

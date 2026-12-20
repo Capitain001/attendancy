@@ -7,6 +7,7 @@ import { getAuthorization } from "./autorization";
 import { Role, Functions, AuthenticatedUser } from "@attendancy/user";
 import { ERROR_CODES, ERRORS } from "@/config";
 import { hasPermission } from '@/services/permission'
+import { timed } from '@/lib/timing'
 import { getEffectivePermissionNames } from '@/services/permission/server'
 import type { OrganizationType, Action, Resource } from '@/generated/prisma/browser'
 
@@ -66,7 +67,8 @@ const getGrantedPermissions = cache((userId: string, orgId: string) =>
  */
 export async function authAccess(params: AuthAccessParams = {}) {
   try {
-    const user = await getUserInfo()
+    // Chronométré (LOG_TIMINGS=1) : identité de l'appelant, cache LRU ou appel Supabase Auth
+    const user = await timed('auth.getUserInfo', () => getUserInfo())
     if (!user?.id) return { error: ERRORS.AUTH.UNAUTHORIZED, code: ERROR_CODES.UNAUTHORIZED }
 
     const orgId = user.organization?.id
@@ -92,7 +94,7 @@ export async function authAccess(params: AuthAccessParams = {}) {
     // La lecture en base n'a lieu que si une permission est exigée : les actions
     // sans droit fin ne paient rien, ni le SUPER_ADMIN.
     if (params.requiredPermission && authenticatedUser.function !== 'SUPER_ADMIN') {
-      const granted = await getGrantedPermissions(authenticatedUser.id, orgId)
+      const granted = await timed('auth.permissions', () => getGrantedPermissions(authenticatedUser.id, orgId))
       if (!hasPermission(granted, params.requiredPermission)) {
         return { error: ERRORS.AUTH.FORBIDDEN, code: ERROR_CODES.FORBIDDEN }
       }
