@@ -45,6 +45,10 @@ export async function getOrgUsage(orgId: string) {
 }
 
 export async function getOrgClassQuota(orgId: string) {
+  'use cache'
+  cacheTag(CACHE.ORG(orgId))
+  cacheLife(CACHE.ORG.life)
+
   return prisma.organizationSettings.findUnique({
     where: { orgId },
     select: { maxClasses: true },

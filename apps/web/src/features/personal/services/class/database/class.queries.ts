@@ -3,7 +3,7 @@ import { CACHE } from "@/cache/server/key"
 import { PERSONAL } from "@/features/personal/constants"
 import { prisma } from "@/lib/prisma"
 
-import { cacheLife , cacheTag} from "next/cache"
+import { cacheLife, cacheTag } from "next/cache"
 
 export async function getDefaultPersonalClass(orgId: string) {
   'use cache'
@@ -40,6 +40,7 @@ export async function getPersonalClasses(orgId: string, classId?: string) {
       id: true,
       name: true,
       type: true,
+      updatedAt: true,
       _count: {
         select: {
           studentEnrollments: { where: { endedAt: null } },

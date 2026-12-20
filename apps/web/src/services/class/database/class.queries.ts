@@ -42,6 +42,10 @@ const where: Prisma.ClassWhereInput = {
 }
 
 export async function getActiveClassesCount(orgId: string) {
+  'use cache'
+  cacheTag(CACHE.CLASS(orgId))
+  cacheLife(CACHE.CLASS.life)
+
   return prisma.class.count({
     where: {
       deletedAt: null,
