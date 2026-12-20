@@ -100,13 +100,25 @@ export function TeacherPlanningEdit({
     onDelete,
   });
 
-  const { hasConflict, isChecking, isRoomAvailable } = useTeacherPlanningAvailability({
-    form,
-    classId,
-    resources,
-    event,
-    enabled: scheduleEditable && !resourcesLoading,
-  });
+  const { isChecking, isRoomAvailable, isTeacherAvailable, isClassAvailable, isGroupAvailable } =
+    useTeacherPlanningAvailability({
+      form,
+      classId,
+      resources,
+      event,
+      enabled: scheduleEditable && !resourcesLoading,
+    });
+
+  // Conflit sur le créneau CHOISI : salle sélectionnée, prof, classe et groupe sélectionné.
+  // On n'utilise pas `hasConflict` du hook : il agrège TOUTES les salles et tous les profs des
+  // ressources, donc une autre salle occupée afficherait l'alerte (et bloquerait l'envoi) à tort.
+  // Sans résultat de vérification, chaque `is…Available` renvoie true : pas de faux blocage.
+  const conflictTeacherId = teacherId ?? event.meta.teacherId;
+  const slotConflict =
+    !isRoomAvailable(form.roomId) ||
+    !isTeacherAvailable(conflictTeacherId) ||
+    !isClassAvailable(classId) ||
+    (form.groupId !== NO_GROUP && !isGroupAvailable(form.groupId));
 
   const uiStatus = useMemo<ScheduleUiStatus>(
     () =>
@@ -124,6 +136,10 @@ export function TeacherPlanningEdit({
   const hasCourses = resources.courses.length > 0;
   const hasRooms = resources.rooms.length > 0;
   const canSubmit = hasCourses && hasRooms && !resourcesLoading;
+
+  // Envoi impossible tant que la disponibilité n'est pas connue (vérification en cours) ou
+  // que le créneau est en conflit : le serveur refuserait de toute façon, autant l'éviter.
+  const submitDisabled = isBusy || !form.courseId || !canSubmit || isChecking || slotConflict;
 
   const currentClassName = useMemo(() => {
     return classes.find((c) => c.id === classId)?.name ?? "Classe";
@@ -316,10 +332,13 @@ export function TeacherPlanningEdit({
                 />
               </Field>
 
-              {hasConflict && !isChecking && (
+              {slotConflict && !isChecking && (
                 <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
                   <AlertTriangle className="size-4 shrink-0" />
-                  <span>Un conflit de disponibilité est détecté sur ce créneau.</span>
+                  <span>
+                    Un conflit de disponibilité est détecté sur ce créneau. Choisissez un autre horaire
+                    pour continuer.
+                  </span>
                 </div>
               )}
             </div>
@@ -342,7 +361,7 @@ export function TeacherPlanningEdit({
         ) : isCreation ? (
           <Button
             onClick={handleSubmit}
-            disabled={isBusy || !form.courseId || !canSubmit}
+            disabled={submitDisabled}
             className="w-full"
           >
             {saving && <Loader2 className="size-4 animate-spin" />}
@@ -352,7 +371,7 @@ export function TeacherPlanningEdit({
           <div className="space-y-2.5">
             <Button
               onClick={handleSubmit}
-              disabled={isBusy || !form.courseId || !canSubmit}
+              disabled={submitDisabled}
               className="w-full"
             >
               {saving && <Loader2 className="size-4 animate-spin" />}

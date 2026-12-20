@@ -1,12 +1,10 @@
 // src/components/personal/teacher/section/PersonalCourseSchedules.tsx
 // Panneau « Séances planifiées » de la fiche du cours : liste + accès au formulaire de séance.
 // Présentation seule : l'écran fournit les événements et les callbacks.
-import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { Calendar, Plus } from 'lucide-react'
 
 import type { ScheduleEvent } from '@/components/event-calendar'
-import { rippleButtonClasses } from '@/components/ui/ripple-button'
 import { cn, formatDate, formatTime } from '@/lib/utils'
 import {
     resolveScheduleUiStatus,
@@ -20,7 +18,9 @@ import {
 const panel = 'overflow-hidden rounded-xs border border-foreground/15'
 const panelHeader = 'flex items-center gap-2 bg-foreground/[0.04] px-4 py-3'
 const panelTitle = 'text-xs font-semibold uppercase tracking-wider text-foreground/75'
-const addButton = cn(rippleButtonClasses, 'rounded-xs py-2')
+// Action secondaire : bouton compact et sobre (pas d'effet ripple), texte en xs.
+const addButton =
+    'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xs border border-foreground/15 px-3 text-xs font-medium text-foreground transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 // Nombre max de séances listées : le reste renvoie au planning.
 const MAX_VISIBLE = 5
@@ -56,13 +56,6 @@ export function PersonalCourseSchedules({ events, planningHref, onAdd, onSelect 
     const visible = (upcoming.length > 0 ? upcoming : rows.slice(-MAX_VISIBLE)).slice(0, MAX_VISIBLE)
     const hidden = rows.length - visible.length
 
-    const addLabel: ReactNode = (
-        <>
-            <Plus aria-hidden="true" className="size-4" />
-            Planifier une séance
-        </>
-    )
-
     return (
         <section className={panel}>
             <div className={panelHeader}>
@@ -71,7 +64,8 @@ export function PersonalCourseSchedules({ events, planningHref, onAdd, onSelect 
                 {/* Avec des séances : le bouton vit dans l'en-tête, hors de la liste */}
                 {onAdd && rows.length > 0 && (
                     <button type="button" onClick={onAdd} className={cn(addButton, 'ml-auto')}>
-                        {addLabel}
+                        <Plus aria-hidden="true" className="size-3.5" />
+                        Planifier
                     </button>
                 )}
             </div>
@@ -81,7 +75,8 @@ export function PersonalCourseSchedules({ events, planningHref, onAdd, onSelect 
                     <p className="text-sm text-foreground/60">Aucune séance planifiée.</p>
                     {onAdd && (
                         <button type="button" onClick={onAdd} className={addButton}>
-                            {addLabel}
+                            <Plus aria-hidden="true" className="size-3.5" />
+                            Planifier une séance
                         </button>
                     )}
                 </div>
