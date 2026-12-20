@@ -1,9 +1,9 @@
 // src/components/personal/teacher/class/PersonalClassCard.tsx
 //apps\web\src\components\personal\teacher\class\PersonalClassCard.tsx
-import Link from "next/link";
 import { Archive, ChevronDown, Pencil } from "lucide-react";
 import { updateClassFormAction, removeClassFormAction } from "@/services/class/form";
 import type { GetPersonalClassesDto } from "@/features/personal/services/class";
+import { PersonalClassSummaryCard } from "./PersonalClassSummaryCard";
 
 type PersonalClassCardProps = {
   class_: Pick<GetPersonalClassesDto[number], "id" | "name" | "_count">;
@@ -20,25 +20,18 @@ const modal =
 const cancelButton =
   "h-9 rounded-md px-3 text-xs font-medium text-foreground/80 hover:text-foreground";
 
-export function PersonalClassCard({ class_, href }: PersonalClassCardProps) {
+// Options web (renommer / archiver) : dépendent des Server Actions, donc hors du composant
+// partagé. Rendu côté serveur puis passé à l'écran partagé via `actionsById`.
+export function PersonalClassCardOptions({
+  class_,
+}: {
+  class_: Pick<GetPersonalClassesDto[number], "id" | "name">;
+}) {
   const renameId = `rename-${class_.id}`;
   const archiveId = `archive-${class_.id}`;
-  const students = class_._count.studentEnrollments;
 
   return (
-    <article className="overflow-hidden rounded-xs border border-foreground/20 bg-foreground/[0.04] transition-colors hover:border-foreground/35">
-      <Link
-        href={href}
-        className="flex min-h-24 flex-col items-start justify-center gap-1.5 px-4 py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-      >
-        <h2 className="line-clamp-2 text-base font-semibold tracking-tight text-foreground/90">
-          {class_.name}
-        </h2>
-        <p className="text-sm text-foreground/70">
-          {class_._count.courses} cours · {students} étudiant{students === 1 ? "" : "s"}
-        </p>
-      </Link>
-
+    <>
       {/* Zone options : dépliable pour éviter les clics involontaires */}
       <details className="group border-t border-foreground/20">
         <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-xs text-foreground/80 transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
@@ -100,6 +93,14 @@ export function PersonalClassCard({ class_, href }: PersonalClassCardProps) {
           </div>
         </form>
       </div>
-    </article>
+    </>
+  );
+}
+
+export function PersonalClassCard({ class_, href }: PersonalClassCardProps) {
+  return (
+    <PersonalClassSummaryCard class_={class_} href={href}>
+      <PersonalClassCardOptions class_={class_} />
+    </PersonalClassSummaryCard>
   );
 }
