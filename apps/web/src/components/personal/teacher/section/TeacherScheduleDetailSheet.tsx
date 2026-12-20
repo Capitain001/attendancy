@@ -9,8 +9,8 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet'
-import { Separator } from '@/components/ui/separator'
-import { formatDuration, formatTime, timeFormatter } from '@/lib/utils'
+
+import { formatDuration, formatTime  } from '@/lib/utils'
 import type { GetTeacherDailyScheduleDto } from '@attendancy/types'
 
 type Props = {

@@ -76,7 +76,7 @@ export function TeacherDailyScheduleList<S extends ListSchedule>({
   const progress = m.progress(done, total)
 
   return (
-        <section className="group/past flex flex-1 flex-col gap-8 bg-background px-4 py-8 sm:gap-10">
+    <section className="group/past flex flex-1 flex-col gap-10 bg-background px-4 py-8">
       <header className="flex flex-col items-center gap-2">
         <h1 className="text-center text-2xl font-semibold text-foreground">{m.title}</h1>
 

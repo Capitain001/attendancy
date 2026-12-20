@@ -1,16 +1,16 @@
 // src/components/personal/teacher/section/PersonalCourseDetail.tsx
-// Fiche d'un cours : contenu seul, sans routeur ni action serveur. Ce qui dépend de
-// l'app hôte (lien, boutons) arrive en slots, comme `countdown` / `action` dans
-// TeacherDailyOverview.
-import type { ReactNode } from 'react'
+// Fiche d'un cours : visuel complet, JSX en interne. L'écran fournit données et callbacks.
+import Link from 'next/link'
 import { Calendar } from 'lucide-react'
 
 import {
     CourseInfoList,
     CourseInfoRow,
 } from '@/components/personal/teacher/courses/CourseRows'
-import { formatDate, formatTime } from '@/lib/utils'
+import { DeletePCourseModal } from '@/components/personal/teacher/courses/DeletePCourseModal'
+import { cn, formatDate, formatTime } from '@/lib/utils'
 import type { GetCourseDetailDto } from '@/services/course'
+import { rippleButtonClasses } from '@/components/ui/ripple-button'
 
 type Course = NonNullable<GetCourseDetailDto>
 
@@ -26,15 +26,15 @@ const MAX_SCHEDULES = 5
 
 type Props = {
     course: Course
-    // Lien vers la liste des cours de la classe (rendu par l'app hôte)
-    classLink: ReactNode
-    // Bouton « Modifier »
-    action: ReactNode
-    // Déclencheur de suppression (modal de confirmation)
-    removeAction: ReactNode
+    // Lien vers la liste des cours de la classe
+    coursesHref: string
+    // Clic sur « Modifier » (ouvre la sheet, état porté par l'écran)
+    onEdit: () => void
+    // Suppression, confirmée dans la modale
+    onRemove: () => Promise<void>
 }
 
-export function PersonalCourseDetail({ course, classLink, action, removeAction }: Props) {
+export function PersonalCourseDetail({ course, coursesHref, onEdit, onRemove }: Props) {
     const visibleSchedules = course.schedules.slice(0, MAX_SCHEDULES)
     const hiddenSchedules = course.schedules.length - visibleSchedules.length
 
@@ -42,9 +42,14 @@ export function PersonalCourseDetail({ course, classLink, action, removeAction }
         <main className="min-h-screen bg-background px-4 pt-4 pb-8 sm:px-6">
             <div className="mx-auto w-full max-w-2xl space-y-8">
                 <header className="space-y-4">
-                    {/* Contexte : classe, semestre */}
+                    {/* Contexte : classe (lien vers la liste des cours), semestre */}
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-foreground/70">
-                        {classLink}
+                        <Link
+                            href={coursesHref}
+                            className="font-medium text-foreground underline-offset-4 transition-colors hover:underline"
+                        >
+                            {course.class.name}
+                        </Link>
                         {course.term?.name && <span>{course.term.name}</span>}
                     </p>
 
@@ -55,24 +60,35 @@ export function PersonalCourseDetail({ course, classLink, action, removeAction }
                     </div>
                 </header>
 
-                {/* Chiffres clés : lignes libellé / valeur séparées par des traits */}
-                <CourseInfoList>
-                    <CourseInfoRow label="Étudiants" value={course.class._count.studentEnrollments} />
-                    <CourseInfoRow label="Crédits" value={course.credits} />
-                    <CourseInfoRow
-                        label="Durée"
-                        value={`${course.durationDone}h / ${course.durationTotal}h`}
-                    />
-                    <CourseInfoRow label="Séances" value={course.schedules.length} />
-                </CourseInfoList>
+                <div className="space-y-6">
+                    {/* Chiffres clés : lignes libellé / valeur séparées par des traits */}
+                    <CourseInfoList>
+                        <CourseInfoRow label="Étudiants" value={course.class._count.studentEnrollments} />
+                        <CourseInfoRow label="Crédits" value={course.credits} />
+                        <CourseInfoRow
+                            label="Durée"
+                            value={`${course.durationDone}h / ${course.durationTotal}h`}
+                        />
+                        <CourseInfoRow label="Séances" value={course.schedules.length} />
+                    </CourseInfoList>
 
-                {course.description && (
-                    <p className="border-l-2 border-primary pl-4 text-sm leading-relaxed text-foreground/80">
-                        {course.description}
-                    </p>
-                )}
-                {/* Modifier : en bas à droite, à la suite des infos */}
-                <div className="flex justify-end">{action}</div>
+                    {course.description && (
+                        <p className="border-l-2 border-primary pl-4 text-sm leading-relaxed text-foreground/80">
+                            {course.description}
+                        </p>
+                    )}
+                    {/* Modifier : en bas à droite, à la suite des infos */}
+                    <div className="flex justify-end">
+                        <button
+                            type="button"
+                            onClick={onEdit}
+                            className={cn(rippleButtonClasses, "py-2 rounded-xs")}
+                        >
+                            Modifier
+                        </button>
+                    </div>
+                </div>
+
 
                 <section className={panel}>
                     <div className={panelHeader}>
@@ -90,7 +106,8 @@ export function PersonalCourseDetail({ course, classLink, action, removeAction }
                                             {formatDate(schedule.startTime, 'EEE d MMM')}
                                         </p>
                                         <p className="text-xs text-foreground/60">
-                                            {formatTime(schedule.startTime, 'h')} – {formatTime(schedule.endTime, 'h')}
+                                            {formatTime(schedule.startTime, 'h')} –{' '}
+                                            {formatTime(schedule.endTime, 'h')}
                                             {` · ${schedule.room.name}`}
                                         </p>
                                     </div>
@@ -118,7 +135,7 @@ export function PersonalCourseDetail({ course, classLink, action, removeAction }
                             Le cours et ses séances seront retirés de la classe.
                         </p>
                     </div>
-                    {removeAction}
+                    <DeletePCourseModal courseName={course.name} action={onRemove} />
                 </section>
             </div>
         </main>

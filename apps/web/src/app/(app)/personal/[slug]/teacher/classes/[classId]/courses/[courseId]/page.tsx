@@ -4,11 +4,11 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { PersonalCourseDetailScreen } from "@/components/personal/teacher/screen/PersonalCourseDetailScreen";
-import { FeedbackToast } from "@/components/tools/toast/FeedbackToast";
-import { updatePersonalCourseFormAction } from "@/features/personal/services/course";
+import type { CourseFormValues } from "@/components/personal/teacher/section/PersonalCourseEditSheet";
+import { updatePersonalCourseAction } from "@/features/personal/services/course";
 import { personal } from "@/modules/personal/paths";
 import { getCourseDetailAction, removeCourseAction } from "@/services/course";
-import { getFeedback, withParams } from "@/utils/server/form/action";
+import { withParams } from "@/utils/server/form/action";
 
 export const metadata: Metadata = {
   title: "Détail du cours | Attendancy",
@@ -17,17 +17,12 @@ export const metadata: Metadata = {
 
 interface ClassCourseDetailPageProps {
   params: Promise<{ slug: string; classId: string; courseId: string }>;
-  // Retour de la modification (?status=update | ?error=update)
-  searchParams: Promise<{ error?: string; status?: string }>;
 }
 
 // Page serveur : charge le cours et fournit données + actions à l'écran.
-export default async function ClassCourseDetailPage({
-  params,
-  searchParams,
-}: ClassCourseDetailPageProps) {
+export default async function ClassCourseDetailPage({ params }: ClassCourseDetailPageProps) {
   await connection();
-  const [{ slug, classId, courseId }, query] = await Promise.all([params, searchParams]);
+  const { slug, classId, courseId } = await params;
 
   const courseResult = await getCourseDetailAction(courseId);
   const course = "data" in courseResult ? courseResult.data : null;
@@ -37,11 +32,18 @@ export default async function ClassCourseDetailPage({
     notFound();
   }
 
-  const feedback = getFeedback("course", query);
   const coursesHref = `${personal.classes(slug)}/${classId}/courses`;
 
+  // Modifie le cours. courseId vient des params de la page, jamais du client.
+  // Le résultat revient à la sheet : erreur affichée dans la sheet, ou fermeture en succès.
+  async function updateCourseForm(values: CourseFormValues) {
+    "use server";
+    const res = await updatePersonalCourseAction({ courseId, data: values });
+    // Seule l'erreur revient au client, pas la ligne DB.
+    return { error: "error" in res ? res.error : undefined };
+  }
+
   // Supprime le cours puis retourne à la liste (le cours supprimé n'a plus de page).
-  // courseId vient des params de la page, pas du formulaire.
   async function removeCourseForm() {
     "use server";
     const res = await removeCourseAction(courseId);
@@ -51,16 +53,11 @@ export default async function ClassCourseDetailPage({
   }
 
   return (
-    <>
-      <FeedbackToast error={feedback.error} status={feedback.status} />
-      {/* key : la redirection (?status / ?error) remonte l'écran, ce qui referme la sheet */}
-      <PersonalCourseDetailScreen
-        key={query.status ?? query.error ?? "idle"}
-        course={course}
-        coursesHref={coursesHref}
-        onUpdate={updatePersonalCourseFormAction.bind(null, courseId)}
-        onRemove={removeCourseForm}
-      />
-    </>
+    <PersonalCourseDetailScreen
+      course={course}
+      coursesHref={coursesHref}
+      onUpdate={updateCourseForm}
+      onRemove={removeCourseForm}
+    />
   );
 }

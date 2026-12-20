@@ -1,9 +1,11 @@
 // src/components/personal/teacher/section/PersonalCourseEditSheet.tsx
 // Édition de l'identité d'un cours (nom, crédits, durée, description) dans une sheet,
 // même coque que TeacherScheduleDetailSheet. Champs en `input.underline` : épuré.
+// UI React pure : aucune dépendance à Next ni aux server actions, la requête est fournie
+// par l'app hôte via `onSubmit`.
 'use client'
 
-import { useState, useTransition, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { input } from '@attendancy/ui/styles/ui/input'
 
 import { Button } from '@/components/ui/button'
@@ -16,8 +18,16 @@ import {
 } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import type { GetCourseDetailDto } from '@/services/course'
+import { rippleButtonClasses } from '@/components/ui/ripple-button'
 
 type Course = NonNullable<GetCourseDetailDto>
+
+export type CourseFormValues = {
+    name: string
+    credits: number
+    durationTotal: number
+    description: string
+}
 
 export type UpdateCourseResult = { error?: string }
 
@@ -25,9 +35,15 @@ type Props = {
     course: Pick<Course, 'name' | 'description' | 'credits' | 'durationTotal'>
     open: boolean
     onOpenChange: (open: boolean) => void
-    // Reçoit les champs `data.*` du formulaire ; l'id du cours est ajouté côté serveur.
-    onSubmit: (formData: FormData) => Promise<UpdateCourseResult>
+    // Fourni par l'app hôte : l'id du cours et l'org sont gérés de son côté.
+    onSubmit: (values: CourseFormValues) => Promise<UpdateCourseResult>
     onSaved: () => void
+}
+
+// Chaîne vide → NaN : le schéma la refuse, là où Number("") donnerait 0 en silence.
+function toNumber(value: FormDataEntryValue | null) {
+    const text = String(value ?? '').trim()
+    return text === '' ? NaN : Number(text)
 }
 
 export function PersonalCourseEditSheet({ course, open, onOpenChange, onSubmit, onSaved }: Props) {
@@ -50,19 +66,33 @@ type EditFormProps = Pick<Props, 'course' | 'onSubmit' | 'onSaved'> & { onCancel
 
 function EditForm({ course, onSubmit, onSaved, onCancel }: EditFormProps) {
     const [error, setError] = useState<string | null>(null)
-    const [isPending, startTransition] = useTransition()
+    const [isPending, setIsPending] = useState(false)
 
-    function handleSubmit(formData: FormData) {
+    async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+        // preventDefault : pas de reset automatique des champs, la saisie survit à une erreur
+        e.preventDefault()
+        const fd = new FormData(e.currentTarget)
+
         setError(null)
-        startTransition(async () => {
-            const res = await onSubmit(formData)
+        setIsPending(true)
+        try {
+            const res = await onSubmit({
+                name: String(fd.get('name') ?? ''),
+                credits: toNumber(fd.get('credits')),
+                durationTotal: toNumber(fd.get('durationTotal')),
+                description: String(fd.get('description') ?? ''),
+            })
             if (res.error) setError(res.error)
             else onSaved()
-        })
+        } catch {
+            setError('Une erreur est survenue.')
+        } finally {
+            setIsPending(false)
+        }
     }
 
     return (
-        <form action={handleSubmit} className="flex flex-col gap-12">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-12">
             <SheetHeader className="gap-4 p-0 text-left">
                 <SheetTitle className="text-2xl font-semibold tracking-tight text-foreground">
                     Modifier le cours
@@ -75,7 +105,7 @@ function EditForm({ course, onSubmit, onSaved, onCancel }: EditFormProps) {
             <div className="flex flex-col gap-6">
                 <Field label="Nom">
                     <input
-                        name="data.name"
+                        name="name"
                         defaultValue={course.name}
                         required
                         maxLength={100}
@@ -85,7 +115,7 @@ function EditForm({ course, onSubmit, onSaved, onCancel }: EditFormProps) {
 
                 <Field label="Crédits">
                     <input
-                        name="data.credits"
+                        name="credits"
                         type="number"
                         inputMode="decimal"
                         defaultValue={course.credits}
@@ -98,7 +128,7 @@ function EditForm({ course, onSubmit, onSaved, onCancel }: EditFormProps) {
 
                 <Field label="Durée prévue" suffix="h">
                     <input
-                        name="data.durationTotal"
+                        name="durationTotal"
                         type="number"
                         inputMode="numeric"
                         defaultValue={course.durationTotal}
@@ -111,11 +141,11 @@ function EditForm({ course, onSubmit, onSaved, onCancel }: EditFormProps) {
 
                 <Field label="Description">
                     <textarea
-                        name="data.description"
+                        name="description"
                         rows={4}
                         defaultValue={course.description ?? ''}
                         maxLength={500}
-                        className={cn(input.underline, input.textarea, 'resize-none')}
+                        className={cn( input.textarea, 'resize-none w-full')}
                     />
                 </Field>
             </div>
@@ -131,9 +161,18 @@ function EditForm({ course, onSubmit, onSaved, onCancel }: EditFormProps) {
                 <Button type="button" variant="ghost" onClick={onCancel} disabled={isPending}>
                     Annuler
                 </Button>
-                <Button type="submit" disabled={isPending}>
-                    {isPending ? 'Enregistrement…' : 'Enregistrer'}
-                </Button>
+
+                          <button
+                            type="submit" disabled={isPending}
+                            className={cn(
+                              rippleButtonClasses,
+                              " rounded-xs py-2",
+                            )}
+                          
+                          >
+                             {isPending ? 'Enregistrement…' : 'Enregistrer'}
+                          </button>
+                        
             </div>
         </form>
     )

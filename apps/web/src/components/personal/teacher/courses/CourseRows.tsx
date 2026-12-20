@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 // ═══ STYLES ═════════════════════════════════════════════════════════════
 
 // Conteneur commun : lignes empilées, un trait fin entre chaque.
-const list = "flex flex-col divide-y divide-border text-sm";
+const list = "flex flex-col border-b text-sm";
 
 const label = "text-muted-foreground";
 
