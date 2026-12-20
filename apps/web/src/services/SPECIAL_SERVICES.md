@@ -12,8 +12,6 @@ const specialServices = [
     "device",
 ];
 
-
-
 ---
 
 ## 1. Services orchestrateurs (aucun modèle Prisma propre)
