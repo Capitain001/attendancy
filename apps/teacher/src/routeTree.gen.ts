@@ -15,6 +15,7 @@ import { Route as AuthRouteRouteImport } from './routes/auth/route'
 import { Route as AppClassesRouteImport } from './routes/_app/classes'
 import { Route as AppHomeRouteImport } from './routes/_app/home'
 import { Route as AppPlanningRouteImport } from './routes/_app/planning'
+import { Route as AppSessionRouteImport } from './routes/_app/session'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AppSessionsIndexRouteImport } from './routes/_app/sessions.index'
 import { Route as AppSessionsSessionIdRouteImport } from './routes/_app/sessions.$sessionId'
@@ -49,6 +50,11 @@ const AppPlanningRoute = AppPlanningRouteImport.update({
   path: '/planning',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppSessionRoute = AppSessionRouteImport.update({
+  id: '/session',
+  path: '/session',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AuthLoginRoute = AuthLoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -76,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/classes': typeof AppClassesRoute
   '/home': typeof AppHomeRoute
   '/planning': typeof AppPlanningRoute
+  '/session': typeof AppSessionRoute
   '/auth/login': typeof AuthLoginRoute
   '/sessions/$sessionId': typeof AppSessionsSessionIdRoute
   '/auth/signup/personal': typeof AuthSignupPersonalRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByTo {
   '/classes': typeof AppClassesRoute
   '/home': typeof AppHomeRoute
   '/planning': typeof AppPlanningRoute
+  '/session': typeof AppSessionRoute
   '/auth/login': typeof AuthLoginRoute
   '/sessions/$sessionId': typeof AppSessionsSessionIdRoute
   '/auth/signup/personal': typeof AuthSignupPersonalRoute
@@ -100,6 +108,7 @@ export interface FileRoutesById {
   '/_app/classes': typeof AppClassesRoute
   '/_app/home': typeof AppHomeRoute
   '/_app/planning': typeof AppPlanningRoute
+  '/_app/session': typeof AppSessionRoute
   '/auth/login': typeof AuthLoginRoute
   '/_app/sessions/$sessionId': typeof AppSessionsSessionIdRoute
   '/auth/signup/personal': typeof AuthSignupPersonalRoute
@@ -113,6 +122,7 @@ export interface FileRouteTypes {
     | '/classes'
     | '/home'
     | '/planning'
+    | '/session'
     | '/auth/login'
     | '/sessions/$sessionId'
     | '/auth/signup/personal'
@@ -124,6 +134,7 @@ export interface FileRouteTypes {
     | '/classes'
     | '/home'
     | '/planning'
+    | '/session'
     | '/auth/login'
     | '/sessions/$sessionId'
     | '/auth/signup/personal'
@@ -136,6 +147,7 @@ export interface FileRouteTypes {
     | '/_app/classes'
     | '/_app/home'
     | '/_app/planning'
+    | '/_app/session'
     | '/auth/login'
     | '/_app/sessions/$sessionId'
     | '/auth/signup/personal'
@@ -192,6 +204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPlanningRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/session': {
+      id: '/_app/session'
+      path: '/session'
+      fullPath: '/session'
+      preLoaderRoute: typeof AppSessionRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/auth/login': {
       id: '/auth/login'
       path: '/login'
@@ -227,6 +246,7 @@ interface AppRouteRouteChildren {
   AppClassesRoute: typeof AppClassesRoute
   AppHomeRoute: typeof AppHomeRoute
   AppPlanningRoute: typeof AppPlanningRoute
+  AppSessionRoute: typeof AppSessionRoute
   AppSessionsSessionIdRoute: typeof AppSessionsSessionIdRoute
   AppSessionsIndexRoute: typeof AppSessionsIndexRoute
 }
@@ -235,6 +255,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppClassesRoute: AppClassesRoute,
   AppHomeRoute: AppHomeRoute,
   AppPlanningRoute: AppPlanningRoute,
+  AppSessionRoute: AppSessionRoute,
   AppSessionsSessionIdRoute: AppSessionsSessionIdRoute,
   AppSessionsIndexRoute: AppSessionsIndexRoute,
 }

@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams, usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import { AlertCircle, CheckCircle2, LogIn, LogOut, Radio,} from "lucide-react";
 import { differenceInMinutes } from "date-fns";
@@ -79,16 +79,18 @@ function fmtDuration(minutes: number) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+// reportBasePath : préfixe de la route du rapport de séance, propre à chaque app
+// (web : /personal/<slug>/teacher/sessions, teacher : /sessions). Redirection vers `${reportBasePath}/<id>` à la clôture.
 export default function SessionPageInner({
   schedule,
   teacherId,
+  reportBasePath,
 }: {
   schedule: TeacherSchedule;
   teacherId: string;
+  reportBasePath?: string;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const params = useParams<{ slug?: string }>();
 
   const startAt = useMemo(() => new Date(schedule.startTime), [schedule.startTime]);
   const endAt = useMemo(() => new Date(schedule.endTime), [schedule.endTime]);
@@ -113,10 +115,8 @@ export default function SessionPageInner({
     },
     onEnded: (_durationMinutes, endedSessionId) => {
       setOptimisticSession((prev) => (prev ? { ...prev, status: "COMPLETED" } : prev));
-      if (pathname?.startsWith("/personal/") && params?.slug && endedSessionId) {
-        router.push(
-          `/personal/${encodeURIComponent(params.slug)}/teacher/sessions/${endedSessionId}`,
-        );
+      if (reportBasePath && endedSessionId) {
+        router.push(`${reportBasePath}/${endedSessionId}`);
       }
     },
   });

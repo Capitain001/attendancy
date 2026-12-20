@@ -6,5 +6,5 @@ export const Route = createFileRoute("/_app/home")({
 });
 
 function TeacherHomePage() {
-  return <TeacherDailyScreen sessionsHref="/sessions" />;
+  return <TeacherDailyScreen sessionsHref="/session" />;
 }

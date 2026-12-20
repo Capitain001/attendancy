@@ -9,7 +9,14 @@ import { useNextSchedule } from "@/hooks/data/sessions/useNextSchedule";
 import SessionPageInner from "./section/SessionPageInner";
 import { ScrollNavigator } from "@ui/components/navigation/scroll-navigator";
 
-export default function TeacherSessionPage({ teacherId }: { teacherId: string }) {
+// reportBasePath : transmis à SessionPageInner (voir son commentaire).
+export default function TeacherSessionPage({
+  teacherId,
+  reportBasePath,
+}: {
+  teacherId: string;
+  reportBasePath?: string;
+}) {
   const { schedule, isLoading } = useNextSchedule({ teacherId });
 
   if (isLoading) {
@@ -33,7 +40,7 @@ export default function TeacherSessionPage({ teacherId }: { teacherId: string })
     <ScrollNavigator
       className="bg-background"
       panels={[
-        <SessionPageInner key="session" schedule={schedule} teacherId={teacherId} />,
+        <SessionPageInner key="session" schedule={schedule} teacherId={teacherId} reportBasePath={reportBasePath} />,
         <div key="attendance" className="flex h-full flex-col">
           <AttendanceList
             scheduleId={schedule.id}
