@@ -6,7 +6,7 @@ import {
   computeAttendanceRate,
   type AttendanceCounts,
 } from "@/services/attendance/policy";
-import { GetTeacherPastSessionsDto } from "@/services/session";
+import type { GetTeacherPastSessionsDto } from "@attendancy/types";
 
 type PastSession = GetTeacherPastSessionsDto["sessions"][number];
 
@@ -20,12 +20,14 @@ function countStatuses(attendances: PastSession["schedule"]["attendances"]) {
   }, {});
 }
 
+// basePath : préfixe de la route de détail, propre à chaque app (web : /personal/<slug>/teacher/sessions,
+// teacher : /sessions). Le lien final est `${basePath}/<id de la séance>`.
 export function TeacherPastSessionList({
   sessions,
-  slug,
+  basePath,
 }: {
   sessions: PastSession[];
-  slug: string;
+  basePath: string;
 }) {
   if (sessions.length === 0) {
     return <p className="text-sm text-muted-foreground">Aucune session passée.</p>;
@@ -41,7 +43,7 @@ export function TeacherPastSessionList({
         return (
           <li key={id}>
             <Link
-              href={`/personal/${encodeURIComponent(slug)}/teacher/sessions/${id}`}
+              href={`${basePath}/${id}`}
               className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <div className="min-w-0">

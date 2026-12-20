@@ -32,7 +32,7 @@ export default defineConfig({
         replacement: path.resolve(__dirname, "../../packages/rpc/src/generated/planning.ts"),
       },
       {
-        find: /^@\/services\/(schedule\/policy|schedule\/queries|planning\/policy|planning\/queries|session\/policy)$/,
+        find: /^@\/services\/(schedule\/policy|schedule\/queries|planning\/policy|planning\/queries|session\/policy|attendance\/policy)$/,
         replacement: path.resolve(__dirname, "../web/src/services/$1"),
       },
       {

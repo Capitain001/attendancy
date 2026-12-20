@@ -10,6 +10,7 @@ import type {
   GetTeacherDailyScheduleDto,
   GetTeacherNextScheduleDto,
 } from '@/services/schedule/types'
+import type { GetTeacherPastSessionsDto } from '@/services/session/types'
 import type { GetScheduleAttendancesDto } from '@/services/attendance/types'
 import type { GetClassesDto } from '@/services/class/types'
 import type { GetMessagesDto } from '@/services/message/types'
@@ -45,6 +46,7 @@ export type {
   GetSchedulesDto,
   GetTeacherDailyScheduleDto,
   GetTeacherNextScheduleDto,
+  GetTeacherPastSessionsDto,
   GetScheduleAttendancesDto,
   GetClassesDto,
   GetMessagesDto,

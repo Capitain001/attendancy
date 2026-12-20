@@ -523,6 +523,13 @@ export async function buildSessionAttendancePDFDoc(
   return { doc, filename };
 }
 
+export async function buildSessionAttendancePDFBytes(
+  data: SessionAttendanceReportData,
+): Promise<{ bytes: Uint8Array; filename: string }> {
+  const { doc, filename } = await buildSessionAttendancePDFDoc(data);
+  return { bytes: new Uint8Array(doc.output("arraybuffer")), filename };
+}
+
 export async function buildAndDownloadSessionAttendancePDF(
   data: SessionAttendanceReportData,
 ): Promise<void> {

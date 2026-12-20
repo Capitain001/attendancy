@@ -12,10 +12,18 @@ import { mockGetTeacherPastSessions } from '@/data/mocks/mock.session'
 export async function getTeacherPastSessionsAction(input: GetTeacherPastSessionsInput) {
   const auth = await authAccess()
   if (!auth.data) return { error: auth.error }
-  const { orgId } = auth.data
+  const { orgId, user } = auth.data
 
   const parsed = v.safeParse(getTeacherPastSessionsSchema, input)
   if (!parsed.success) return { error: parsed.issues[0]?.message ?? 'Données invalides' }
+
+  // teacherId vient du client (action exposée en RPC) : sans cette garde, n'importe quel
+  // utilisateur de l'org pourrait lire les séances d'un autre enseignant. Seule la
+  // direction peut consulter celles d'autrui, les autres ne voient que les leurs.
+  const isStaff = user.role === 'DIRECTION' || user.role === 'ADMIN'
+  if (!isStaff && parsed.output.teacherId !== user.organization?.teacherId) {
+    return { error: ERRORS.AUTH.FORBIDDEN }
+  }
 
   try {
     return { data: await getTeacherPastSessions(parsed.output.teacherId, orgId, parsed.output.page) }

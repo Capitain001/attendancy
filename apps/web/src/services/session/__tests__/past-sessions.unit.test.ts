@@ -35,6 +35,7 @@ import { getTeacherPastSessionsAction } from '../actions/session.queries'
 
 const VALID_TEACHER_ID = 'a6eebc99-9c0b-4ef8-bb6d-6bb9bd380a77'
 const VALID_ORG_ID = 'b1eebc99-9c0b-4ef8-bb6d-6bb9bd380a22'
+const OTHER_TEACHER_ID = 'c2eebc99-9c0b-4ef8-bb6d-6bb9bd380a33'
 
 function makeFakeSessionRow(index: number) {
   return {
@@ -162,7 +163,11 @@ describe('getTeacherPastSessionsAction (server action)', () => {
     authAccessMock.mockResolvedValue({
       data: {
         orgId: VALID_ORG_ID,
-        user: { id: 'user-1', role: 'TEACHER' },
+        user: {
+          id: 'user-1',
+          role: 'TEACHER',
+          organization: { teacherId: VALID_TEACHER_ID },
+        },
       },
     })
   })
@@ -187,6 +192,33 @@ describe('getTeacherPastSessionsAction (server action)', () => {
 
     expect(res).toEqual({ error: 'ID invalide' })
     expect(findManyMock).not.toHaveBeenCalled()
+  })
+
+  it("refuse à un enseignant de lire les séances d'un autre enseignant sans interroger la base", async () => {
+    const res = await getTeacherPastSessionsAction({
+      teacherId: OTHER_TEACHER_ID,
+      page: 1,
+    })
+
+    expect(res).toEqual({ error: 'Accès non autorisé' })
+    expect(findManyMock).not.toHaveBeenCalled()
+  })
+
+  it("autorise la direction à lire les séances d'un enseignant de l'org", async () => {
+    authAccessMock.mockResolvedValue({
+      data: {
+        orgId: VALID_ORG_ID,
+        user: { id: 'user-2', role: 'DIRECTION', organization: { teacherId: null } },
+      },
+    })
+    findManyMock.mockResolvedValue([])
+
+    const res = await getTeacherPastSessionsAction({
+      teacherId: OTHER_TEACHER_ID,
+      page: 1,
+    })
+
+    expect(res).toEqual({ data: { sessions: [], hasNext: false } })
   })
 
   it("utilise l'orgId du token auth et retourne les sessions paginées", async () => {

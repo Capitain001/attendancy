@@ -10,14 +10,15 @@ import { ArrowLeft, CheckCircle2, FileDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import {
-  buildAndDownloadSessionAttendancePDF,
-  type SessionAttendanceReportData,
-} from "@/lib/export/session-attendance/pdf";
+import type { SessionAttendanceReportData } from "@/lib/export/session-attendance/pdf";
 
 interface TeacherSessionSummaryScreenProps {
   report: SessionAttendanceReportData;
-  slug: string;
+  // Destination des liens de retour, propre à chaque app (web : accueil enseignant du slug, teacher : /sessions).
+  backHref: string;
+  // Adaptateur de sauvegarde optionnel (ex. Tauri fs/dialog sur Desktop/Android).
+  // Sans lui, téléchargement navigateur standard via jsPDF.
+  onSavePdf?: (file: { bytes: Uint8Array; filename: string }) => Promise<void>;
 }
 
 function fmtDuration(minutes: number | null | undefined): string {
@@ -50,7 +51,8 @@ function StatItem({
 
 export function TeacherSessionSummaryScreen({
   report,
-  slug,
+  backHref,
+  onSavePdf,
 }: TeacherSessionSummaryScreenProps) {
   const [isExporting, setIsExporting] = useState(false);
 
@@ -67,12 +69,17 @@ export function TeacherSessionSummaryScreen({
     ? `${schedule.className} · ${schedule.groupName}`
     : schedule.className;
 
-  const backHref = `/personal/${encodeURIComponent(slug)}/teacher`;
-
   const handleExportPdf = async () => {
     try {
       setIsExporting(true);
-      await buildAndDownloadSessionAttendancePDF(report);
+      // Chargement paresseux : jsPDF reste hors du bundle initial tant que l'utilisateur n'exporte pas.
+      const pdf = await import("@/lib/export/session-attendance/pdf");
+      if (onSavePdf) {
+        const file = await pdf.buildSessionAttendancePDFBytes(report);
+        await onSavePdf(file);
+      } else {
+        await pdf.buildAndDownloadSessionAttendancePDF(report);
+      }
       toast.success("Rapport de présence téléchargé en PDF.");
     } catch (err) {
       toast.error(

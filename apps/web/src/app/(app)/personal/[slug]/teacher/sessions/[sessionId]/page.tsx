@@ -39,6 +39,11 @@ export default async function PersonalTeacherSessionSummaryPage({
     );
   }
 
-  return <TeacherSessionSummaryScreen report={res.data} slug={slug} />;
+  return (
+    <TeacherSessionSummaryScreen
+      report={res.data}
+      backHref={`/personal/${encodeURIComponent(slug)}/teacher`}
+    />
+  );
 }
 

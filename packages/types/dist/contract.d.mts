@@ -844,6 +844,7 @@ declare function getPersonalClassesAction(input?: GetPersonalClassesInput): Prom
         type: __generated_prisma_enums.ClassType;
         id: string;
         name: string;
+        updatedAt: Date;
         _count: {
             courses: number;
             studentEnrollments: number;
@@ -1415,6 +1416,106 @@ declare function getBridgeMessagesAction(input: GetBridgeMessagesInput): Promise
 
 type GetMessagesDto = Awaited<ReturnType<typeof getMessages>>;
 
+declare const getTeacherPastSessionsSchema: v.ObjectSchema<{
+    readonly teacherId: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.UuidAction<string, "ID invalide">]>;
+    readonly page: v.SchemaWithPipe<readonly [v.NumberSchema<undefined>, v.IntegerAction<number, undefined>, v.MinValueAction<number, 1, "Page invalide">]>;
+}, undefined>;
+type GetTeacherPastSessionsInput = v.InferInput<typeof getTeacherPastSessionsSchema>;
+
+declare function getTeacherPastSessionsAction(input: GetTeacherPastSessionsInput): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: {
+        sessions: {
+            id: string;
+            status: __generated_prisma_enums.SessionStatus;
+            schedule: {
+                endTime: Date;
+                startTime: Date;
+                room: {
+                    name: string;
+                };
+                class: {
+                    name: string;
+                };
+                group: {
+                    name: string;
+                } | null;
+                course: {
+                    name: string;
+                };
+                attendances: {
+                    status: __generated_prisma_enums.AttendanceStatus;
+                }[];
+            };
+        }[];
+        hasNext: boolean;
+    };
+    error?: undefined;
+}>;
+declare function getSessionReportAction(sessionId: string): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: {
+        schedule: {
+            id: string;
+            teacherId: string;
+            startTime: Date;
+            endTime: Date;
+            scheduleType: __generated_prisma_enums.ScheduleType;
+            status: __generated_prisma_enums.ScheduleStatus;
+            notes: string | null;
+            courseName: string;
+            courseCode: string;
+            roomName: string;
+            className: string;
+            classLevel: __generated_prisma_enums.Level;
+            groupName: string | null;
+            teacher: {
+                firstName: string;
+                lastName: string;
+                email: string;
+            };
+        };
+        organization: {
+            name: string;
+            logo: string | null;
+        };
+        session: {
+            id: string;
+            status: __generated_prisma_enums.SessionStatus;
+            checkIn: Date | null;
+            checkOut: Date | null;
+            durationMinutes: number | null;
+            isLate: boolean;
+        };
+        summary: {
+            total: number;
+            attended: number;
+            rate: number;
+            present: number;
+            late: number;
+            absent: number;
+            excused: number;
+        };
+        attendances: {
+            id: string;
+            status: "PRESENT" | "LATE" | "ABSENT" | "EXCUSED";
+            recordedAt: Date;
+            notes: string | null;
+            student: {
+                id: string;
+                firstName: string;
+                lastName: string;
+                email: string;
+            };
+        }[];
+    };
+    error?: undefined;
+}>;
+
 type StartSessionInput$1 = {
     scheduleId: string;
     coords: {
@@ -1461,6 +1562,35 @@ declare function generateTokenAction(sessionId: string): Promise<{
     };
     error?: undefined;
 }>;
+
+declare function getTeacherPastSessions(teacherId: string, orgId: string, page: number): Promise<{
+    sessions: {
+        id: string;
+        status: __generated_prisma_enums.SessionStatus;
+        schedule: {
+            endTime: Date;
+            startTime: Date;
+            room: {
+                name: string;
+            };
+            class: {
+                name: string;
+            };
+            group: {
+                name: string;
+            } | null;
+            course: {
+                name: string;
+            };
+            attendances: {
+                status: __generated_prisma_enums.AttendanceStatus;
+            }[];
+        };
+    }[];
+    hasNext: boolean;
+}>;
+
+type GetTeacherPastSessionsDto = Awaited<ReturnType<typeof getTeacherPastSessions>>;
 
 declare function getScheduleAttendancesAction({ scheduleId }: {
     scheduleId: string;
@@ -1740,6 +1870,8 @@ declare const ACTIONS: {
     readonly startSessionAction: typeof startSessionAction;
     readonly completeSessionAction: typeof completeSessionAction;
     readonly generateTokenAction: typeof generateTokenAction;
+    readonly getTeacherPastSessionsAction: typeof getTeacherPastSessionsAction;
+    readonly getSessionReportAction: typeof getSessionReportAction;
     readonly getScheduleAttendancesAction: typeof getScheduleAttendancesAction;
     readonly confirmAttendanceAction: typeof confirmAttendanceAction;
     readonly confirmAllAttendancesAction: typeof confirmAllAttendancesAction;
@@ -1779,4 +1911,4 @@ type ApiInput<K extends ApiAction> = Parameters<ApiClient[K]>[0];
 type ApiOutput<K extends ApiAction> = Awaited<ReturnType<ApiClient[K]>>;
 type StartSessionInput = ApiInput<'startSessionAction'>;
 
-export type { ApiAction, ApiClient, ApiInput, ApiOutput, CreateChannelInput, CreateMessageInput, CreateScheduleInput, GetChannelDto, GetChannelsDto, GetClassesDto, GetMessagesDto, GetNotificationsForUserDto, GetScheduleAttendancesDto, GetSchedulesDto, GetTeacherDailyScheduleDto, GetTeacherNextScheduleDto, GetUnreadCountForUserDto, GetUnreadNotificationsForUserDto, NotificationEvent, NotificationItem, PublicOrganization, PublicUserInfo, ResourceType, StartSessionInput, UpdateChannelDataInput, UpdateMessageDataInput, UpdateScheduleDataInput };
+export type { ApiAction, ApiClient, ApiInput, ApiOutput, CreateChannelInput, CreateMessageInput, CreateScheduleInput, GetChannelDto, GetChannelsDto, GetClassesDto, GetMessagesDto, GetNotificationsForUserDto, GetScheduleAttendancesDto, GetSchedulesDto, GetTeacherDailyScheduleDto, GetTeacherNextScheduleDto, GetTeacherPastSessionsDto, GetUnreadCountForUserDto, GetUnreadNotificationsForUserDto, NotificationEvent, NotificationItem, PublicOrganization, PublicUserInfo, ResourceType, StartSessionInput, UpdateChannelDataInput, UpdateMessageDataInput, UpdateScheduleDataInput };

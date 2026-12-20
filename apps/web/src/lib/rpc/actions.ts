@@ -46,6 +46,8 @@ import {
   startSessionAction,
   completeSessionAction,
   generateTokenAction,
+  getTeacherPastSessionsAction,
+  getSessionReportAction,
 } from "@/services/session";
 import {
   getScheduleAttendancesAction,
@@ -106,6 +108,8 @@ export const ACTIONS = {
   startSessionAction,
   completeSessionAction,
   generateTokenAction,
+  getTeacherPastSessionsAction,
+  getSessionReportAction,
   getScheduleAttendancesAction,
   confirmAttendanceAction,
   confirmAllAttendancesAction,
