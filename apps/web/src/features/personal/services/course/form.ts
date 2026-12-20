@@ -24,19 +24,11 @@ function toNumber(value: unknown) {
   return text === "" ? NaN : Number(text);
 }
 
-// Champs : name, description, credits, durationTotal (toujours des chaînes dans un FormData).
-// courseId vient de la page (params), jamais du formulaire. Pas de redirection ici :
-// la destination (succès / échec) dépend de la page appelante.
-export async function updatePersonalCourseFormAction(courseId: string, formData: FormData) {
-  const fields = formDataToObject(formData);
+// Champs : data.name, data.description, data.credits, data.durationTotal
+// courseId vient de la page (params), injecté ici : jamais lu depuis le formulaire.
+const update = withRedirect(toFormAction(updatePersonalCourseAction), "update", "");
 
-  return updatePersonalCourseAction({
-    courseId,
-    data: {
-      name: String(fields.name ?? ""),
-      description: String(fields.description ?? ""),
-      credits: toNumber(fields.credits),
-      durationTotal: toNumber(fields.durationTotal),
-    },
-  });
+export async function updatePersonalCourseFormAction(courseId: string, formData: FormData) {
+  formData.set("courseId", courseId);
+  return update(formData);
 }

@@ -1,6 +1,6 @@
 // src/features/personal/services/course/validation.ts
 import * as v from 'valibot'
-import { validateWithId } from '@/utils/server/validation'
+import { validateWithId ,coercedNumber  } from '@/utils/server/validation'
 import type { UpdatePersonalCourseData } from './types'
 
 export const createPersonalCourseSchema = v.object({
@@ -31,12 +31,11 @@ export const updatePersonalCourseDataSchema = v.object({
   description: v.optional(
     v.pipe(v.string(), v.trim(), v.maxLength(500), v.transform((value) => value || null)),
   ),
-  // Nombres stricts : la conversion chaîne → nombre se fait dans la couche formulaire (form.ts),
-  // pour ne pas casser un appelant qui passe déjà de vrais nombres.
-  credits: v.optional(v.number('Crédits invalides')),
+  // Number ou chaîne numérique (FormData) : la conversion est faite ici par coercedNumber.
+  credits: v.optional(coercedNumber('Crédits invalides')),
   // Int en base : un décimal serait refusé par Prisma, d'où v.integer.
   durationTotal: v.optional(
-    v.pipe(v.number('Durée invalide'), v.integer('Durée : nombre entier requis')),
+    v.pipe(coercedNumber('Durée invalide'), v.integer('Durée : nombre entier requis')),
   ),
 } satisfies Record<keyof UpdatePersonalCourseData, unknown>)
 

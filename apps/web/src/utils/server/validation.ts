@@ -39,3 +39,13 @@ export function validateWithId<
     data: TDataSchema
   })
 }
+
+
+
+// Accepte un number ou une chaîne numérique (FormData, query string, JSON) ; sort toujours un number.
+export const coercedNumber = (message: string) =>
+  v.pipe(
+    v.union([v.number(), v.pipe(v.string(), v.trim(), v.nonEmpty(), v.toNumber())], message),
+    v.number(message),
+    v.finite(message),
+  )

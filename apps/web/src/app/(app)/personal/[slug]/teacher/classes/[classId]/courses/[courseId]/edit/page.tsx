@@ -64,11 +64,11 @@ export default async function EditClassCoursePage({
 
     // redirect lève une exception : dernière instruction, hors try/catch.
     // Succès : retour à la fiche (toast « Cours modifié »). Échec : on reste sur l'édition.
-    redirect(
-      res.error
-        ? withParams(editHref, { error: "update" })
-        : withParams(courseHref, { status: "update" }),
-    );
+    // redirect(
+    //   res.error
+    //     ? withParams(editHref, { error: "update" })
+    //     : withParams(courseHref, { status: "update" }),
+    // );
   }
 
   return (
