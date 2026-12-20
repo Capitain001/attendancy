@@ -4,7 +4,7 @@ import { MobileNavMenu } from "@attendancy/ui";
 
 type NavItem = {
   heading: string;
-  to: "/home" | "/planning" | "/classes" | "/sessions";
+  to: "/home" | "/planning" | "/classes" | "/sessions" | "/notifications";
 };
 
 const navItems: NavItem[] = [
@@ -12,6 +12,7 @@ const navItems: NavItem[] = [
   { heading: "Planning", to: "/planning" },
   { heading: "Classes", to: "/classes" },
   { heading: "Séances", to: "/sessions" },
+  { heading: "Notifications", to: "/notifications" },
 ];
 
 export const Route = createFileRoute("/_app")({
