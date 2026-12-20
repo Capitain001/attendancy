@@ -22,10 +22,12 @@ export const UI = {
       error: {
         failed: 'L’opération a échoué. Réessayez.',
         create: 'Le cours n’a pas pu être créé. Vérifiez le nom et réessayez.',
+        update: 'Le cours n’a pas pu être modifié. Vérifiez les champs et réessayez.',
         quota: 'La limite de cours de votre espace est atteinte.',
       },
       status: {
         create: 'Cours créé.',
+        update: 'Cours modifié.',
       },
     },
   },

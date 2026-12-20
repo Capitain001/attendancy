@@ -1,4 +1,3 @@
-// src/features/personal/services/course/database/course.mutations.ts
 // apps/web/src/features/personal/services/course/database/course.mutations.ts
 import { prisma } from '@/lib/prisma'
 import { tryConstraint } from '@/utils/server/prisma'
@@ -6,6 +5,7 @@ import { invalidateEvent } from '@/cache/server/graph'
 import type { Prisma } from '@/generated/prisma/client'
 import { PERSONAL } from '@/features/personal/constants'
 import type { CreatePersonalCourseData } from '../types'
+import type { UpdatePersonalCourseDataOutput } from '../validation'
 
 type Tx = Prisma.TransactionClient
 
@@ -131,5 +131,35 @@ export async function createPersonalCourse(
     ...(result.group ? [invalidateEvent('GROUP_CREATED', orgId, classId)] : []),
   ])
 
+  return result
+}
+
+// ─── Update : identité du cours ──────────────────────────────────────────────
+// Un seul aller-retour : le filtre tenant (orgId) et l'état (deletedAt: null) sont
+// dans le where. Cours inexistant, d'une autre org ou déjà supprimé → P2025, traduit
+// par tryConstraint. `data` est le payload seul (sans id), typé par la validation.
+// classId est sélectionné uniquement pour l'invalidation du cache et retiré du retour.
+export async function updatePersonalCourse(
+  courseId: string,
+  orgId: string,
+  data: UpdatePersonalCourseDataOutput,
+) {
+  const { classId, ...result } = await tryConstraint(
+    prisma.course.update({
+      where: { id: courseId, orgId, deletedAt: null },
+      data,
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        credits: true,
+        durationTotal: true,
+        classId: true,
+      },
+    }),
+  )
+
+  // Invalidation APRÈS l'écriture : la fiche et la liste des cours se rechargent.
+  await invalidateEvent('COURSE_UPDATED', orgId, classId)
   return result
 }
