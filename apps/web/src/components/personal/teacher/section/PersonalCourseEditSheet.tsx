@@ -145,7 +145,11 @@ function EditForm({ course, onSubmit, onSaved, onCancel }: EditFormProps) {
                         rows={4}
                         defaultValue={course.description ?? ''}
                         maxLength={500}
-                        className={cn( input.textarea, 'resize-none w-full')}
+                        placeholder="Objectifs, programme, notes…"
+                        className={cn(
+                            input.textarea,
+                            'rounded-xs border border-border/10  focus-visible:border-text-primary'
+                        )}
                     />
                 </Field>
             </div>
@@ -162,17 +166,17 @@ function EditForm({ course, onSubmit, onSaved, onCancel }: EditFormProps) {
                     Annuler
                 </Button>
 
-                          <button
-                            type="submit" disabled={isPending}
-                            className={cn(
-                              rippleButtonClasses,
-                              " rounded-xs py-2",
-                            )}
-                          
-                          >
-                             {isPending ? 'Enregistrement…' : 'Enregistrer'}
-                          </button>
-                        
+                <button
+                    type="submit" disabled={isPending}
+                    className={cn(
+                        rippleButtonClasses,
+                        " rounded-xs py-2",
+                    )}
+
+                >
+                    {isPending ? 'Enregistrement…' : 'Enregistrer'}
+                </button>
+
             </div>
         </form>
     )

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft, BookOpen, Clock } from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronRight, Clock } from "lucide-react";
 
 import { personal } from "@/modules/personal/paths";
 import { getFeedback } from "@/utils/server/form/action";
@@ -46,69 +46,79 @@ export default async function ClassCoursesPage({ params, searchParams }: ClassCo
   const coursesBaseHref = `${classBaseHref}/courses`;
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 sm:px-6">
-      <div className="mx-auto w-full max-w-5xl space-y-6">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-2">
+    <main className="min-h-screen bg-background px-4 py-6 sm:px-6">
+      <div className="mx-auto w-full max-w-4xl space-y-6">
+        <header className="space-y-4 border-b border-foreground/15 pb-4">
+          <div className="flex items-center justify-between gap-4">
             <Link
               href={classBaseHref}
-              className="inline-flex items-center gap-1 text-xs text-foreground/40 transition-colors hover:text-foreground/70"
+              aria-label={`Retour à ${classData.name}`}
+              className="inline-flex min-h-9 shrink-0 items-center text-foreground/50 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <ArrowLeft aria-hidden="true" className="size-3" />
-              {classData.name}
+              <ArrowLeft aria-hidden="true" className="size-4" />
             </Link>
-            <h1 className="text-2xl font-bold tracking-tight">Cours de la classe</h1>
-            <p className="text-sm text-foreground/45">
-              {courses.length === 0
-                ? "Aucun cours associé à cette classe."
-                : `${courses.length} cours associé${courses.length > 1 ? "s" : ""}.`}
-            </p>
+
+            <div className="flex min-w-0 items-baseline gap-2">
+              <span className="shrink-0 text-xl font-medium tracking-tight text-foreground/50">
+                Cours
+              </span>
+              <span className="text-xl text-foreground/30">·</span>
+              <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
+                {classData.name}
+              </h1>
+            </div>
           </div>
-          <CreatePCourseModal classId={classId} withGroup={classData.type === "THEMATIC"} />
+
         </header>
 
         <FeedbackToast error={feedback.error} status={feedback.status} />
 
         {courses.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-foreground/15 px-6 py-14 text-center">
-            <div className="flex size-11 items-center justify-center rounded-full bg-foreground/5 text-foreground/45">
+          <div className="flex flex-col items-center justify-center gap-3 rounded-xs border border-dashed border-foreground/20 px-6 py-12 text-center">
+            <div className="flex size-10 items-center justify-center rounded-xs border border-foreground/15 bg-foreground/[0.03] text-foreground/50">
               <BookOpen aria-hidden="true" className="size-5" />
             </div>
-            <div className="grid gap-1">
-              <p className="text-sm font-medium text-foreground/70">Aucun cours pour cette classe</p>
-              <p className="text-xs text-foreground/40">
-                Créez un cours pour cette classe pour commencer à planifier les séances.
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-foreground/80">Aucun cours pour cette classe</p>
+              <p className="text-xs text-foreground/50">
+                Ajoutez un cours pour commencer à planifier les séances.
               </p>
             </div>
           </div>
         ) : (
-          // Liste des cours : flex + gap pour séparer les lignes sans prolonger le fond entre elles
-          <div className="rounded-xl border border-foreground/10">
-            <div className="flex flex-col gap-1 overflow-hidden rounded-2xl p-1">
-              {courses.map((course, index) => (
-                // rounded-lg dès le mobile : chaque fond bg-foreground/2 forme une pastille distincte
-                <Link
-                  key={course.id}
-                  href={`${coursesBaseHref}/${course.id}`}
-                  className="group/row flex h-14 items-center gap-3 rounded-lg bg-[#f5f4f3] dark:bg-foreground/2 px-3 text-sm transition-colors sm:h-10 sm:bg-transparent sm:hover:bg-foreground/5"
-                >
-                  <span className="w-4 shrink-0 text-right font-mono text-[11px] tabular-nums text-foreground/40">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span className="h-px w-3 shrink-0 bg-foreground/10" />
-                  <span className="truncate text-foreground group-hover/row:text-foreground">
-                    {course.name}
-                  </span>
-                  <span className="h-px flex-1 bg-foreground/10" />
-                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs tabular-nums text-foreground/50">
-                    <Clock aria-hidden="true" className="size-3" />
-                    {course.durationTotal}h
-                  </span>
-                </Link>
-              ))}
-            </div>
+          <div className="divide-y divide-foreground/10 rounded-xs border border-foreground/20 bg-background">
+            {courses.map((course, index) => (
+              <Link
+                key={course.id}
+                href={`${coursesBaseHref}/${course.id}`}
+                className="group/row flex min-h-12 items-center gap-3 px-3 py-2.5 text-sm transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-4"
+              >
+                <span className="w-6 shrink-0 font-mono text-xs tabular-nums text-foreground/40">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-medium text-foreground/90 group-hover/row:text-foreground">
+                  {course.name}
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums text-foreground/50">
+                  <Clock aria-hidden="true" className="size-3.5" />
+                  {course.durationTotal}h
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-foreground/30 transition-transform group-hover/row:translate-x-0.5 group-hover/row:text-foreground/70"
+                />
+              </Link>
+            ))}
           </div>
         )}
+
+        <div className="flex justify-end">
+          <CreatePCourseModal
+            classId={classId}
+            withGroup={classData.type === "THEMATIC"}
+            className="rounded-xs"
+          />
+        </div>
       </div>
     </main>
   );

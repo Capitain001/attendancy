@@ -7,10 +7,10 @@ import {
     CourseInfoList,
     CourseInfoRow,
 } from '@/components/personal/teacher/courses/CourseRows'
-import { DeletePCourseModal } from '@/components/personal/teacher/courses/DeletePCourseModal'
 import { cn } from '@/lib/utils'
 import type { GetCourseDetailDto } from '@/services/course'
 import { rippleButtonClasses } from '@/components/ui/ripple-button'
+import { ArrowLeft, ChevronDown, Settings } from 'lucide-react'
 
 type Course = NonNullable<GetCourseDetailDto>
 
@@ -27,8 +27,8 @@ type Props = {
     coursesHref: string
     // Clic sur « Modifier » (ouvre la sheet, état porté par l'écran)
     onEdit: () => void
-    // Suppression, confirmée dans la modale
-    onRemove: () => Promise<void>
+    // Clic sur « Paramètres » (ouvre la sheet, état porté par l'écran)
+    onSettings: () => void
 }
 
 export function PersonalCourseDetail({
@@ -37,41 +37,56 @@ export function PersonalCourseDetail({
     schedules,
     coursesHref,
     onEdit,
-    onRemove,
+    onSettings,
 }: Props) {
     return (
         <main className="min-h-screen bg-background px-4 pt-4 pb-8 sm:px-6">
             <div className="mx-auto w-full max-w-2xl space-y-8">
-                <header className="space-y-4">
-                    {/* Contexte : classe (lien vers la liste des cours), semestre */}
-                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-foreground/70">
+                <header>
+                    <div className="flex items-center justify-between gap-4">
                         <Link
                             href={coursesHref}
-                            className="font-medium text-foreground underline-offset-4 transition-colors hover:underline"
+                            aria-label={`Retour à ${course.class.name}`}
+                            className="inline-flex min-h-9 shrink-0 items-center text-foreground/50 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
-                            {course.class.name}
+                            <ArrowLeft aria-hidden="true" className="size-4" />
                         </Link>
-                        {course.term?.name && <span>{course.term.name}</span>}
-                    </p>
 
-                    <div className="flex items-start justify-between gap-4">
-                        <h1 className="min-w-0 text-2xl font-semibold tracking-tight text-foreground">
-                            {course.name}
-                        </h1>
+                        <div className="flex min-w-0 items-baseline gap-2">
+                            <span className="truncate text-xl font-medium text-foreground/50">
+                                {course.class.name}
+                            </span>
+                            <span className="text-xl text-foreground/30">·</span>
+                            <h1 className="shrink-0 text-xl font-semibold text-foreground">
+                                {course.name}
+                            </h1>
+                        </div>
                     </div>
                 </header>
 
                 <div className="space-y-6">
                     {/* Chiffres clés : lignes libellé / valeur séparées par des traits */}
-                    <CourseInfoList>
-                        <CourseInfoRow label="Étudiants" value={course.class._count.studentEnrollments} />
-                        <CourseInfoRow label="Crédits" value={course.credits} />
-                        <CourseInfoRow
-                            label="Durée"
-                            value={`${course.durationDone}h / ${course.durationTotal}h`}
-                        />
-                        <CourseInfoRow label="Séances" value={scheduleCount} />
-                    </CourseInfoList>
+                    <details className="group">
+                        <summary className="flex cursor-pointer select-none list-none items-center justify-between gap-4 border-b border-foreground/15 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
+                            <span className="text-foreground/70">Durée</span>
+                            <span className="flex items-center gap-2 font-medium tabular-nums text-foreground">
+                                {course.durationDone}h / {course.durationTotal}h
+                                <ChevronDown
+                                    aria-hidden="true"
+                                    className="size-4 text-foreground/50 transition-transform group-open:rotate-180"
+                                />
+                            </span>
+                        </summary>
+
+                        <CourseInfoList>
+                            <CourseInfoRow label="Crédits" value={course.credits} />
+                            <CourseInfoRow
+                                label="Étudiants"
+                                value={course.class._count.studentEnrollments}
+                            />
+                            <CourseInfoRow label="Séances" value={scheduleCount} />
+                        </CourseInfoList>
+                    </details>
 
                     {course.description && (
                         <p className="border-l-2 border-primary pl-4 text-sm leading-relaxed text-foreground/80">
@@ -79,30 +94,27 @@ export function PersonalCourseDetail({
                         </p>
                     )}
                     {/* Modifier : en bas à droite, à la suite des infos */}
-                    <div className="flex justify-end">
+                    <div className="flex items-center justify-between">
+                        <button
+                            type="button"
+                            onClick={onSettings}
+                            className="flex cursor-pointer items-center gap-2 rounded-xs px-2 py-2 -ml-2 text-sm text-foreground/70 transition-colors hover:bg-foreground/5 hover:text-foreground"
+                        >
+                            <Settings aria-hidden="true" className="size-4" />
+                            Paramètres
+                        </button>
+
                         <button
                             type="button"
                             onClick={onEdit}
-                            className={cn(rippleButtonClasses, "py-2 rounded-xs")}
+                            className="cursor-pointer rounded-xs border border-foreground/20 bg-foreground/[0.04] px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-foreground/35 hover:bg-foreground/[0.08]"
                         >
                             Modifier
                         </button>
                     </div>
                 </div>
 
-
                 {schedules}
-
-                {/* Suppression : en bas, séparée du contenu, action secondaire et discrète */}
-                <section className="flex flex-col gap-3 rounded-xs border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="grid gap-0.5">
-                        <h2 className="text-sm font-semibold">Supprimer ce cours</h2>
-                        <p className="text-xs text-foreground/70">
-                            Le cours et ses séances seront retirés de la classe.
-                        </p>
-                    </div>
-                    <DeletePCourseModal courseName={course.name} action={onRemove} />
-                </section>
             </div>
         </main>
     )

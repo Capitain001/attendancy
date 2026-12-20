@@ -15,8 +15,8 @@ import {
 // ═══ STYLES ═════════════════════════════════════════════════════════════
 
 // Panneau : en-tête teinté + corps sur fond de page.
-const panel = 'overflow-hidden rounded-xs border border-foreground/15'
-const panelHeader = 'flex items-center gap-2 bg-foreground/[0.04] px-4 py-3'
+const panel = 'overflow-hidden rounded-xs border border-foreground/5'
+const panelHeader = 'flex items-center gap-2 bg-foreground/[0.04] px-1 py-3'
 const panelTitle = 'text-xs font-semibold uppercase tracking-wider text-foreground/75'
 // Action secondaire : bouton compact et sobre (pas d'effet ripple), texte en xs.
 const addButton =
@@ -71,7 +71,7 @@ export function PersonalCourseSchedules({ events, planningHref, onAdd, onSelect 
             </div>
 
             {rows.length === 0 ? (
-                <div className="flex flex-col items-start gap-3 p-4">
+                <div className="flex flex-col items-start gap-3 px-1 py-4">
                     <p className="text-sm text-foreground/60">Aucune séance planifiée.</p>
                     {onAdd && (
                         <button type="button" onClick={onAdd} className={addButton}>
@@ -96,11 +96,10 @@ export function PersonalCourseSchedules({ events, planningHref, onAdd, onSelect 
                                     </p>
                                     <p className="text-xs text-foreground/60">
                                         {formatTime(event.start, 'h')} – {formatTime(event.end, 'h')}
-                                        {event.location ? ` · ${event.location}` : ''}
                                     </p>
                                 </div>
                                 {/* Libellé canonique (source unique : policy.ts) */}
-                                <span className="shrink-0 rounded-sm bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-foreground/70">
+                                <span className="shrink-0 rounded-xs bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-foreground/70">
                                     {SCHEDULE_UI_STATUS_LABEL[status]}
                                 </span>
                             </>
@@ -112,12 +111,12 @@ export function PersonalCourseSchedules({ events, planningHref, onAdd, onSelect 
                                     <button
                                         type="button"
                                         onClick={() => onSelect(event)}
-                                        className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03] focus-visible:outline-none"
+                                        className="flex w-full cursor-pointer items-center gap-3 px-1 py-3 text-left transition-colors hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03] focus-visible:outline-none"
                                     >
                                         {content}
                                     </button>
                                 ) : (
-                                    <div className="flex items-center gap-3 px-4 py-3">{content}</div>
+                                    <div className="flex items-center gap-3 px-1 py-3">{content}</div>
                                 )}
                             </li>
                         )
@@ -126,7 +125,7 @@ export function PersonalCourseSchedules({ events, planningHref, onAdd, onSelect 
                         <li>
                             <Link
                                 href={planningHref}
-                                className="block px-4 py-3 text-xs text-foreground/60 underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                                className="block px-1 py-3 text-xs text-foreground/60 underline-offset-4 transition-colors hover:text-foreground hover:underline"
                             >
                                 + {hidden} autre{hidden > 1 ? 's' : ''} séance{hidden > 1 ? 's' : ''} · Voir le
                                 planning

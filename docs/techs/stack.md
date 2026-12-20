@@ -96,3 +96,8 @@ Ce qui **ne se porte pas** directement :
 - Service worker → web uniquement
 
 Pour le transport des Server Actions vers les applications clientes, voir [`rpc-systeme.md`](./rpc-systeme.md).
+
+
+repo:
+github.com/Capitain001/attendancy (main).
+Dans le bac à sable distant, `binaries.prisma.sh` et les polices Google sont bloqués. Contournement Prisma utilisé en sandbox : `PRISMA_SCHEMA_ENGINE_BINARY=/bin/true DATABASE_URL=postgresql://x:x@localhost:5432/x bunx prisma generate`, puis `bunx next typegen`.

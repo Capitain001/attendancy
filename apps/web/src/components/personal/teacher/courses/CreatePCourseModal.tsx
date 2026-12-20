@@ -1,13 +1,10 @@
-// src/components/personal/teacher/courses/CreatePCourseModal.tsx
 import { createPersonalCourseFormAction } from "@/features/personal/services/course";
+import { cn } from "@/lib/utils";
 import { Plus, X } from "lucide-react";
 
 export const CREATE_COURSE_MODAL_ID = "create-course";
 const MODAL_ID = CREATE_COURSE_MODAL_ID;
 
-// Plein écran : le popover natif est déjà fixed + inset-0, on lui donne
-// toute la taille du viewport. Pas de `display` ici : il rendrait le
-// popover toujours visible. Le centrage se fait dans le formulaire.
 const modal =
   "m-0 h-dvh w-dvw max-h-none max-w-none overflow-y-auto border-0 bg-background p-0 text-foreground";
 
@@ -16,17 +13,24 @@ const cancelButton =
 
 interface CreatePCourseModalProps {
   classId: string;
-  // Mécanique interne (classe thématique) : jamais exposée à l'utilisateur.
   withGroup?: boolean;
+  className?: string;
 }
 
-export function CreatePCourseModal({ classId, withGroup = false }: CreatePCourseModalProps) {
+export function CreatePCourseModal({
+  classId,
+  withGroup = false,
+  className,
+}: CreatePCourseModalProps) {
   return (
     <>
       <button
         type="button"
         popoverTarget={MODAL_ID}
-        className="inline-flex h-10 w-fit items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+        className={cn(
+          "inline-flex h-10 w-fit items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90",
+          className
+        )}
       >
         <Plus aria-hidden="true" className="size-4" />
         Nouveau cours

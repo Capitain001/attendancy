@@ -27,7 +27,7 @@ export const input = {
     "focus-visible:outline-none"
   ),
 
-  textarea: cn("min-h-[8rem] pt-3"),
+  textarea: cn("min-h-[8rem] w-full resize-none px-3 py-2 text-sm focus-visible:outline-none"),
   label: cn("mb-1.5 block text-sm font-medium"),
   // label: cn("mb-1.5 block text-xs text-text-subtle"),
 } as const;

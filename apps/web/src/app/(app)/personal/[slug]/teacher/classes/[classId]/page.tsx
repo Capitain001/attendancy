@@ -9,7 +9,6 @@ import {
   Calendar,
   ChevronRight,
   ClipboardCheck,
-  GraduationCap,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -40,34 +39,23 @@ export default async function PersonalTeacherClassPage({ params }: PageProps) {
   const cards = [
     {
       title: "Étudiants & Invitations",
-      description:
-        "Invitez des étudiants par lien ou QR code et suivez leurs inscriptions.",
       href: `${personal.classes(slug)}/${classId}/invitation`,
       icon: UserPlus,
-      actionLabel: "Gérer les invitations",
     },
     {
       title: "Cours & Matières",
-      description:
-        "Retrouvez les cours associés à cette classe et leur contenu pédagogique.",
       href: `${personal.classes(slug)}/${classId}/courses`,
       icon: BookOpen,
-      actionLabel: "Voir les cours",
     },
     {
-      title: "Planning & Séances",
-      description:
-        "Consultez les créneaux et planifiez les séances de cette classe.",
+      title: "Planning",
       href: `${personal.home(slug)}/planning?classId=${encodeURIComponent(classId)}`,
       icon: Calendar,
-      actionLabel: "Ouvrir le planning",
     },
     {
-      title: "Émargement & Présences",
-      description: "Consultez les check-ins, les présences et les absences.",
+      title: "Présences",
       href: `${personal.home(slug)}/attendance`,
       icon: ClipboardCheck,
-      actionLabel: "Voir les présences",
     },
   ];
 
@@ -75,18 +63,21 @@ export default async function PersonalTeacherClassPage({ params }: PageProps) {
     <div className="bg-background px-4 py-4 sm:px-6">
       <div className="mx-auto w-full max-w-4xl space-y-6">
         <header className="space-y-3">
-          <Link
-            href={personal.classes(slug)}
-            className="inline-flex min-h-9 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <ArrowLeft aria-hidden="true" className="size-4" />
-            <span>Mes classes</span>
-          </Link>
+          <div className="flex items-center justify-between gap-4">
+            <Link
+              href={personal.classes(slug)}
+              aria-label="Mes classes"
+              className="inline-flex min-h-9 shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <ArrowLeft aria-hidden="true" className="size-4" />
+            </Link>
 
-          <div className="space-y-3">
-            <h1 className="break-words text-2xl font-bold tracking-tight text-pretty">
+            <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight">
               {classData.name}
             </h1>
+          </div>
+          <div className="space-y-2">
+
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
@@ -103,7 +94,6 @@ export default async function PersonalTeacherClassPage({ params }: PageProps) {
                   {groupCount} groupe{groupCount > 1 ? "s" : ""}
                 </span>
               )}
-   
             </div>
           </div>
         </header>
@@ -116,27 +106,20 @@ export default async function PersonalTeacherClassPage({ params }: PageProps) {
                 <Link
                   key={card.title}
                   href={card.href}
-                  className="group flex min-w-0 items-start gap-4 rounded-xs border border-foreground/20 bg-foreground/[0.04] p-4 transition-colors hover:border-foreground/35 hover:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="group flex min-w-0 items-center gap-4 rounded-xs border border-foreground/20 bg-foreground/[0.04] p-4 transition-colors hover:border-foreground/35 hover:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <div className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-foreground/10 bg-foreground/[0.04] text-foreground transition-colors group-hover:border-foreground/25 group-hover:bg-foreground/[0.08]">
                     <Icon aria-hidden="true" className="size-5" />
                   </div>
 
-                  <div className="min-w-0 flex-1">
-                    <h2 className="font-semibold tracking-tight text-foreground/90 transition-colors group-hover:text-foreground">
-                      {card.title}
-                    </h2>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                      {card.description}
-                    </p>
-                    <span className="mt-3 flex items-center justify-between gap-3 text-sm font-medium text-foreground/70 transition-colors group-hover:text-foreground">
-                      {card.actionLabel}
-                      <ChevronRight
-                        aria-hidden="true"
-                        className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-                      />
-                    </span>
-                  </div>
+                  <span className="min-w-0 flex-1 font-medium text-foreground/90 transition-colors group-hover:text-foreground">
+                    {card.title}
+                  </span>
+
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                  />
                 </Link>
               );
             })}

@@ -18,6 +18,7 @@ import {
     type UpdateCourseResult,
 } from '@/components/personal/teacher/section/PersonalCourseEditSheet'
 import { PersonalCourseSchedules } from '@/components/personal/teacher/section/PersonalCourseSchedules'
+import { PersonalCourseSettingsSheet } from '@/components/personal/teacher/section/PersonalCourseSettingsSheet'
 import type { ScheduleEvent } from '@/components/event-calendar'
 import { buildDraftEvent } from '@/components/teacher/planning/TeacherPersonalPlanning'
 import { PersonalPlanningDrawer } from '@/components/teacher/planning/ui/PersonalPlanningDrawer'
@@ -60,6 +61,7 @@ export function PersonalCourseDetailScreen({
 }: PersonalCourseDetailScreenProps) {
 
     const [isEditOpen, setIsEditOpen] = useState(false)
+    const [isSettingsOpen, setIsSettingsOpen] = useState(false)
     const [isDrawerOpen, setIsDrawerOpen] = useState(false)
     const [view, setView] = useState<DrawerView>({ kind: 'day' })
 
@@ -148,7 +150,7 @@ export function PersonalCourseDetailScreen({
                 }
                 coursesHref={coursesHref}
                 onEdit={() => setIsEditOpen(true)}
-                onRemove={onRemove}
+                onSettings={() => setIsSettingsOpen(true)}
             />
 
             <PersonalCourseEditSheet
@@ -157,6 +159,12 @@ export function PersonalCourseDetailScreen({
                 onOpenChange={setIsEditOpen}
                 onSubmit={onUpdate}
                 onSaved={handleSaved}
+            />
+
+            <PersonalCourseSettingsSheet
+                open={isSettingsOpen}
+                onOpenChange={setIsSettingsOpen}
+                onRemove={onRemove}
             />
 
             {resources && (
