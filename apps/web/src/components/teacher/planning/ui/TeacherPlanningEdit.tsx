@@ -100,25 +100,13 @@ export function TeacherPlanningEdit({
     onDelete,
   });
 
-  const { isChecking, isRoomAvailable, isTeacherAvailable, isClassAvailable, isGroupAvailable } =
-    useTeacherPlanningAvailability({
-      form,
-      classId,
-      resources,
-      event,
-      enabled: scheduleEditable && !resourcesLoading,
-    });
-
-  // Conflit sur le créneau CHOISI : salle sélectionnée, prof, classe et groupe sélectionné.
-  // On n'utilise pas `hasConflict` du hook : il agrège TOUTES les salles et tous les profs des
-  // ressources, donc une autre salle occupée afficherait l'alerte (et bloquerait l'envoi) à tort.
-  // Sans résultat de vérification, chaque `is…Available` renvoie true : pas de faux blocage.
-  const conflictTeacherId = teacherId ?? event.meta.teacherId;
-  const slotConflict =
-    !isRoomAvailable(form.roomId) ||
-    !isTeacherAvailable(conflictTeacherId) ||
-    !isClassAvailable(classId) ||
-    (form.groupId !== NO_GROUP && !isGroupAvailable(form.groupId));
+  const { hasConflict, isChecking, isRoomAvailable } = useTeacherPlanningAvailability({
+    form,
+    classId,
+    resources,
+    event,
+    enabled: scheduleEditable && !resourcesLoading,
+  });
 
   const uiStatus = useMemo<ScheduleUiStatus>(
     () =>
@@ -137,9 +125,11 @@ export function TeacherPlanningEdit({
   const hasRooms = resources.rooms.length > 0;
   const canSubmit = hasCourses && hasRooms && !resourcesLoading;
 
-  // Envoi impossible tant que la disponibilité n'est pas connue (vérification en cours) ou
-  // que le créneau est en conflit : le serveur refuserait de toute façon, autant l'éviter.
-  const submitDisabled = isBusy || !form.courseId || !canSubmit || isChecking || slotConflict;
+  // Envoi impossible quand un conflit est connu sur les ressources choisies : le serveur
+  // refuserait de toute façon. On ne bloque PAS pendant la vérification (isChecking) : elle se
+  // relance à chaque changement d'horaire (debounce + aller-retour serveur), l'attendre
+  // rendrait chaque création lente ; le serveur revalide à l'enregistrement.
+  const submitDisabled = isBusy || !form.courseId || !canSubmit || hasConflict;
 
   const currentClassName = useMemo(() => {
     return classes.find((c) => c.id === classId)?.name ?? "Classe";
@@ -334,7 +324,7 @@ export function TeacherPlanningEdit({
                 />
               </Field>
 
-              {slotConflict && !isChecking && (
+              {hasConflict && !isChecking && (
                 <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
                   <AlertTriangle className="size-4 shrink-0" />
                   <span>

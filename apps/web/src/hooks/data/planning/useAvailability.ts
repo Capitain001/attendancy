@@ -15,6 +15,14 @@ import type { CheckAvailabilityActionParams } from "@/services/planning/conflict
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+// Ressources effectivement CHOISIES dans le formulaire (une par type, toutes optionnelles).
+export interface SelectedResources {
+    roomId?:    string;
+    teacherId?: string;
+    classId?:   string;
+    groupId?:   string;
+}
+
 export interface UseAvailabilityParams {
     start?:             Date | null;
     end?:               Date | null;
@@ -22,6 +30,7 @@ export interface UseAvailabilityParams {
     teachers?:          { id: string }[];
     classes?:           { id: string }[];
     groups?:            { id: string }[];
+    selected?:          SelectedResources;
     excludeScheduleId?: string;
     enabled?:           boolean;
 }
@@ -57,6 +66,7 @@ export function useAvailability(params: UseAvailabilityParams) {
         classes      = [],
         groups       = [],
         excludeScheduleId,
+        selected,
         enabled: enabledOverride,
     } = params;
 
@@ -116,6 +126,24 @@ export function useAvailability(params: UseAvailabilityParams) {
         groups:   new Map(query.data?.groups.map(   (g) => [g.id, g.available]) ?? []),
     };
 
+    // Occupée = false. Absente des résultats (id inconnu, pas encore vérifiée) = ignorée.
+    const isBusy = (map: Map<string, boolean>, id?: string) => !!id && map.get(id) === false;
+
+    // Avec `selected` : conflit seulement si une ressource CHOISIE est occupée. Les autres
+    // salles / profs de la liste ne servent qu'aux libellés « (occupée) » des sélecteurs.
+    // Sans `selected` : comportement historique (n'importe quelle ressource de la liste).
+    const hasConflict = !query.data
+        ? false
+        : selected
+          ? isBusy(availabilityMap.rooms, selected.roomId) ||
+            isBusy(availabilityMap.teachers, selected.teacherId) ||
+            isBusy(availabilityMap.classes, selected.classId) ||
+            isBusy(availabilityMap.groups, selected.groupId)
+          : [...availabilityMap.rooms.values(),
+             ...availabilityMap.teachers.values(),
+             ...availabilityMap.classes.values(),
+             ...availabilityMap.groups.values()].some((v) => !v);
+
     return {
         isInvalidDate,
         data:      query.data,
@@ -126,12 +154,7 @@ export function useAvailability(params: UseAvailabilityParams) {
         isTeacherAvailable: (id: string) => availabilityMap.teachers.get(id) ?? true,
         isClassAvailable:   (id: string) => availabilityMap.classes.get(id)  ?? true,
         isGroupAvailable:   (id: string) => availabilityMap.groups.get(id)   ?? true,
-        hasConflict: query.data
-            ? [...availabilityMap.rooms.values(),
-               ...availabilityMap.teachers.values(),
-               ...availabilityMap.classes.values(),
-               ...availabilityMap.groups.values()].some((v) => !v)
-            : false,
+        hasConflict,
         isChecking: isEnabled && (query.isFetching || query.isLoading),
     };
 }

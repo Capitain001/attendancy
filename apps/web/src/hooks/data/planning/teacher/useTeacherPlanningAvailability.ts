@@ -3,7 +3,7 @@
 
 import { useMemo } from "react";
 import type { ScheduleEvent } from "@/components/event-calendar";
-import { buildUseAvailabilityParams } from "@/components/planning/coursePlanning";
+import { buildUseAvailabilityParams, NO_GROUP, NO_TEACHER } from "@/components/planning/coursePlanning";
 import type { CoursePlanningFormState } from "@/components/planning/types";
 import { useAvailability } from "@/hooks/data/planning/useAvailability";
 import type { PlanningResources } from "@/services/planning";
@@ -36,6 +36,14 @@ export function useTeacherPlanningAvailability(params: {
     teachers: availabilityInput.teachers,
     classes: availabilityInput.classes,
     groups: availabilityInput.groups,
+    // Ressources CHOISIES : c'est sur elles que `hasConflict` se prononce (pas sur toutes les
+    // salles / profs de la liste). Valeur sentinelle « aucun » = rien de choisi.
+    selected: {
+      roomId: form.roomId,
+      teacherId: form.teacherId !== NO_TEACHER ? form.teacherId : undefined,
+      classId,
+      groupId: form.groupId !== NO_GROUP ? form.groupId : undefined,
+    },
     enabled,
   });
 }
