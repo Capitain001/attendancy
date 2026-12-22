@@ -1,31 +1,46 @@
 // src/app/(app)/personal/[slug]/teacher/attendance/page.tsx
+import type { Metadata } from "next";
 import { connection } from "next/server";
-import { Card, CardContent } from "@/components/ui/card";
-import { TeacherAttendanceOverview } from "@/components/teacher/attendance/TeacherAttendanceOverview";
+
+import { PersonalTeacherAttendanceOverview } from "@/components/personal/teacher/attendance/PersonalTeacherAttendanceOverview";
 import { getTeacherAttendanceOverviewAction } from "@/services/attendance";
+import { getTeacherPastSessionsAction } from "@/services/session";
+import { getCurrentTeacherId, getTeacherStatsAction } from "@/services/teacher";
+
+export const metadata: Metadata = {
+  title: "Présence | Attendancy",
+  robots: { index: false, follow: false },
+};
 
 export default async function PersonalTeacherAttendancePage() {
   await connection();
 
-  const result = await getTeacherAttendanceOverviewAction();
-  if ("error" in result) return <TeacherAttendanceLoadError message={result.error} />;
+  const teacherId = await getCurrentTeacherId();
+
+  const [statsRes, sessionsRes, overviewRes] = await Promise.all([
+    teacherId ? getTeacherStatsAction(teacherId) : Promise.resolve(null),
+    teacherId
+      ? getTeacherPastSessionsAction({ teacherId, page: 1 })
+      : Promise.resolve(null),
+    getTeacherAttendanceOverviewAction(),
+  ]);
+
+  const stats = statsRes?.data ?? null;
+  const recentSessions = sessionsRes?.data?.sessions ?? [];
+  const overview = overviewRes?.data ?? null;
+  
+  const firstError =
+    (statsRes && "error" in statsRes && statsRes.error) ||
+    (sessionsRes && "error" in sessionsRes && sessionsRes.error) ||
+    ("error" in overviewRes && overviewRes.error) ||
+    null;
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-5">
-      <header>
-        <h1 className="text-xl font-semibold tracking-tight">Présences</h1>
-      </header>
-      <TeacherAttendanceOverview overview={result.data} />
-    </div>
-  );
-}
-
-function TeacherAttendanceLoadError({ message }: { message?: string }) {
-  return (
-    <Card className="rounded-xs">
-      <CardContent className="py-12 text-center text-sm text-destructive">
-        {message ?? "Impossible de charger les présences."}
-      </CardContent>
-    </Card>
+    <PersonalTeacherAttendanceOverview
+      stats={stats}
+      recentSessions={recentSessions}
+      overview={overview}
+      loadError={!stats && !overview ? firstError : null}
+    />
   );
 }

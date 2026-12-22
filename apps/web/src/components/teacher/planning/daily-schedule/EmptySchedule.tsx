@@ -1,24 +1,43 @@
 // src/components/teacher/planning/daily-schedule/EmptySchedule.tsx
-'use client'
+import { cn } from '@/lib/utils'
+
+// Dimensions de l'illustration à l'échelle 1 (en pixels)
+const BASE_WIDTH = 180
+const BASE_HEIGHT = 134
 
 interface EmptyScheduleProps {
   title?: string
   description?: string
+  className?: string
+  /** Facteur d'agrandissement de l'illustration (1 = taille normale) */
+  scale?: number
 }
 
 export function EmptySchedule({
   title = 'Aucun cours',
   description = "Il n'y a rien de prévu pour le moment.",
+  className,
+  scale = 1,
 }: EmptyScheduleProps) {
   return (
-    <div className="flex flex-col items-center justify-center gap-6 rounded-xl border border-dashed border-foreground/15 px-6 py-16 text-center">
+    <div
+      className={cn(
+        'flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center',
+        className,
+      )}
+    >
+      <div className="grid gap-1.5">
+        <p className="text-base font-medium text-foreground/70">{title}</p>
+        <p className="text-sm text-foreground/40">{description}</p>
+      </div>
+
       <svg
-        width="140"
-        height="104"
+        width={BASE_WIDTH * scale}
+        height={BASE_HEIGHT * scale}
         viewBox="0 0 140 104"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="text-foreground"
+        className="h-auto max-w-full text-foreground"
       >
         {/* rangées "fantômes", qui s'estompent comme le fade du ScrollArea */}
         <rect x="10" y="8" width="120" height="26" rx="8" fill="currentColor" fillOpacity="0.08" />
@@ -37,11 +56,6 @@ export function EmptySchedule({
         {/* marqueur "vide" par-dessus, discret */}
         <circle cx="70" cy="52" r="16" stroke="currentColor" strokeOpacity="0.2" strokeDasharray="3 4" />
       </svg>
-
-      <div className="grid gap-1">
-        <p className="text-sm font-medium text-foreground/70">{title}</p>
-        <p className="text-xs text-foreground/40">{description}</p>
-      </div>
     </div>
   )
 }

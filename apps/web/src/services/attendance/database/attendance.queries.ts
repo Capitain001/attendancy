@@ -1,6 +1,6 @@
 // src/services/attendance/database/attendance.queries.ts
 import { prisma } from "@/lib/prisma";
-import { AttendanceStatus } from "@/generated/prisma/client";
+import { AttendanceStatus } from "@/generated/prisma/browser";
 import { computeAttendanceRate, type AttendanceCounts } from "../policy";
 import { completedScheduleWhere } from "./filter";
 

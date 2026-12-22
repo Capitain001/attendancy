@@ -58,8 +58,8 @@ export function TeacherStudents({ groups }: TeacherStudentsProps) {
   const hasResults = visibleGroups.length > 0
 
   return (
-    <div className="flex flex-col gap-8 px-2">
-      <h1 className="text-2xl font-bold tracking-tight">Mes étudiants</h1>
+    <div className="flex flex-col gap-6 px-4 pt-4 pb-8 sm:px-6">
+      <h1 className="text-xl font-semibold text-foreground">Liste des étudiants</h1>
 
       {groups.length === 0 ? (
         <EmptyClasses />
@@ -76,14 +76,19 @@ export function TeacherStudents({ groups }: TeacherStudentsProps) {
               placeholder="Rechercher un étudiant…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-11 pl-9"
+              className="h-11 rounded-xs pl-9"
             />
           </div>
 
           {hasResults ? (
             <div className="flex flex-col gap-4">
               {visibleGroups.map((g) => (
-                <ClassSection key={g.classId} title={g.className} forceOpen={query.length > 0}>
+                <ClassSection
+                  key={g.classId}
+                  title={g.className}
+                  count={g.students.length}
+                  forceOpen={query.length > 0}
+                >
                   {g.students.length === 0 ? (
                     <p className="px-1 pb-2 text-sm text-foreground/40">
                       Aucun étudiant inscrit.
@@ -121,11 +126,13 @@ export function TeacherStudents({ groups }: TeacherStudentsProps) {
 
 function ClassSection({
   title,
+  count,
   forceOpen = false,
   defaultOpen = true,
   children,
 }: {
   title: string
+  count: number
   forceOpen?: boolean
   defaultOpen?: boolean
   children: React.ReactNode
@@ -142,9 +149,14 @@ function ClassSection({
           aria-expanded={open}
           onClick={() => setOpenState((v) => !v)}
           disabled={forceOpen}
-          className="flex w-full items-center justify-between rounded-lg px-1 py-2.5 text-left transition-colors hover:bg-muted/40 active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:hover:bg-transparent"
+          className="flex w-full cursor-pointer select-none items-center justify-between rounded-xs px-1 py-2.5 text-left transition-colors hover:bg-muted/40 active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:hover:bg-transparent"
         >
-          <span className="text-sm font-semibold text-foreground/70">{title}</span>
+          <span className="flex items-baseline gap-2 text-sm font-semibold text-foreground/70">
+            {title}
+            <span className="font-mono text-xs font-normal tabular-nums text-foreground/50">
+              {count}
+            </span>
+          </span>
           <ChevronDown
             aria-hidden="true"
             className={cn(
@@ -186,7 +198,7 @@ function StudentList({
             <button
               type="button"
               onClick={() => onSelect(enrollment)}
-              className="flex h-12 w-full items-center gap-3 px-1 text-left text-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-12 w-full cursor-pointer items-center gap-3 px-1 text-left text-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span
                 aria-hidden="true"
@@ -212,13 +224,13 @@ function StudentList({
 
 function NoResults({ onReset }: { onReset: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-foreground/15 px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-xs border border-dashed border-foreground/15 px-6 py-12 text-center">
       <p className="text-sm font-medium text-foreground/70">Aucun étudiant trouvé</p>
       <Button
         variant="ghost"
         size="sm"
         onClick={onReset}
-        className="text-xs text-muted-foreground hover:text-foreground"
+        className="rounded-xs text-xs text-muted-foreground hover:text-foreground"
       >
         Effacer la recherche
       </Button>
@@ -228,7 +240,7 @@ function NoResults({ onReset }: { onReset: () => void }) {
 
 function EmptyClasses() {
   return (
-    <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-foreground/15 px-6 py-16 text-center">
+    <div className="flex flex-col items-center gap-1 rounded-xs border border-dashed border-foreground/15 px-6 py-16 text-center">
       <p className="text-sm font-medium text-foreground/70">Aucune classe assignée</p>
       <p className="text-xs text-foreground/40">
         Les classes qui vous sont attribuées apparaîtront ici.

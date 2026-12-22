@@ -151,34 +151,36 @@ export function TeacherPlanningEdit({
     <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4">
         {/* En-tête */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-xl font-medium">{title}</h2>
-            <p className="mt-1 text-sm capitalize text-muted-foreground">
-              {format(form.startDate, "EEEE d MMMM", { locale: fr })}
-              {durationMinutes > 0 && (
-                <span className="normal-case tabular-nums"> · {formatDurationMinutes(durationMinutes)}</span>
-              )}
-              {!isCreation && (
-                <span className={cn("normal-case", STATUS_TEXT_CLASS[uiStatus])}>
-                  {" "}· {SCHEDULE_UI_STATUS_LABEL[uiStatus]}
-                </span>
-              )}
-            </p>
+{/* En-tête */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onBack}
+              aria-label="Retour"
+              className="-ml-2 size-8 shrink-0 text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft className="size-5" />
+            </Button>
+
+            <h2 className="min-w-0 truncate text-right text-xl font-medium">{title}</h2>
           </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onBack}
-            className="-mr-2 -mt-1 shrink-0 text-muted-foreground"
-          >
-            <ChevronLeft className="size-4" />
-            Retour
-          </Button>
+          <p className="text-center mt-4 text-sm capitalize text-muted-foreground">
+            {format(form.startDate, "EEEE d MMMM", { locale: fr })}
+            {durationMinutes > 0 && (
+              <span className="normal-case tabular-nums"> · {formatDurationMinutes(durationMinutes)}</span>
+            )}
+            {!isCreation && (
+              <span className={cn("normal-case", STATUS_TEXT_CLASS[uiStatus])}>
+                {" "}· {SCHEDULE_UI_STATUS_LABEL[uiStatus]}
+              </span>
+            )}
+          </p>
         </div>
 
-        <div className="mt-6 pb-6">
+        <div className="mt-2 pb-6">
           {!scheduleEditable ? (
             <dl className="divide-y">
               {classes.length > 0 && <Row label="Classe">{currentClassName}</Row>}
@@ -353,7 +355,7 @@ export function TeacherPlanningEdit({
       </div>
 
       {/* Actions */}
-      <div className="border-t px-5 py-3">
+      <div className="shrink-0 px-5 pt-3 pb-6">
         {!scheduleEditable ? (
           <Button variant="outline" onClick={onBack} className="w-full">
             Fermer

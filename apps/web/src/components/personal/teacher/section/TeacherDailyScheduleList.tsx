@@ -4,6 +4,7 @@ import { scheduleListMessages as m } from '@/lib/data/schedule'
 import type { ScheduleUiStatus } from '@/services/schedule/policy'
 import type { ScheduleCardSchedule } from '@/components/personal/teacher/ui/ScheduleCard'
 import { resolveScheduleIcon } from '@/components/personal/teacher/ui/ScheduleStatusIcon'
+import { EmptySchedule } from '@/components/teacher/planning/daily-schedule/EmptySchedule'
 
 type ListSchedule = ScheduleCardSchedule & {
   id: string
@@ -86,7 +87,7 @@ export function TeacherDailyScheduleList<S extends ListSchedule>({
             className={cn(
               'text-sm tabular-nums text-muted-foreground',
               hasToggle &&
-                'cursor-pointer transition-colors hover:text-foreground has-[input:focus-visible]:text-foreground',
+              'cursor-pointer transition-colors hover:text-foreground has-[input:focus-visible]:text-foreground',
             )}
           >
             {/* Le checkbox n'existe que si le dépliage est possible */}
@@ -118,16 +119,14 @@ export function TeacherDailyScheduleList<S extends ListSchedule>({
               'flex flex-col divide-y divide-dashed',
               // Filet entre le bloc déplié et la première séance restante
               hasToggle &&
-                'group-has-[input:checked]/past:border-t group-has-[input:checked]/past:border-dashed',
+              'group-has-[input:checked]/past:border-t group-has-[input:checked]/past:border-dashed',
             )}
           >
             {rest.map((item, i) => renderRow(item, nextIndex !== -1 && i === 0))}
           </ul>
         </div>
       ) : (
-        <div className="flex flex-1 items-center justify-center">
-          <p className="text-center text-2xl font-medium text-foreground">{m.empty}</p>
-        </div>
+        <EmptySchedule  />
       )}
     </section>
   )

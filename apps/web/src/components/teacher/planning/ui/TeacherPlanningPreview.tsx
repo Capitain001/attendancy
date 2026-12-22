@@ -91,15 +91,14 @@ export function TeacherPlanningPreview({
             </ul>
           </div>
         )}
-
-        {onAdd && (
-          <div className="pt-4">
-            <Button onClick={onAdd} className="w-full">
-              <Plus className="size-4" /> Ajouter une séance
-            </Button>
-          </div>
-        )}
       </div>
+      {onAdd && (
+        <div className="shrink-0 px-5 pt-3 pb-6">
+          <Button onClick={onAdd} className="w-full rounded-xs">
+            <Plus className="size-4" /> Ajouter une séance
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

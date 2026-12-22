@@ -50,6 +50,7 @@ export async function getOrgTodayAbsencesAction() {
 
 
 import { getTeacherAttendanceOverview } from '../database'
+import { mockGetTeacherAttendanceOverview } from "@/data/mocks/mock.attendance";
 // L'enseignant est déduit du token : pas d'id enseignant en paramètre.
 export async function getTeacherAttendanceOverviewAction() {
   const auth = await authAccess({ requiredRole: 'TEACHER' })
@@ -58,6 +59,7 @@ export async function getTeacherAttendanceOverviewAction() {
  
   try {
     const overview = await getTeacherAttendanceOverview(user.id, orgId)
+    return {data:mockGetTeacherAttendanceOverview()}
     return { data: overview }
   } catch (e) {
     return { error: e instanceof Error ? e.message : ERRORS.SERVER }

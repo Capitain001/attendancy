@@ -46,38 +46,33 @@ export default async function ClassCoursesPage({ params, searchParams }: ClassCo
   const coursesBaseHref = `${classBaseHref}/courses`;
 
   return (
-    <main className="min-h-screen bg-background px-4 py-6 sm:px-6">
+    <main className="bg-background px-4 pt-4 pb-8 sm:px-6">
       <div className="mx-auto w-full max-w-4xl space-y-6">
-        <header className="space-y-4 border-b border-foreground/15 pb-4">
-          <div className="flex items-center justify-between gap-4">
-            <Link
-              href={classBaseHref}
-              aria-label={`Retour à ${classData.name}`}
-              className="inline-flex min-h-9 shrink-0 items-center text-foreground/50 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <ArrowLeft aria-hidden="true" className="size-4" />
-            </Link>
+        <header className="flex items-center justify-between gap-4">
+          <Link
+            href={classBaseHref}
+            aria-label={`Retour à ${classData.name}`}
+            className="inline-flex min-h-9 shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+          </Link>
 
-            <div className="flex min-w-0 items-baseline gap-2">
-              <span className="shrink-0 text-xl font-medium tracking-tight text-foreground/50">
-                Cours
-              </span>
-              <span className="text-xl text-foreground/30">·</span>
-              <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
-                {classData.name}
-              </h1>
-            </div>
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span className="shrink-0 text-xl font-medium tracking-tight text-foreground/50">
+              Cours
+            </span>
+            <span className="text-xl text-foreground/30">·</span>
+            <h1 className="truncate text-xl font-semibold text-foreground">
+              {classData.name}
+            </h1>
           </div>
-
         </header>
 
         <FeedbackToast error={feedback.error} status={feedback.status} />
 
         {courses.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 rounded-xs border border-dashed border-foreground/20 px-6 py-12 text-center">
-            <div className="flex size-10 items-center justify-center rounded-xs border border-foreground/15 bg-foreground/[0.03] text-foreground/50">
-              <BookOpen aria-hidden="true" className="size-5" />
-            </div>
+            <BookOpen aria-hidden="true" className="size-5 text-foreground/50" />
             <div className="space-y-1">
               <p className="text-sm font-medium text-foreground/80">Aucun cours pour cette classe</p>
               <p className="text-xs text-foreground/50">
@@ -86,14 +81,14 @@ export default async function ClassCoursesPage({ params, searchParams }: ClassCo
             </div>
           </div>
         ) : (
-          <div className="divide-y divide-foreground/10 rounded-xs border border-foreground/20 bg-background">
+          <div className="divide-y divide-foreground/15 border-y border-foreground/15">
             {courses.map((course, index) => (
               <Link
                 key={course.id}
                 href={`${coursesBaseHref}/${course.id}`}
-                className="group/row flex min-h-12 items-center gap-3 px-3 py-2.5 text-sm transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-4"
+                className="group/row flex min-h-12 items-center gap-3 px-1 py-3 text-sm transition-colors hover:bg-foreground/[0.03] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground sm:px-2"
               >
-                <span className="w-6 shrink-0 font-mono text-xs tabular-nums text-foreground/40">
+                <span className="w-6 shrink-0 font-mono text-xs tabular-nums text-foreground/45">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <span className="min-w-0 flex-1 truncate font-medium text-foreground/90 group-hover/row:text-foreground">
@@ -105,7 +100,7 @@ export default async function ClassCoursesPage({ params, searchParams }: ClassCo
                 </span>
                 <ChevronRight
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-foreground/30 transition-transform group-hover/row:translate-x-0.5 group-hover/row:text-foreground/70"
+                  className="size-4 shrink-0 text-foreground/35 transition-transform group-hover/row:translate-x-0.5 group-hover/row:text-foreground"
                 />
               </Link>
             ))}

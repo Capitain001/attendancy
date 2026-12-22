@@ -72,13 +72,11 @@ export default async function PersonalTeacherClassPage({ params }: PageProps) {
               <ArrowLeft aria-hidden="true" className="size-4" />
             </Link>
 
-            <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight">
+            <h1 className="min-w-0 truncate text-xl font-semibold text-foreground">
               {classData.name}
             </h1>
           </div>
           <div className="space-y-2">
-
-
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <Users aria-hidden="true" className="size-4" />
@@ -99,18 +97,19 @@ export default async function PersonalTeacherClassPage({ params }: PageProps) {
         </header>
 
         <nav aria-label={`Espaces de la classe ${classData.name}`}>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {cards.map((card) => {
               const Icon = card.icon;
               return (
                 <Link
                   key={card.title}
                   href={card.href}
-                  className="group flex min-w-0 items-center gap-4 rounded-xs border border-foreground/20 bg-foreground/[0.04] p-4 transition-colors hover:border-foreground/35 hover:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="group flex min-h-20 min-w-0 items-center gap-4 rounded-xs border border-foreground/20 bg-foreground/[0.04] px-5 py-5 transition-colors hover:border-foreground/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                 >
-                  <div className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-foreground/10 bg-foreground/[0.04] text-foreground transition-colors group-hover:border-foreground/25 group-hover:bg-foreground/[0.08]">
-                    <Icon aria-hidden="true" className="size-5" />
-                  </div>
+                  <Icon
+                    aria-hidden="true"
+                    className="size-5 shrink-0 text-foreground/65 transition-colors group-hover:text-foreground"
+                  />
 
                   <span className="min-w-0 flex-1 font-medium text-foreground/90 transition-colors group-hover:text-foreground">
                     {card.title}
@@ -118,7 +117,7 @@ export default async function PersonalTeacherClassPage({ params }: PageProps) {
 
                   <ChevronRight
                     aria-hidden="true"
-                    className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                    className="size-4 shrink-0 text-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
                   />
                 </Link>
               );

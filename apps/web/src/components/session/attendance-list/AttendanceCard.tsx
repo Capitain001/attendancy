@@ -2,11 +2,10 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { CheckCheck, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Check, Loader2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { formatDate } from "@/lib/date";
-import { cn, getNameColor } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { GetScheduleAttendancesDto } from "@attendancy/types";
 type AttendanceItem = GetScheduleAttendancesDto[number];
 
@@ -31,7 +30,7 @@ function Initials({ name, className }: { name: string; className?: string }) {
   return (
     <div
       className={cn(
-        "size-6 rounded-full flex items-center justify-center bg-muted shrink-0 text-[10px] font-semibold",
+        "flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold",
         className
       )}
       aria-hidden="true"
@@ -52,6 +51,8 @@ export function AttendanceCard({
 }: AttendanceCardProps) {
   const { user } = attendance.student;
   const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ");
+  const scanTime = formatDate(attendance.recordedAt, "TIME_SEC").slice(0, 5);
+  const isConfirmed = variant === "confirmed";
 
   return (
     <motion.div
@@ -61,54 +62,46 @@ export function AttendanceCard({
       exit={{ opacity: 0, x: 12 }}
       transition={{ duration: 0.15, ease: "easeOut" }}
       className={cn(
-        "flex items-center gap-2.5 px-3.5 py-1.5 transition-colors",
-        variant === "pending"
-          ? cn("hover:bg-muted/50", isSelected && "bg-muted/50")
-          : "opacity-50"
+        "flex items-center gap-3 px-3.5 py-2.5 transition-colors",
+        !isConfirmed
+          ? cn("hover:bg-muted/40", isSelected && "bg-muted/40")
+          : "opacity-65"
       )}
     >
-      {variant === "pending" && (
-        <Checkbox
-          checked={isSelected}
-          onCheckedChange={onToggleSelect}
-          disabled={disabled}
-          aria-label={`Sélectionner ${fullName}`}
-          className="size-3.5 shrink-0"
-        />
-      )}
-
-      <Initials name={fullName || "?"}
-        className={cn(!isSelected && "text-foreground/50")}
+      <Initials
+        name={fullName || "?"}
+        className={cn(!isSelected && "text-foreground/60")}
       />
 
-      <div className="flex flex-1 items-baseline justify-between gap-2 min-w-0">
-        <span className="text-[13px] text-foreground truncate">{fullName}</span>
-        <span className="text-[10px] text-muted-foreground font-mono shrink-0">
-          {formatDate(attendance.recordedAt, "TIME_SEC")}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-medium text-foreground">
+          {fullName}
+        </span>
+        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+          {scanTime}
         </span>
       </div>
 
-      {variant === "pending" ? (
-        <Button
-          size="icon"
-          variant="ghost"
-          className="size-6  text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400"
-          onClick={onConfirm}
-          disabled={disabled || isConfirming}
-          aria-label={`Confirmer la présence de ${fullName}`}
-          title="Confirmer"
-        >
-          {isConfirming ? (
-            <Loader2 className="size-3.5 animate-spin" />
-          ) : (
-            <CheckCheck className="size-3.5" />
+      {!isConfirmed ? (
+        <div className="flex shrink-0 items-center gap-2">
+          {isConfirming && (
+            <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
           )}
-        </Button>
+          <Switch
+            checked={isSelected}
+            onCheckedChange={() => onToggleSelect?.()}
+            disabled={disabled || isConfirming}
+            aria-label={`Sélectionner ${fullName}`}
+          />
+        </div>
       ) : (
-        <CheckCheck
-          className="size-3.5 text-emerald-500 dark:text-emerald-400 shrink-0"
-          aria-label="Présence confirmée"
-        />
+        <span
+          className="flex shrink-0 items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"
+          aria-label="Présent"
+        >
+          <Check className="size-3.5" />
+          Présent
+        </span>
       )}
     </motion.div>
   );

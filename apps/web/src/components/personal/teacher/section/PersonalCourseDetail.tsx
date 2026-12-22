@@ -53,9 +53,7 @@ export function PersonalCourseDetail({
                         </Link>
 
                         <div className="flex min-w-0 items-baseline gap-2">
-                            <span className="truncate text-xl font-medium text-foreground/50">
-                                {course.class.name}
-                            </span>
+
                             <span className="text-xl text-foreground/30">·</span>
                             <h1 className="shrink-0 text-xl font-semibold text-foreground">
                                 {course.name}
