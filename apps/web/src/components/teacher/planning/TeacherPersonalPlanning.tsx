@@ -3,20 +3,15 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { addHours } from "date-fns/addHours";
 import { format } from "date-fns/format";
-import { isBefore } from "date-fns/isBefore";
 import { isSameDay } from "date-fns/isSameDay";
-import { setHours } from "date-fns/setHours";
-import { setMinutes } from "date-fns/setMinutes";
 import { startOfDay } from "date-fns/startOfDay";
 import { fr } from "date-fns/locale";
 
 import { Calendar, type DayDecoration } from "@/components/ui/custom/calendar";
 import type { ScheduleEvent } from "@/components/event-calendar";
-import { DefaultStartHour, EndHour } from "@/components/event-calendar/constants";
 import { usePlanningEvents } from "@/components/planning/hook/usePlanningEvents";
-import { NO_TEACHER } from "@/components/planning/types";
+import { buildDraftEvent } from "@/components/planning/helpers/buildDraftEvent";
 import { mapScheduleToEvent } from "@/components/planning/utils";
 import type { GetSchedulesDto, PlanningResources } from "@attendancy/types";
 import { usePlanningMonth } from "@/hooks/data/planning/use-planning-month";
@@ -43,64 +38,6 @@ const HAS_SCHEDULE_DECORATION: DayDecoration = {
   fillClassName: "bg-primary/10",
   ringClassName: " bg-chart-secondary",
 };
-
-/**
- * Calcule l'heure de début par défaut pour une nouvelle séance :
- * - Si le jour est aujourd'hui, commence au plus tôt à l'heure suivante (ou DefaultStartHour).
- * - S'il y a des séances existantes, démarre après la fin de la dernière séance (ou au premier trou disponible).
- * - Empêche de démarrer pile sur la fin d'un créneau existant pour éviter les conflits d'horaires immédiats.
- */
-export function buildDraftEvent(
-  day: Date,
-  classId: string,
-  teacherId: string | undefined,
-  resources: Resources,
-  existingEventsOrNow?: ScheduleEvent[] | Date,
-  maybeNow?: Date
-): ScheduleEvent | null {
-  const existingEvents: ScheduleEvent[] = Array.isArray(existingEventsOrNow) ? existingEventsOrNow : [];
-  const now: Date = existingEventsOrNow instanceof Date ? existingEventsOrNow : (maybeNow ?? new Date());
-
-  if (isBefore(day, startOfDay(now))) return null;
-
-  let startMinutes = (isSameDay(day, now)
-    ? Math.max(DefaultStartHour, now.getHours() + 1)
-    : DefaultStartHour) * 60;
-
-  if (existingEvents.length > 0) {
-    // Calcul de la fin maximale parmi les séances du jour
-    for (const e of existingEvents) {
-      const eEnd = new Date(e.end);
-      const minutesEnd = eEnd.getHours() * 60 + eEnd.getMinutes();
-      if (minutesEnd > startMinutes) {
-        startMinutes = minutesEnd;
-      }
-    }
-  }
-
-  const startHour = Math.floor(startMinutes / 60);
-  const startMinute = startMinutes % 60;
-
-  if (startHour + 1 > EndHour) return null;
-
-  const start = setMinutes(setHours(startOfDay(day), startHour), startMinute);
-  return {
-    id: "",
-    title: "",
-    start,
-    end: addHours(start, 1),
-    meta: {
-      classId,
-      courseId: resources.courses.length === 1 ? resources.courses[0].id : "",
-      teacherId: teacherId ?? NO_TEACHER,
-      roomId: resources.rooms.length === 1 ? resources.rooms[0].id : undefined,
-      groupId: undefined,
-      status: "PENDING",
-      confirmed: false,
-      isLocked: false,
-    },
-  };
-}
 
 /**
  * Planning d'un prof en organisation personnelle.

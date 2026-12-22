@@ -20,7 +20,7 @@ import {
 import { PersonalCourseSchedules } from '@/components/personal/teacher/section/PersonalCourseSchedules'
 import { PersonalCourseSettingsSheet } from '@/components/personal/teacher/section/PersonalCourseSettingsSheet'
 import type { ScheduleEvent } from '@/components/event-calendar'
-import { buildDraftEvent } from '@/components/teacher/planning/TeacherPersonalPlanning'
+import { buildDraftEvent } from '@/components/planning/helpers/buildDraftEvent'
 import { PersonalPlanningDrawer } from '@/components/teacher/planning/ui/PersonalPlanningDrawer'
 import { TeacherPlanningEdit } from '@/components/teacher/planning/ui/TeacherPlanningEdit'
 import { ERRORS } from '@/config'

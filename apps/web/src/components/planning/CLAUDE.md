@@ -87,6 +87,14 @@ const { open, waitForConfirmation, onConfirm, onCancel, onClose } = useActionCon
 
 ---
 
+## `helpers/` — transformations pures, sans UI
+
+```ts
+buildDraftEvent(day, classId, teacherId, resources, dayEvents?, now?): ScheduleEvent | null
+```
+
+---
+
 ## Types clés (barrel `@/components/planning`)
 
 ```ts

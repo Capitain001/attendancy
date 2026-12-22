@@ -108,7 +108,7 @@ import { getAuthorization } from "@/modules/auth/persmission/autorization";
 import { getSchedulesAction } from "@/services/schedule/actions/schedule.queries";
 import type { PlanningResources } from "@/services/planning";
 import { NO_GROUP, NO_TEACHER } from "@/components/planning/types";
-import { buildDraftEvent } from "../TeacherPersonalPlanning";
+import { buildDraftEvent } from "@/components/planning/helpers/buildDraftEvent";
 import {
   formatDurationMinutes,
   resolveTeacherDialogDefaultForm,
