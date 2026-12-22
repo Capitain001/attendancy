@@ -17,7 +17,7 @@ import {
   type TimeOption,
 } from "@/components/planning/coursePlanning";
 import type { CoursePlanningFormState, TimeValue } from "@/components/planning/types";
-import type { PlanningResources } from "@/services/planning";
+import type { PlanningResources } from "@attendancy/types";
 import {
   computeSlotDurationMinutes,
   resolveTeacherDialogDefaultForm,

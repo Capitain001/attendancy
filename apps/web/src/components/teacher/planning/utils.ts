@@ -3,7 +3,7 @@ import { differenceInMinutes } from "date-fns";
 import type { ScheduleEvent } from "@/components/event-calendar";
 import { getInitialCoursePlanningFormState, NO_TEACHER } from "@/components/planning/coursePlanning";
 import type { CoursePlanningFormState } from "@/components/planning/types";
-import type { PlanningResources } from "@/services/planning";
+import type { PlanningResources } from "@attendancy/types";
 
 export function formatDurationMinutes(minutes: number): string {
   if (minutes <= 0) return "";

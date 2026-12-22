@@ -2,9 +2,10 @@
 import { startOfMonth, endOfMonth } from 'date-fns'
 import type { ScheduleStatus } from '@/generated/prisma/browser'
 import type { EventColor, ScheduleEvent } from '@/components/event-calendar/types'
-import type { GetSchedulesDto } from '@/services/schedule'
+import type { getSchedulesAction } from '@/services/schedule/actions'
 
-export type ScheduleRow = GetSchedulesDto[number]
+type SchedulesResult = Extract<Awaited<ReturnType<typeof getSchedulesAction>>, { data: unknown }>['data']
+export type ScheduleRow = SchedulesResult[number]
 
 const STATUS_COLOR: Record<ScheduleStatus, EventColor> = {
   PENDING:   'sky',

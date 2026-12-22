@@ -6,7 +6,7 @@ import type { ScheduleEvent } from "@/components/event-calendar";
 import { buildUseAvailabilityParams, NO_GROUP, NO_TEACHER } from "@/components/planning/coursePlanning";
 import type { CoursePlanningFormState } from "@/components/planning/types";
 import { useAvailability } from "@/hooks/data/planning/useAvailability";
-import type { PlanningResources } from "@/services/planning";
+import type { PlanningResources } from "@attendancy/types";
 
 export function useTeacherPlanningAvailability(params: {
   form: CoursePlanningFormState;

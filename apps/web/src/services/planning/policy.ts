@@ -11,7 +11,7 @@
 // Voir aussi : doc/PLANNING_CONTEXT.md, src/services/planning/CLAUDE.md.
 // Ce fichier grandit au fil des règles rencontrées — pas d'inventaire exhaustif ici.
 
-import type { ScheduleStatus } from "@/generated/prisma/client";
+import type { ScheduleStatus } from "@/generated/prisma/browser";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // R1 — On ne planifie pas une séance sur un créneau écoulé

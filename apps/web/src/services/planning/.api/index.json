@@ -2,7 +2,7 @@
   "service": "planning",
   "path": "src/services/planning/",
   "claude_md": "./CLAUDE.md",
-  "derived_at": "3b4d4d0",
+  "derived_at": "1b8effdb",
   "utils_dir": null,
   "fns": {
     "getPlanningResources": {

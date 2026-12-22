@@ -2,17 +2,15 @@
 // Factory pure réutilisable côté serveur (prefetch) ET client (hook).
 import { format } from 'date-fns'
 
-import { getSchedulesAction, getScheduleDaysAction, getTeacherSchedulesAction, getTeacherDailyScheduleAction } from '@/services/schedule/actions'
-import type { GetScheduleDaysInput, GetSchedulesDto } from '@/services/schedule'
+import { getSchedulesAction, getScheduleDaysAction, getTeacherSchedulesAction } from '@/services/schedule/actions'
 import { getStudentScheduleAction } from '@/services/student/actions'
-import type { GetStudentSchedulesDto } from '@/services/student'
 
 import { CACHE_KEYS, QUERY_PRESETS } from '@/cache/client/key'
 import { getPlanningRange } from './utils'
 import { getOrgPlanningResourcesAction, getPlanningResourcesAction } from '@/services/planning/actions'
-import type { OrgPlanningResources } from './types'
 import { ScheduleStatus } from '@/generated/prisma/browser'
-import type { ScheduleDaysFilterParams } from '../schedule/database'
+
+type GetScheduleDaysInput = Parameters<typeof getScheduleDaysAction>[0]
 
 export interface PlanningScheduleFilters {
   date: string | null;
@@ -33,7 +31,7 @@ export function planningSchedulesQuery(
 ) {
   return {
     queryKey: CACHE_KEYS.SCHEDULES.PLANNING(filters),
-    queryFn: async (): Promise<GetSchedulesDto> => {
+    queryFn: async () => {
       const { rangeStart, rangeEnd } = getPlanningRange(filters.date);
       const res = await getSchedulesAction({
         rangeStart,
@@ -44,8 +42,8 @@ export function planningSchedulesQuery(
         roomId: filters.roomId,
         status: filters.status,
       });
-      if (res.error || !res.data) {
-        throw new Error(res.error ?? "Impossible de récupérer les schedules.");
+      if ("error" in res || !res.data) {
+        throw new Error(("error" in res && res.error) || "Impossible de récupérer les schedules.");
       }
       return res.data;
     },
@@ -62,8 +60,8 @@ export function scheduleDaysQuery(input: GetScheduleDaysInput) {
     queryKey: CACHE_KEYS.SCHEDULES.DAYS(input.month, input.filters),
     queryFn: async (): Promise<string[]> => {
       const res = await getScheduleDaysAction(input)
-      if (res.error || !res.data) {
-        throw new Error(res.error ?? "Impossible de récupérer les jours.")
+      if ('error' in res || !res.data) {
+        throw new Error(('error' in res && res.error) || "Impossible de récupérer les jours.")
       }
       return res.data
     },
@@ -78,7 +76,7 @@ export function scheduleDaysQuery(input: GetScheduleDaysInput) {
 export function orgPlanningResourcesQuery() {
   return {
     queryKey: ["planning", "org-resources"] as const,
-    queryFn: async (): Promise<OrgPlanningResources> => {
+    queryFn: async () => {
       const res = await getOrgPlanningResourcesAction();
       if ("error" in res || !res.data) {
         throw new Error(
@@ -144,7 +142,7 @@ export function studentMonthSchedulesQuery(filters: StudentMonthScheduleFilters)
       groupIdsKey,
       monthKey,
     }),
-    queryFn: async (): Promise<GetStudentSchedulesDto> => {
+    queryFn: async () => {
       const res = await getStudentScheduleAction({
         classId: filters.classId,
         groupIds: filters.groupIds,

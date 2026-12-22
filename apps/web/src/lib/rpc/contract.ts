@@ -5,11 +5,22 @@ import type {
   CreateScheduleInput,
   UpdateScheduleDataInput,
 } from '@/services/schedule/validation'
+import type { GetScheduleDaysInput } from '@/services/schedule'
 import type {
   GetSchedulesDto,
   GetTeacherDailyScheduleDto,
   GetTeacherNextScheduleDto,
 } from '@/services/schedule/types'
+import type {
+  PlanningResources,
+  OrgPlanningResources,
+} from '@/services/planning/types'
+import type { ScheduleRow } from '@/services/planning/utils'
+import type {
+  ConflictReportDto,
+  CheckAvailabilityActionParams,
+} from '@/services/planning/conflict/actions'
+import type { GetStudentSchedulesDto } from '@/services/student/types'
 import type { GetTeacherPastSessionsDto } from '@/services/session/types'
 import type { GetScheduleAttendancesDto } from '@/services/attendance/types'
 import type { GetClassesDto } from '@/services/class/types'
@@ -43,9 +54,16 @@ export type {
   PublicOrganization,
   CreateScheduleInput,
   UpdateScheduleDataInput,
+  GetScheduleDaysInput,
   GetSchedulesDto,
   GetTeacherDailyScheduleDto,
   GetTeacherNextScheduleDto,
+  PlanningResources,
+  OrgPlanningResources,
+  ScheduleRow,
+  ConflictReportDto,
+  CheckAvailabilityActionParams,
+  GetStudentSchedulesDto,
   GetTeacherPastSessionsDto,
   GetScheduleAttendancesDto,
   GetClassesDto,

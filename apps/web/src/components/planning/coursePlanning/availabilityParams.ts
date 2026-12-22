@@ -1,6 +1,6 @@
 // src/components/planning/coursePlanning/availabilityParams.ts
 import type { UseAvailabilityParams } from "@/hooks/data/planning/useAvailability";
-import type { PlanningResources } from "@/services/planning";
+import type { PlanningResources } from "@attendancy/types";
 
 import type { CoursePlanningFormState } from "../types";
 import { NO_GROUP } from "./constants";

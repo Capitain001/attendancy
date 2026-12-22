@@ -20,3 +20,21 @@ rules:
       // Hooks découpés par responsabilité sous hooks/data/<domaine>/<sous-domaine>
       const { form, handleSubmit, isBusy } = useTeacherPlanningForm({ event, onSave, ... })
       const { hasConflict, isChecking } = useTeacherPlanningAvailability({ form, enabled: isOpen, ... })
+
+  - id: HOOKS-002
+    severity: blocking
+    applies_to: [query-hook, mutation-hook, ui-component, types]
+    rule: "Dans tout fichier `queries.ts`, `policy.ts`, hook ou composant de `apps/web` réutilisé par `apps/teacher` ou `apps/chat`, n'importer jamais `database/` ni `./types` adossé à `database/` : importer les actions depuis `@/services/<svc>/actions`, les enums Prisma depuis `@/generated/prisma/browser`, et les DTOs partagés depuis `@attendancy/types` (ou les inférer depuis l'action hors `services/`)."
+    why: "Dans les apps Vite clientes (`apps/teacher`, `apps/chat`), `@/services/<svc>` et `@/services/<svc>/actions` sont redirigés vers les stubs RPC générés qui n'exportent aucun type, tandis qu'un import relatif vers `database/` ou `./types` contourne l'alias RPC et tire Prisma, `cache/server/graph.ts` et `utils/server/validation.ts` dans le typecheck client."
+    detect: ["@/generated/prisma/client", "/database", "from \"@/services/", "from '@/services/"]
+    evidence: "apps/web/src/services/planning/queries.ts:5-14, apps/web/src/services/planning/policy.ts:14, apps/web/src/hooks/data/planning/useAvailability.ts:13-14, docs/techs/hooks-partages.md:56-65"
+    bad: |
+      // Dans un hook/composant/policy partagé avec apps/teacher :
+      import type { ScheduleStatus } from "@/generated/prisma/client"
+      import type { PlanningResources } from "@/services/planning"
+      import type { OrgPlanningResources } from "./types" // tire ./database -> Prisma
+    good: |
+      // Séparation stricte actions RPC / enums browser / DTOs @attendancy/types :
+      import type { ScheduleStatus } from "@/generated/prisma/browser"
+      import { getPlanningResourcesAction } from "@/services/planning/actions"
+      import type { PlanningResources } from "@attendancy/types"

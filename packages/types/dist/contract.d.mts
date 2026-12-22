@@ -2,7 +2,7 @@ import * as __generated_prisma_enums from '@/generated/prisma/enums';
 import { Schedule, Level, AttendanceStatus } from '@/generated/prisma/browser';
 import * as v from 'valibot';
 import { InferOutput, InferInput } from 'valibot';
-import { PrismaClient, Level as Level$1, AttendanceStatus as AttendanceStatus$1 } from '@/generated/prisma/client';
+import { PrismaClient, Level as Level$1 } from '@/generated/prisma/client';
 import * as _attendancy_user from '@attendancy/user';
 import { Organization, UserInfo } from '@attendancy/user';
 export { UserStatus } from '@attendancy/user';
@@ -619,6 +619,62 @@ declare function getStudentScheduleAction(params: {
     error?: undefined;
 }>;
 
+/** Schedules de la classe filtrés pour les groupes de l'étudiant. */
+declare function getStudentSchedules(groupIds: string[], params: {
+    orgId: string;
+    classId: string;
+    rangeStart: Date;
+    rangeEnd: Date;
+}): Promise<({
+    teacher: {
+        id: string;
+        user: {
+            avatar_url: string | null;
+            firstName: string | null;
+            lastName: string | null;
+        };
+    };
+    room: {
+        id: string;
+        name: string;
+    };
+    class: {
+        id: string;
+        name: string;
+    };
+    group: {
+        id: string;
+        name: string;
+    } | null;
+    course: {
+        id: string;
+        name: string;
+    };
+} & {
+    id: string;
+    classId: string;
+    groupId: string | null;
+    courseId: string;
+    teacherId: string;
+    roomId: string;
+    weekRecurrenceId: string | null;
+    createdAt: Date;
+    deletedAt: Date | null;
+    updatedAt: Date;
+    status: __generated_prisma_enums.ScheduleStatus;
+    notes: string | null;
+    endTime: Date;
+    startTime: Date;
+    isLocked: boolean;
+    confirmed: boolean;
+    notifiedAt: Date | null;
+    notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
+    scheduleType: __generated_prisma_enums.ScheduleType;
+    statusChangedAt: Date | null;
+})[]>;
+
+type GetStudentSchedulesDto = Awaited<ReturnType<typeof getStudentSchedules>>;
+
 declare function getPlanningResourcesAction(classId: string): Promise<{
     error: string;
     data?: undefined;
@@ -799,6 +855,64 @@ declare function checkConflictsAction(params: CheckConflictsActionParams): Promi
     data: ConflictReportDto;
     error?: undefined;
 }>;
+
+declare function getPlanningResources(classId: string, orgId: string): Promise<{
+    class: {
+        id: string;
+        name: string;
+    };
+    rooms: {
+        id: string;
+        name: string;
+    }[];
+    groups: {
+        id: string;
+        name: string;
+    }[];
+    courses: {
+        id: string;
+        name: string;
+        teachers: {
+            id: string;
+            name: string;
+            email: string;
+            avatar_url: string | null;
+            isMain: boolean;
+        }[];
+    }[];
+} | null>;
+/**
+ * Ressources planning à l'échelle de l'organisation.
+ * Utilisé pour alimenter les filtres de la vue planning globale (Direction).
+ *
+ * Shape plate — pas de hiérarchie cours/enseignants :
+ * - classes  : toutes les classes de l'org
+ * - teachers : tous les profs rattachés à au moins un cours de l'org
+ * - rooms    : toutes les salles de l'org
+ */
+declare function getOrgPlanningResources(orgId: string): Promise<{
+    classes: {
+        id: string;
+        name: string;
+    }[];
+    teachers: {
+        id: string;
+        name: string;
+        avatarUrl: string | null;
+    }[];
+    rooms: {
+        id: string;
+        name: string;
+    }[];
+}>;
+
+type OrgPlanningResources = Awaited<ReturnType<typeof getOrgPlanningResources>>;
+type PlanningResources = Awaited<ReturnType<typeof getPlanningResources>>;
+
+type SchedulesResult = Extract<Awaited<ReturnType<typeof getSchedulesAction>>, {
+    data: unknown;
+}>['data'];
+type ScheduleRow = SchedulesResult[number];
 
 declare function getClassesAction({ yearId, programTrackId, name, level }?: {
     yearId?: string;
@@ -1643,7 +1757,7 @@ declare function confirmAllAttendancesAction({ scheduleId }: {
 
 declare function getScheduleAttendances(scheduleId: string): Promise<{
     id: string;
-    status: AttendanceStatus$1;
+    status: AttendanceStatus;
     recordedAt: Date;
     student: {
         user: {
@@ -1911,4 +2025,4 @@ type ApiInput<K extends ApiAction> = Parameters<ApiClient[K]>[0];
 type ApiOutput<K extends ApiAction> = Awaited<ReturnType<ApiClient[K]>>;
 type StartSessionInput = ApiInput<'startSessionAction'>;
 
-export type { ApiAction, ApiClient, ApiInput, ApiOutput, CreateChannelInput, CreateMessageInput, CreateScheduleInput, GetChannelDto, GetChannelsDto, GetClassesDto, GetMessagesDto, GetNotificationsForUserDto, GetScheduleAttendancesDto, GetSchedulesDto, GetTeacherDailyScheduleDto, GetTeacherNextScheduleDto, GetTeacherPastSessionsDto, GetUnreadCountForUserDto, GetUnreadNotificationsForUserDto, NotificationEvent, NotificationItem, PublicOrganization, PublicUserInfo, ResourceType, StartSessionInput, UpdateChannelDataInput, UpdateMessageDataInput, UpdateScheduleDataInput };
+export type { ApiAction, ApiClient, ApiInput, ApiOutput, CheckAvailabilityActionParams, ConflictReportDto, CreateChannelInput, CreateMessageInput, CreateScheduleInput, GetChannelDto, GetChannelsDto, GetClassesDto, GetMessagesDto, GetNotificationsForUserDto, GetScheduleAttendancesDto, GetScheduleDaysInput, GetSchedulesDto, GetStudentSchedulesDto, GetTeacherDailyScheduleDto, GetTeacherNextScheduleDto, GetTeacherPastSessionsDto, GetUnreadCountForUserDto, GetUnreadNotificationsForUserDto, NotificationEvent, NotificationItem, OrgPlanningResources, PlanningResources, PublicOrganization, PublicUserInfo, ResourceType, ScheduleRow, StartSessionInput, UpdateChannelDataInput, UpdateMessageDataInput, UpdateScheduleDataInput };

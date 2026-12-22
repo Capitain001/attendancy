@@ -1,0 +1,22 @@
+# Path: docs/skills/good-practices/rules/types.yaml
+domain: types
+rules:
+  - id: TYPES-001
+    severity: blocking
+    applies_to: [types]
+    rule: "Dans le package générateur de déclarations `@attendancy/types` (`tsup` avec `clean: true`), mapper `\"@attendancy/types\": [\"./src/index.ts\"]` dans `compilerOptions.paths` de `tsconfig.json` et `tsconfig.dts.json`, et exporter tout nouveau DTO partagé dans `apps/web/src/lib/rpc/contract.ts` avant de lancer `build:types`."
+    why: "Pendant `tsup` (`clean: true`), `dist/contract.d.mts` est supprimé avant l'analyse de `apps/web/src/**/*.ts` ; sans l'alias interne vers `./src/index.ts`, tout fichier de `apps/web` consommant un nouveau DTO depuis `@attendancy/types` fait échouer la régénération de `dist/contract.d.mts` par dépendance circulaire sur l'ancien build."
+    detect: ["packages/types/tsconfig", "apps/web/src/lib/rpc/contract.ts", "@attendancy/types"]
+    evidence: "packages/types/tsconfig.dts.json:7-12, packages/types/tsconfig.json:11-26, apps/web/src/lib/rpc/contract.ts:1-88"
+    bad: |
+      // packages/types/tsconfig.dts.json sans alias vers ./src/index.ts :
+      // tsup supprime dist/ puis échoue sur TS2305/TS2724 quand apps/web importe un nouveau DTO de @attendancy/types
+      "paths": {
+        "@/*": ["../../apps/web/src/*"]
+      }
+    good: |
+      // Résolution directe vers la source du contrat pendant check-types et build:types :
+      "paths": {
+        "@attendancy/types": ["./src/index.ts"],
+        "@/*": ["../../apps/web/src/*"]
+      }

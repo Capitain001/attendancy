@@ -10,8 +10,12 @@ domains:
     summary: "Conception des services orchestrateurs de feature testables hors Next.js, résolveurs purs de messages/actions (Record<Action, fn>), persistance de contexte d'action dans metadata et piping zéro-requête des libellés de ressource."
   - id: hooks
     file: rules/hooks.yaml
-    applies_to: [mutation-hook, query-hook, ui-component]
-    summary: "Découpage des formulaires complexes en hooks spécialisés par responsabilité unique sous hooks/data/<domaine>/<sous-domaine> et extraction des helpers purs dans utils.ts."
+    applies_to: [mutation-hook, query-hook, ui-component, types]
+    summary: "Découpage des formulaires complexes en hooks spécialisés sous hooks/data/<domaine>/<sous-domaine> et séparation stricte des imports dans le code partagé Web/Clients (`@/services/<svc>/actions`, `@/generated/prisma/browser`, `@attendancy/types`, jamais `database/`)."
+  - id: types
+    file: rules/types.yaml
+    applies_to: [types]
+    summary: "Auto-résolution interne `@attendancy/types -> ./src/index.ts` dans les tsconfig du package de contrats RPC pour éviter les cycles sur `dist/contract.d.mts` lors du build `tsup` (`clean: true`)."
   - id: prisma
     file: rules/prisma.yaml
     applies_to: [prisma-query, securite]

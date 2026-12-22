@@ -1,7 +1,7 @@
 {
   "name": "getPlanningResources",
   "file": "src/services/planning/database.ts",
-  "sig": "(classId: string, orgId: string) => Promise<{ class: { id: string; name: string; }; rooms: { name: string; id: string; }[]; groups: { name: string; id: string; }[]; courses: { id: string; name: string; teachers: { id: string; name: string; email: string; avatar_url: string | null; isMain: boolean; }[]; }[]; } | null>",
+  "sig": "(classId: string, orgId: string) => Promise<{ class: { id: any; name: any; }; rooms: any; groups: any; courses: any; } | null>",
   "composes": [],
   "rules": [],
   "why_ref": ""

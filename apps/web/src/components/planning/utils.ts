@@ -1,7 +1,7 @@
 // src/components/planning/utils.ts
 import type { ScheduleStatus } from "@/generated/prisma/browser";
 import type { ScheduleEvent, EventColor } from "@/components/event-calendar/types";
-import type { ScheduleRow } from "@/services/planning";
+import type { ScheduleRow } from "@attendancy/types";
 
 const STATUS_COLOR: Record<ScheduleStatus, EventColor> = {
   PENDING: "sky",

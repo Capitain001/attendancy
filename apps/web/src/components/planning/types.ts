@@ -1,7 +1,7 @@
 // src/components/planning/types.ts
 import type { ScheduleStatus } from "@/generated/prisma/browser";
 
-import type { PlanningResources } from "@/services/planning";
+import type { PlanningResources } from "@attendancy/types";
 
 export { NO_GROUP, NO_TEACHER } from "./coursePlanning/constants";
 

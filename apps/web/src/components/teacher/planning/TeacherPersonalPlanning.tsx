@@ -18,8 +18,7 @@ import { DefaultStartHour, EndHour } from "@/components/event-calendar/constants
 import { usePlanningEvents } from "@/components/planning/hook/usePlanningEvents";
 import { NO_TEACHER } from "@/components/planning/types";
 import { mapScheduleToEvent } from "@/components/planning/utils";
-import type { PlanningResources } from "@/services/planning";
-import type { GetSchedulesDto } from "@/services/schedule";
+import type { GetSchedulesDto, PlanningResources } from "@attendancy/types";
 import { usePlanningMonth } from "@/hooks/data/planning/use-planning-month";
 import {
   planningResourcesQuery,

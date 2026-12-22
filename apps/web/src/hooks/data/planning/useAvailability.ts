@@ -11,7 +11,7 @@
 import { useQuery }               from "@tanstack/react-query";
 import { useDebounce }            from "@/hooks/utils/use-debounce";
 import { checkAvailabilityAction } from "@/services/planning/conflict/actions";
-import type { CheckAvailabilityActionParams } from "@/services/planning/conflict/actions";
+import type { CheckAvailabilityActionParams } from "@attendancy/types";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

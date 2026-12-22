@@ -3,16 +3,26 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "jsx": "react-jsx",
     "strict": true,
     "declaration": true,
     "noEmit": true,
     "skipLibCheck": true,
     "paths": {
+      "@attendancy/types": [
+        "./src/index.ts"
+      ],
+      "server-only": [
+        "../../apps/teacher/src/lib/server-only-stub.ts"
+      ],
       "@/generated/prisma/*": [
         "../../packages/db/src/generated/*"
       ],
       "@/*": [
         "../../apps/web/src/*"
+      ],
+      "@ui/*": [
+        "../../packages/ui/src/*"
       ]
     }
   },

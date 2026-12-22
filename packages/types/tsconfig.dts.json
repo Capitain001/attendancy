@@ -5,6 +5,7 @@
     "types": [],
     "ignoreDeprecations": "6.0",
     "paths": {
+      "@attendancy/types": ["./src/index.ts"],
       "@/generated/prisma/*": ["../../packages/db/src/generated/*"],
       "@/*": ["../../apps/web/src/*"],
       "@ui/*": ["../../packages/ui/src/*"]
