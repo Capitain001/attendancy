@@ -13,7 +13,8 @@ export function formatTimeForInput(date: Date): string {
 
 export function buildTimeOptions(startHour: number, endHour: number): TimeOption[] {
   const opts: TimeOption[] = [];
-  for (let hour = startHour; hour <= endHour; hour++) {
+  // Un jour s'arrête à 23:45 : "24:00" serait le lendemain.
+  for (let hour = startHour; hour <= Math.min(endHour, 23); hour++) {
     const h = hour.toString().padStart(2, "0");
     for (let minute = 0; minute < 60; minute += 15) {
       const m = minute.toString().padStart(2, "0");
