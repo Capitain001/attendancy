@@ -143,6 +143,7 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
+    "@attendancy/types": "workspace:*",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/pg": "^8.20.0",
