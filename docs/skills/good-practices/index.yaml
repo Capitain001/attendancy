@@ -24,3 +24,7 @@ domains:
     file: rules/reasoning.yaml
     applies_to: [debugging, bug-fix, code-change]
     summary: "Comprendre et tracer le contexte réel, expliquer les causes et usages confirmés, puis proposer et vérifier une correction ciblée."
+  - id: monorepo
+    file: rules/monorepo.yaml
+    applies_to: [monorepo, ui-component, types, git]
+    summary: "Déclaration explicite des dépendances inter-workspaces (`workspace:*`) dans chaque `package.json` et synchronisation de `bun.lock` pour compatibilité avec le linker isolé Bun 1.3 sur CI/Vercel."

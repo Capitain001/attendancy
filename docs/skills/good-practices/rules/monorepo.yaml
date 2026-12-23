@@ -1,0 +1,16 @@
+# Path: docs/skills/good-practices/rules/monorepo.yaml
+domain: monorepo
+rules:
+  - id: MONOREPO-001
+    severity: blocking
+    applies_to: [monorepo, ui-component, types, git]
+    rule: "Sous Bun 1.3 (linker isolé sur CI/Vercel), déclarer explicitement tout paquet `@attendancy/<pkg>` ou externe importé dans un workspace (`apps/*`, `packages/*`) dans le `package.json` de ce workspace, puis exécuter `bun install` pour synchroniser `bun.lock`."
+    why: "En local, d'anciens liens symboliques résiduels dans `<workspace>/node_modules` peuvent masquer un oubli de dépendance ; sur Vercel (`bun install` neuf en mode isolé), tout paquet absent du `package.json` du workspace et de `bun.lock` provoque un échec `Module not found` au build."
+    detect: ["@attendancy/", "package.json", "bun.lock"]
+    evidence: "packages/ui/package.json:18-21, packages/ui/src/components/chat/lan/HostLan.tsx:7, packages/ui/src/components/chat/lan/lan-status.ts:4, apps/web/package.json:145-147"
+    bad: |
+      // packages/ui/src/components/chat/lan/HostLan.tsx importe @attendancy/chat,
+      // mais packages/ui/package.json ne déclare que @attendancy/types (passe en local via vieux symlink, casse sur Vercel)
+    good: |
+      // packages/ui/package.json déclare explicitement "@attendancy/chat": "workspace:*"
+      // et bun.lock est mis à jour via `bun install` avant commit
