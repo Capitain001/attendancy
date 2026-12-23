@@ -390,7 +390,7 @@ export function TeacherAttendanceScreen({
               </SheetHeader>
 
               <div className="flex-1 overflow-y-auto p-4">
-                <AttendanceList scheduleId={selectedSchedule.id} />
+                <AttendanceList scheduleId={selectedSchedule.id} className="h-full" />
               </div>
             </>
           )}
