@@ -1,6 +1,7 @@
 // src/services/session/database/token.mutations.ts
 import { prisma } from '@/lib/prisma'
 import { buildSessionUrl } from '@/config/url'
+import { getExpectedAttendees } from '@/services/attendance/database/attendance.queries'
 
 const TOKEN_DURATION_MINUTES = 15
 
@@ -47,6 +48,37 @@ export async function validateSessionToken(token: string) {
 
 
 
+// ─── Zone de la salle ─────────────────────────────────────────────────────────
+
+type Coords = { lat: number; lng: number }
+
+/**
+ * Refuse un étudiant hors du rayon du lieu de la salle.
+ * Sans lieu actif rattaché à la salle : aucune vérification (même règle que teacher_check_in).
+ */
+async function assertInRoomZone(scheduleId: string, coords?: Coords) {
+  const schedule = await prisma.schedule.findUnique({
+    where: { id: scheduleId },
+    select: { room: { select: { location: { select: { id: true, active: true } } } } },
+  })
+  const location = schedule?.room.location
+  if (!location?.active) return
+
+  if (!coords) {
+    throw new Error('Position requise pour cette salle. Autorisez la localisation puis réessayez.')
+  }
+
+  const [check] = await prisma.$queryRaw<{ is_within: boolean }[]>`
+    SELECT v.is_within
+    FROM "public"."Location" l
+    CROSS JOIN LATERAL verify_point_in_radius(
+      l.position, l.radius, ${coords.lat}::double precision, ${coords.lng}::double precision
+    ) v
+    WHERE l.id = ${location.id}::uuid
+  `
+  if (!check?.is_within) throw new Error('Vous êtes hors de la zone de la salle.')
+}
+
 // ─── recordStudentAttendance ──────────────────────────────────────────────────
 
 /**
@@ -58,17 +90,11 @@ export async function recordStudentAttendance(
   scheduleId: string,
   studentId: string,
   orgId:string,
-  coords?: { lat: number; lng: number },
+  coords?: Coords,
 ) {
-  const enrollment = await prisma.studentEnrollment.findFirst({
-    where: {
-      studentId,
-      class: { schedules: { some: { id: scheduleId } } },
-    },
-    select: { id: true },
-  });
-
-  if (!enrollment) throw new Error("Enrollment introuvable.");
+  // Classe entière ou seul groupe de la séance, inscriptions actives.
+  const attendee = (await getExpectedAttendees(scheduleId)).find((a) => a.studentId === studentId);
+  if (!attendee) throw new Error("Vous n'êtes pas attendu à cette séance.");
 
   const existing = await prisma.attendance.findUnique({
     where: { scheduleId_studentId: { scheduleId, studentId } },
@@ -77,11 +103,13 @@ export async function recordStudentAttendance(
 
   if (existing) return { id: existing.id, status: existing.status, alreadyRecorded: true };
 
-   const attendance = await prisma.attendance.create({
+  await assertInRoomZone(scheduleId, coords);
+
+  const attendance = await prisma.attendance.create({
     data: {
       scheduleId,
       studentId,
-      enrollmentId: enrollment.id,
+      enrollmentId: attendee.enrollmentId,
       status: "PENDING",
       orgId
     },

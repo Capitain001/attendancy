@@ -1,9 +1,15 @@
 // src/services/session/actions/token.actions.ts
 'use server'
+import * as v from 'valibot'
 import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
 import { createSessionToken, recordStudentAttendance, validateSessionToken } from '../database/token.mutations'
 import { getCurrentStudentId } from '@/services/student'
+
+const coordsSchema = v.optional(v.object({
+  lat: v.pipe(v.number(), v.minValue(-90), v.maxValue(90)),
+  lng: v.pipe(v.number(), v.minValue(-180), v.maxValue(180)),
+}))
 
 export async function generateTokenAction(sessionId: string) {
   const auth = await authAccess({ requiredRole: ['TEACHER', 'DIRECTION'] })
@@ -33,7 +39,10 @@ export async function attendAction(
   const auth = await authAccess({ requiredRole: ['STUDENT'] })
   if (!auth.data) return { error: auth.error }
 
-  const { user, orgId } = auth.data
+  const { orgId } = auth.data
+  const parsed = v.safeParse(coordsSchema, coords)
+  if (!parsed.success) return { error: 'Position invalide.' }
+
   try {
 
     // ✅ remplacement ici
@@ -44,7 +53,7 @@ export async function attendAction(
     const { scheduleId } = await validateSessionToken(token);
 
     // Enregistre la présence
-    const data = await recordStudentAttendance(scheduleId, studentId,orgId, coords);
+    const data = await recordStudentAttendance(scheduleId, studentId, orgId, parsed.output);
 
     return { data };
   } catch (error) {
