@@ -22,8 +22,8 @@ domains:
     summary: "Pagination sans COUNT via take: PAGE_SIZE + 1 avec tri déterministe et scoping multi-tenant relationnel sur modèles enfants."
   - id: reasoning
     file: rules/reasoning.yaml
-    applies_to: [debugging, bug-fix, code-change]
-    summary: "Comprendre et tracer le contexte réel, expliquer les causes et usages confirmés, puis proposer et vérifier une correction ciblée."
+    applies_to: [debugging, bug-fix, code-change, cli, script, types, services, hooks]
+    summary: "Comprendre et tracer le contexte réel avant de corriger, et imposer des contrats uniques, stricts et logiquement cohérents sans alias permissifs ni duplication en dur."
   - id: monorepo
     file: rules/monorepo.yaml
     applies_to: [monorepo, ui-component, types, git]

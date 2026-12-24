@@ -16,3 +16,22 @@ rules:
       // Vérifier les exports et appelants réels; constater que RootLayout
       //expliquer ces faits et la correction
       // ciblée, puis modifier le composant partagé et valider ses types/usages.
+
+  - id: REASONING-002
+    severity: blocking
+    applies_to: [code-change, bug-fix, debugging, cli, script, types, services, hooks]
+    rule: "Toujours définir un contrat unique, strict et logique (une seule syntaxe par option/API, zéro alias redondant, zéro duplication de listes ou règles déjà portées par l'outil ou la couche sous-jacente) ; ne jamais multiplier les variantes permissives ni coder en dur des énumérations sans justification métier."
+    why: "Les contrats imprécis (multiples syntaxes acceptées pour un même paramètre, alias arbitraires) et la duplication de logique dégradent la cohérence globale du projet, créent des divergences silencieuses avec les outils sous-jacents et rendent la maintenance imprévisible."
+    detect: ["TARGET_ALIASES", "startsWith('--", "startsWith('-"]
+    evidence: "apps/teacher/scripts/build-android.mjs:1-120 — demande explicite OPERATOR (cohérence globale du projet)"
+    bad: |
+      // Accepter --target, --target=, -target:, inventer des alias (arm64/v7)
+      // et dupliquer en dur la liste des targets déjà connue de Tauri CLI
+      if (arg === "--target" || arg.startsWith("--target=") || arg.startsWith("-target:")) { ... }
+    good: |
+      // Un seul contrat explicite : --target <target>, relayé tel quel à Tauri CLI sans liste en dur
+      if (arg === "--target") {
+        const rawTarget = args[++i];
+        if (!rawTarget || rawTarget.startsWith("-")) throw new Error(`Valeur manquante pour --target.\n${USAGE}`);
+        target = rawTarget.trim();
+      }

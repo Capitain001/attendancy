@@ -12,7 +12,7 @@
     "tauri:icons": "tauri icon ../desktop/src-tauri/icons/128x128@2x.png --output src-tauri/icons",
     "tauri:android:init": "tauri android init",
     "build:desktop": "node scripts/build-desktop.mjs",
-    "build:android": "tauri android build --apk --target aarch64 && node ../../tools/tauri/sign-android-apk.mjs --input src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk --output artifacts/Attendancy-Teacher-arm64-debug-signed.apk --application-id io.attendancy.teacher"
+    "build:android": "node scripts/build-android.mjs"
   },
   "dependencies": {
     "@attendancy/app": "workspace:*",
