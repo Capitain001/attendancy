@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { AttendanceStatus, Prisma } from "@/generated/prisma/client";
 import { getExpectedAttendees } from "./attendance.queries";
+import { planClosingStatuses } from "../utils";
 
 // --- create ---------------------------------------------
 /**
@@ -136,18 +137,21 @@ export async function confirmAllAttendances(
 }
 
 
-// --- markScheduleAbsences : clôture  marquage des absences ---------------------
+// --- markScheduleAbsences : clôture, présences figées ---------------------
 /**
- * Marque les absences d'un schedule à la clôture. Deux effets :
- *   1) PENDING non validés ? ABSENT (le prof a été averti avant clôture)
- *   2) inscrits attendus sans ligne ? ABSENT créé (createMany)
+ * Fige les présences d'un schedule à la clôture (règles : planClosingStatuses) et
+ * enregistre les notes du prof. Les inscrits attendus sans ligne sont créés.
  * Idempotent : rejouable sans doublon (@@unique[scheduleId, studentId] + skipDuplicates).
- * Retourne les userId nouvellement absents (PENDING basculés ? non-scanneurs) + l'audience.
  * `tx` propagé : utilisable seule ou dans la transaction de completeSession.
  */
 export async function markScheduleAbsences(
   scheduleId: string,
   tx: Prisma.TransactionClient = prisma,
+  closing: {
+    excludedIds?: readonly string[];
+    presentStudentIds?: readonly string[];
+    notes?: readonly { studentId: string; note: string }[];
+  } = {},
 ) {
   const scheduleRecord = await (tx as typeof prisma).schedule.findUnique({
     where: { id: scheduleId },
@@ -155,7 +159,6 @@ export async function markScheduleAbsences(
   });
   const orgId = scheduleRecord?.orgId ?? '';
 
-  // Lignes existantes : un seul findMany (sert aux PENDING ET aux studentId déjà pris)
   const existing = await tx.attendance.findMany({
     where: { scheduleId },
     select: {
@@ -165,48 +168,50 @@ export async function markScheduleAbsences(
       student: { select: { userId: true } },
     },
   });
+  const expected = await getExpectedAttendees(scheduleId, tx);
 
-  const recordedStudentIds = new Set(existing.map((a) => a.studentId));
+  const { toPresent, toAbsent, toCreatePresent, toCreateAbsent } = planClosingStatuses({
+    existing,
+    expected,
+    excludedIds: closing.excludedIds ?? [],
+    presentStudentIds: closing.presentStudentIds ?? [],
+  });
 
-  // (1) PENDING ? ABSENT
-  const pendings = existing.filter((a) => a.status === "PENDING");
-  if (pendings.length > 0) {
+  for (const [rows, status] of [[toPresent, "PRESENT"], [toAbsent, "ABSENT"]] as const) {
+    if (rows.length === 0) continue;
     await tx.attendance.updateMany({
-      where: { id: { in: pendings.map((p) => p.id) } },
-      data: { status: "ABSENT" },
+      where: { id: { in: rows.map((r) => r.id) } },
+      data: { status },
     });
   }
 
-  // (2) attendus sans ligne ? ABSENT créé
-  const expected = await getExpectedAttendees(scheduleId, tx);
-  const absentStudents = expected.filter(
-    (e) => !recordedStudentIds.has(e.studentId),
-  );
-
-  if (absentStudents.length > 0) {
+  for (const [students, status] of [[toCreatePresent, "PRESENT"], [toCreateAbsent, "ABSENT"]] as const) {
+    if (students.length === 0) continue;
     await tx.attendance.createMany({
-      data: absentStudents.map((e) => ({
+      data: students.map((e) => ({
         scheduleId,
         studentId: e.studentId,
         enrollmentId: e.enrollmentId,
         orgId,
-        status: "ABSENT" as const,
+        status,
       })),
       skipDuplicates: true,
     });
   }
 
-  // userId à notifier = PENDING basculés ? non-scanneurs créés
-  const absentUserIds = [
-    ...pendings.map((p) => p.student.userId),
-    ...absentStudents.map((e) => e.userId),
-  ];
+  // Après les créations : la ligne visée existe. Un étudiant étranger ne matche rien.
+  for (const { studentId, note } of closing.notes ?? []) {
+    await tx.attendance.updateMany({
+      where: { scheduleId, studentId },
+      data: { notes: note || null },
+    });
+  }
 
-  // studentId des absents  sert à notifier les PARENTS (gate org côté action).
-  const absentStudentIds = [
-    ...pendings.map((p) => p.studentId),
-    ...absentStudents.map((e) => e.studentId),
-  ];
-
-  return { absentUserIds, absentStudentIds, audience: expected.length };
+  return {
+    presentUserIds: [...toPresent.map((a) => a.student.userId), ...toCreatePresent.map((e) => e.userId)],
+    absentUserIds: [...toAbsent.map((a) => a.student.userId), ...toCreateAbsent.map((e) => e.userId)],
+    // studentId des absents : sert à notifier les PARENTS (gate org côté action).
+    absentStudentIds: [...toAbsent, ...toCreateAbsent].map((x) => x.studentId),
+    audience: expected.length,
+  };
 }

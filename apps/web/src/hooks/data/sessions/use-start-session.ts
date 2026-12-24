@@ -7,6 +7,7 @@ import { sessionConfig } from "@/config";
 import { CACHE_KEYS } from "@/config/client_cache";
 import { toast } from "sonner";
 import { startSessionAction, completeSessionAction } from "@/services/session/actions";
+import type { CompleteSessionInput } from "@/services/session/validation";
 
 // ─── GPS helper ───────────────────────────────────────────────────────────────
 
@@ -75,11 +76,12 @@ export function useStartSession({
 
   const endMutation = useMutation({
     // clôture complète (R4) : fin de session + absences + notifs
-    mutationFn: () => completeSessionAction(scheduleId),
+    mutationFn: (closing: CompleteSessionInput) => completeSessionAction(closing),
     onSuccess: (result) => {
       const { data, error } = result;
       if (error) { toast.error(error); return; }
       if (data) {
+        queryClient.invalidateQueries({ queryKey: CACHE_KEYS.ATTENDANCES.BY_SCHEDULE(scheduleId) });
         onEnded?.(data.durationMinutes, data.sessionId);
         toast.success(`Session terminée — ${data.durationMinutes} min effectuées.`);
       }
@@ -89,7 +91,12 @@ export function useStartSession({
   });
 
   const startSession = useCallback(() => startMutation.mutate(), [startMutation]);
-  const endSession   = useCallback(() => endMutation.mutate(),   [endMutation]);
+  // `onClosed` : appelé seulement après confirmation du serveur.
+  const endSession = useCallback(
+    (closing: CompleteSessionInput, onClosed: () => void) =>
+      endMutation.mutate(closing, { onSuccess: (result) => { if (result.data) onClosed(); } }),
+    [endMutation],
+  );
 
   return {
     sessionId,

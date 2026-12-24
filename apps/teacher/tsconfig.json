@@ -19,6 +19,7 @@
       "@/services/schedule/policy": ["../web/src/services/schedule/policy.ts"],
       "@/services/schedule/queries": ["../web/src/services/schedule/queries.ts"],
       "@/services/session/policy": ["../web/src/services/session/policy.ts"],
+      "@/services/session/validation": ["../web/src/services/session/validation.ts"],
       "@/services/attendance/policy": ["../web/src/services/attendance/policy.ts"],
       "@/services/*/actions": ["../../packages/rpc/src/generated/*.ts"],
       "@/services/*": ["../../packages/rpc/src/generated/*.ts"],

@@ -77,7 +77,7 @@ export async function recordStudentAttendance(
 
   if (existing) return { id: existing.id, status: existing.status, alreadyRecorded: true };
 
-   const attendance =prisma.attendance.create({
+   const attendance = await prisma.attendance.create({
     data: {
       scheduleId,
       studentId,

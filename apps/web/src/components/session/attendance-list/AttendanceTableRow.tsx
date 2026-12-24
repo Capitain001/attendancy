@@ -9,15 +9,16 @@ const CHECKED_STYLE =
 interface AttendanceTableRowProps {
   row: AttendanceRow;
   position: number;
-  isDraft: boolean;
-  disabled: boolean;
+  isExcluded: boolean;
   onToggle: () => void;
 }
 
-export function AttendanceTableRow({ row, position, isDraft, disabled, onToggle }: AttendanceTableRowProps) {
+export function AttendanceTableRow({ row, position, isExcluded, onToggle }: AttendanceTableRowProps) {
   const isPending = row.status === "PENDING";
   const isPresent = isPresentStatus(row.status);
-  const canToggle = isPending && !disabled;
+  const canToggle = isPending;
+  // Un scan en attente est coché tant que le prof ne l’a pas retiré.
+  const isChecked = isPresent || (isPending && !isExcluded);
 
   return (
     <tr
@@ -40,15 +41,14 @@ export function AttendanceTableRow({ row, position, isDraft, disabled, onToggle 
       <td className="border-b border-border p-0 text-center" onClick={(event) => event.stopPropagation()}>
         <label className={cn("flex h-9 w-full items-center justify-center sm:h-10", canToggle && "cursor-pointer")}>
           <Checkbox
-            checked={isPresent || isDraft}
+            checked={isChecked}
             disabled={!canToggle}
             onCheckedChange={onToggle}
-            aria-label={`Marquer ${row.name} présent`}
+            aria-label={`${row.name} présent`}
             className={cn(
               "rounded-xs transition-all",
               CHECKED_STYLE,
               isPresent && "disabled:opacity-35",
-              isDraft && "ring-1 ring-foreground/15",
             )}
           />
         </label>

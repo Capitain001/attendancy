@@ -23,9 +23,9 @@ import {
 //   "EXCUSED"  ? absence justifiée a posteriori
 //
 // Transitions autorisées :
-//   PENDING  ? PRESENT   confirmAttendanceAction / confirmAllAttendancesAction (prof)
-//   PENDING  ? ABSENT    à la CLÔTURE (completeSession)  PENDING non validés.
-//                        Non silencieux : l'UI prof avertit avant confirmation.
+//   PENDING  → PRESENT   à la CLÔTURE  scans non retirés par le prof.
+//   PENDING  → ABSENT    à la CLÔTURE  scans retirés (décochés) par le prof.
+//                        Retraits gardés sur l'appareil jusqu'à la clôture (envoi unique).
 //   PRESENT  ? LATE      correction manuelle (Phase 2)
 //   ABSENT   ? EXCUSED   justification a posteriori
 //
@@ -80,7 +80,7 @@ export type AttendanceStatusValue = AttendanceStatus;
 //   ¦       endSession ? Session/Schedule    ¦
 //   ¦         COMPLETED                       ¦
 //   ¦       markScheduleAbsences :           ¦
-//   ¦         PENDING restants ? ABSENT       ¦
+//   ¦         PENDING → PRESENT, retirés → ABSENT ¦
 //   ¦         non-scanneurs    ? ABSENT       ¦
 //   ¦     ? notif ABSENCE (best-effort,      ¦
 //   ¦       hors transaction)                ¦
@@ -264,7 +264,7 @@ export const TOKEN_AUTO_REFRESH_BEFORE_SECONDS = 30;
 //   database/
 //     attendance.mutations.ts  recordAttendance, createAttendance
 //                              confirmAttendance, confirmAllAttendances
-//                              markScheduleAbsences(scheduleId, tx?)  ? PENDING?ABSENT + non-scanneurs?ABSENT
+//                              markScheduleAbsences(scheduleId, tx?, excludedIds?)
 //     attendance.queries.ts    getScheduleAttendances
 //                              getExpectedAttendees(scheduleId, tx?)  ? attendus (groupe/classe + soft-delete)
 //   (where partagé : activeEnrollmentWhere / activeGroupMemberWhere  filtre "inscrit actif")

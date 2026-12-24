@@ -70,3 +70,9 @@ bun run "C:\Users\ch\ios-luser\.gemini\antigravity\brain\42b12012-6dcc-436b-bc77
 
 appliquer un patch git :
 git apply fix-avatar-updatedat.patch
+
+# Vérifie que l'annulation passe (ne modifie rien)
+git apply -R --check fin-de-cours-presences.patch
+
+# Annule le patch
+git apply -R fin-de-cours-presences.patch

@@ -7,7 +7,7 @@ export const Route = createFileRoute("/_app/session")({
 });
 
 // Séance en cours / prochaine : démarrage, QR code, pointage et clôture.
-// À la clôture, redirection vers le rapport (/sessions/$sessionId, PR 1).
+// La clôture a son écran (/closing/$scheduleId), qui redirige ensuite vers le rapport.
 function TeacherCurrentSessionPage() {
   const user = useAuthUser();
   const teacherId = user?.organization?.teacherId;
@@ -20,5 +20,5 @@ function TeacherCurrentSessionPage() {
     );
   }
 
-  return <TeacherSessionPage teacherId={teacherId} reportBasePath="/sessions" />;
+  return <TeacherSessionPage teacherId={teacherId} closingBasePath="/closing" />;
 }

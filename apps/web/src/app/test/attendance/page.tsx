@@ -41,11 +41,23 @@ function generateMockRows(count = 60): AttendanceRow[] {
 const INITIAL_ROWS = generateMockRows();
 
 export default function AttendanceTestPage() {
-  const [rows, setRows] = useState(INITIAL_ROWS);
+  const [excludedIds, setExcludedIds] = useState<ReadonlySet<string>>(new Set());
 
-  const confirmRows = (ids: string[]) => {
-    setRows((previous) => previous.map((row) => (ids.includes(row.id) ? { ...row, status: "PRESENT" } : row)));
+  const toggle = (id: string) => {
+    setExcludedIds((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   };
 
-  return <AttendanceTable rows={rows} onConfirm={confirmRows} className="h-dvh w-full" />;
+  return (
+    <AttendanceTable
+      rows={INITIAL_ROWS}
+      excludedIds={excludedIds}
+      onToggle={toggle}
+      onResetExcluded={() => setExcludedIds(new Set())}
+      className="h-dvh w-full"
+    />
+  );
 }

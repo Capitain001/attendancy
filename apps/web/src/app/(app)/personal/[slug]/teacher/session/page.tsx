@@ -6,6 +6,7 @@ import { CACHE_KEYS } from "@/config/client_cache";
 import { getCurrentTeacherId } from "@/services/teacher";
 import { getTeacherNextScheduleAction } from "@/services/schedule";
 import TeacherSessionPage from "@/components/session/TeacherSessionPage";
+import { personal } from "@/modules/personal/paths";
 
 export default async function PersonalTeacherSessionsPage({
   params,
@@ -29,7 +30,7 @@ export default async function PersonalTeacherSessionsPage({
     <HydrationBoundary state={dehydrate(queryClient)}>
       <TeacherSessionPage
         teacherId={teacherId}
-        reportBasePath={`/personal/${encodeURIComponent(slug)}/teacher/sessions`}
+        closingBasePath={`${personal.home(slug)}/closing`}
       />
     </HydrationBoundary>
   );

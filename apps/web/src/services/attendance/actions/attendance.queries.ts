@@ -5,6 +5,7 @@ import { ERRORS } from "@/config";
 import { authAccess } from "@/services/auth";
 import {
   getScheduleAttendances,
+  getScheduleClosingRoster,
   getStudentAttendances,
   getStudentAttendanceSummary,
   getOrgStudentAttendanceRates,
@@ -93,6 +94,23 @@ export async function getScheduleAttendancesAction({ scheduleId }: { scheduleId:
     // return {data: mockGetScheduleAttendances}
   } catch (error) {
     console.error("[getScheduleAttendancesAction]", error);
+    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+  }
+}
+
+export async function getScheduleClosingRosterAction({ scheduleId }: { scheduleId: string }) {
+  const auth = await authAccess({ requiredRole: "TEACHER" });
+  if (!auth.data) return { error: auth.error };
+  const { orgId, user } = auth.data;
+
+  const teacherId = user.organization?.teacherId;
+  if (!teacherId) return { error: "Profil enseignant introuvable." };
+
+  try {
+    const data = await getScheduleClosingRoster(scheduleId, { orgId, teacherId });
+    return data ? { data } : { error: "Séance introuvable." };
+  } catch (error) {
+    console.error("[getScheduleClosingRosterAction]", error);
     return { error: error instanceof Error ? error.message : ERRORS.SERVER };
   }
 }

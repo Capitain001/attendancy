@@ -9,13 +9,13 @@ import { useNextSchedule } from "@/hooks/data/sessions/useNextSchedule";
 import SessionPageInner from "./section/SessionPageInner";
 import { ScrollNavigator } from "@ui/components/navigation/scroll-navigator";
 
-// reportBasePath : transmis à SessionPageInner (voir son commentaire).
+// closingBasePath : préfixe de l'écran de clôture (transmis à SessionPageInner).
 export default function TeacherSessionPage({
   teacherId,
-  reportBasePath,
+  closingBasePath,
 }: {
   teacherId: string;
-  reportBasePath?: string;
+  closingBasePath: string;
 }) {
   const { schedule, isLoading } = useNextSchedule({ teacherId });
 
@@ -40,7 +40,7 @@ export default function TeacherSessionPage({
     <ScrollNavigator
       className="bg-background"
       panels={[
-        <SessionPageInner key="session" schedule={schedule} teacherId={teacherId} reportBasePath={reportBasePath} />,
+        <SessionPageInner key="session" schedule={schedule} teacherId={teacherId} closingBasePath={closingBasePath} />,
         <div key="attendance" className="flex h-full flex-col">
           <AttendanceList
             scheduleId={schedule.id}

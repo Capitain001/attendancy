@@ -1303,7 +1303,6 @@ declare function getMessagesAction(input: GetMessagesInput): Promise<{
         createdAt: Date;
         updatedAt: Date;
         content: string;
-        editedAt: Date | null;
         user: {
             id: string;
             updatedAt: Date;
@@ -1311,6 +1310,7 @@ declare function getMessagesAction(input: GetMessagesInput): Promise<{
             firstName: string | null;
             lastName: string | null;
         } | null;
+        editedAt: Date | null;
     }[];
     error?: undefined;
     code?: undefined;
@@ -1349,7 +1349,6 @@ declare function getOlderMessagesAction(input: GetOlderMessagesInput): Promise<{
             createdAt: Date;
             updatedAt: Date;
             content: string;
-            editedAt: Date | null;
             user: {
                 id: string;
                 updatedAt: Date;
@@ -1357,6 +1356,7 @@ declare function getOlderMessagesAction(input: GetOlderMessagesInput): Promise<{
                 firstName: string | null;
                 lastName: string | null;
             } | null;
+            editedAt: Date | null;
         }[];
         hasMore: boolean;
     };
@@ -1408,7 +1408,6 @@ declare function updateMessageAction(input: UpdateMessageInput): Promise<{
         createdAt: Date;
         updatedAt: Date;
         content: string;
-        editedAt: Date | null;
         user: {
             id: string;
             updatedAt: Date;
@@ -1416,6 +1415,7 @@ declare function updateMessageAction(input: UpdateMessageInput): Promise<{
             firstName: string | null;
             lastName: string | null;
         } | null;
+        editedAt: Date | null;
     };
     error?: undefined;
 }>;
@@ -1446,7 +1446,6 @@ declare function getMessages(channelId: string, orgId: string, limit?: number): 
     createdAt: Date;
     updatedAt: Date;
     content: string;
-    editedAt: Date | null;
     user: {
         id: string;
         updatedAt: Date;
@@ -1454,6 +1453,7 @@ declare function getMessages(channelId: string, orgId: string, limit?: number): 
         firstName: string | null;
         lastName: string | null;
     } | null;
+    editedAt: Date | null;
 }[]>;
 
 declare function createRelayedMessage({ orgId, uploaderId, ...message }: RelayedMessageOutput & {
@@ -1535,6 +1535,16 @@ declare const getTeacherPastSessionsSchema: v.ObjectSchema<{
     readonly page: v.SchemaWithPipe<readonly [v.NumberSchema<undefined>, v.IntegerAction<number, undefined>, v.MinValueAction<number, 1, "Page invalide">]>;
 }, undefined>;
 type GetTeacherPastSessionsInput = v.InferInput<typeof getTeacherPastSessionsSchema>;
+declare const completeSessionSchema: v.ObjectSchema<{
+    readonly scheduleId: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.UuidAction<string, "ID invalide">]>;
+    readonly excludedIds: v.ArraySchema<v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.UuidAction<string, "ID invalide">]>, undefined>;
+    readonly presentStudentIds: v.ArraySchema<v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.UuidAction<string, "ID invalide">]>, undefined>;
+    readonly notes: v.ArraySchema<v.ObjectSchema<{
+        readonly studentId: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.UuidAction<string, "ID invalide">]>;
+        readonly note: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.TrimAction, v.MaxLengthAction<string, 500, "Note trop longue (500 caractères max)">]>;
+    }, undefined>, undefined>;
+}, undefined>;
+type CompleteSessionInput = v.InferInput<typeof completeSessionSchema>;
 
 declare function getTeacherPastSessionsAction(input: GetTeacherPastSessionsInput): Promise<{
     error: string;
@@ -1650,11 +1660,21 @@ declare function startSessionAction({ scheduleId, coords }: StartSessionInput$1)
     };
     error?: undefined;
 }>;
-declare function completeSessionAction(scheduleId: string): Promise<{
+declare function completeSessionAction(input: CompleteSessionInput): Promise<{
     error: string;
     data?: undefined;
 } | {
     data: {
+        sessionId: string;
+        durationMinutes: number;
+        alreadyCompleted: boolean;
+        presentUserIds: string[];
+        absentUserIds: string[];
+        absentStudentIds: string[];
+        audience: number;
+    } | {
+        alreadyCompleted: boolean;
+        presentUserIds: string[];
         absentUserIds: string[];
         absentStudentIds: string[];
         audience: number;
@@ -1725,6 +1745,32 @@ declare function getScheduleAttendancesAction({ scheduleId }: {
             };
         };
     }[];
+    error?: undefined;
+}>;
+declare function getScheduleClosingRosterAction({ scheduleId }: {
+    scheduleId: string;
+}): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: {
+        schedule: {
+            courseName: string;
+            startTime: Date;
+            endTime: Date;
+            checkIn: Date | null;
+        };
+        students: {
+            studentId: string;
+            firstName: string | null;
+            lastName: string | null;
+            avatarUrl: string | null;
+            attendanceId: string | null;
+            status: __generated_prisma_enums.AttendanceStatus | null;
+            note: string;
+            permissionReason: string | null;
+        }[];
+    };
     error?: undefined;
 }>;
 
@@ -1989,6 +2035,7 @@ declare const ACTIONS: {
     readonly getScheduleAttendancesAction: typeof getScheduleAttendancesAction;
     readonly confirmAttendanceAction: typeof confirmAttendanceAction;
     readonly confirmAllAttendancesAction: typeof confirmAllAttendancesAction;
+    readonly getScheduleClosingRosterAction: typeof getScheduleClosingRosterAction;
     readonly getChannelMuteByUserAction: typeof getChannelMuteByUserAction;
     readonly updateChannelMuteByUserAction: typeof updateChannelMuteByUserAction;
     readonly getChannelsAction: typeof getChannelsAction;

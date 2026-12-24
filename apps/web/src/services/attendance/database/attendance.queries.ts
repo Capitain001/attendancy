@@ -259,3 +259,67 @@ export async function getExpectedAttendees(
     userId: e.student.userId,
   }));
 }
+
+/**
+ * La séance du prof et tous ses attendus, avec leur présence actuelle (null = pas scanné)
+ * et le motif de la permission acceptée. Sert l'écran de fin de cours. Retourne null si la séance n'est pas celle du prof.
+ */
+export async function getScheduleClosingRoster(
+  scheduleId: string,
+  { orgId, teacherId }: { orgId: string; teacherId: string },
+) {
+  const owned = await prisma.schedule.findFirst({
+    where: { id: scheduleId, orgId, teacherId },
+    select: {
+      startTime: true,
+      endTime: true,
+      course: { select: { name: true } },
+      session: { select: { checkIn: true } },
+      justifications: {
+        where: { status: "APPROVED" },
+        select: { studentId: true, reason: true },
+      },
+    },
+  });
+  if (!owned) return null;
+
+  const expected = await getExpectedAttendees(scheduleId);
+  const [students, attendances] = await Promise.all([
+    prisma.student.findMany({
+      where: { id: { in: expected.map((e) => e.studentId) } },
+      select: {
+        id: true,
+        user: { select: { firstName: true, lastName: true, avatar_url: true } },
+      },
+    }),
+    prisma.attendance.findMany({
+      where: { scheduleId },
+      select: { id: true, studentId: true, status: true, notes: true },
+    }),
+  ]);
+  const attendanceByStudent = new Map(attendances.map((a) => [a.studentId, a]));
+
+  const reasonByStudent = new Map(owned.justifications.map((j) => [j.studentId, j.reason]));
+  const schedule = {
+    courseName: owned.course.name,
+    startTime: owned.startTime,
+    endTime: owned.endTime,
+    checkIn: owned.session?.checkIn ?? null,
+  };
+
+  const roster = students.map(({ id, user }) => {
+    const attendance = attendanceByStudent.get(id);
+    return {
+      studentId: id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      avatarUrl: user.avatar_url,
+      attendanceId: attendance?.id ?? null,
+      status: attendance?.status ?? null,
+      note: attendance?.notes ?? "",
+      permissionReason: reasonByStudent.get(id) ?? null,
+    };
+  });
+
+  return { schedule, students: roster };
+}

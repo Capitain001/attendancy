@@ -86,3 +86,13 @@ https://www.youtube.com/shorts/HhpVgQUFTZc
 
 // motivation 
 https://www.youtube.com/watch?v=l1vtPmM_Pas
+
+
+dans ta page test , en attente et tous affichent les meme valeur
+
+![alt text](image.png) header inutile sur mobile
+
+6ieaw 7296
+
+reste a faire detection automatque et gestion des location 
+notifications

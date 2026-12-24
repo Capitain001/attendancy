@@ -7,7 +7,7 @@ import { NextSessionWidget } from "./NextSessionWidget";
 import { Radio } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function NextSessionWidgetPopover({ teacherId }: { teacherId: string }) {
+export function NextSessionWidgetPopover({ teacherId, closingBasePath }: { teacherId: string; closingBasePath: string }) {
   const { schedule } = useNextSchedule({ teacherId });
   const isActive = schedule?.session?.status === "ACTIVE";
 
@@ -38,7 +38,7 @@ export function NextSessionWidgetPopover({ teacherId }: { teacherId: string }) {
         sideOffset={8}
         className="w-auto p-0 border-0 shadow-lg"
       >
-        <NextSessionWidget teacherId={teacherId} />
+        <NextSessionWidget teacherId={teacherId} closingBasePath={closingBasePath} />
       </PopoverContent>
     </Popover>
   );

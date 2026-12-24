@@ -83,13 +83,37 @@ export async function endSession(
 }
 
 /**
- * Clôture métier complète atomique : clôture + marquage des absences.
+ * Clôture métier complète atomique : clôture + présences figées.
  * Tout ou rien — rollback si le marquage échoue.
+ * Seul le prof de la séance peut clôturer. Un renvoi sur une séance déjà close
+ * ne modifie rien (la nouvelle liste est ignorée) et répond comme un succès.
  */
-export async function finalizeSession(scheduleId: string) {
+export async function finalizeSession(
+  scheduleId: string,
+  actor: { orgId: string; teacherId: string },
+  closing: Parameters<typeof markScheduleAbsences>[2] = {},
+) {
   return prisma.$transaction(async tx => {
+    const owned = await tx.schedule.findFirst({
+      where: { id: scheduleId, ...actor },
+      select: { session: { select: { id: true, status: true, durationMinutes: true } } },
+    })
+    if (!owned) throw new Error('Séance introuvable.')
+
+    if (owned.session?.status === 'COMPLETED') {
+      return {
+        sessionId: owned.session.id,
+        durationMinutes: owned.session.durationMinutes ?? 0,
+        alreadyCompleted: true,
+        presentUserIds: [] as string[],
+        absentUserIds: [] as string[],
+        absentStudentIds: [] as string[],
+        audience: 0,
+      }
+    }
+
     const closed = await endSession(scheduleId, tx)
-    const { absentUserIds, absentStudentIds, audience } = await markScheduleAbsences(scheduleId, tx)
-    return { ...closed, absentUserIds, absentStudentIds, audience }
+    const marked = await markScheduleAbsences(scheduleId, tx, closing)
+    return { ...closed, ...marked, alreadyCompleted: false }
   })
 }

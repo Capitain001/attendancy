@@ -7,7 +7,7 @@ import { CACHE_KEYS } from "@/config/client_cache";
 import { NextSessionWidgetPopover } from "./NextSessionWidgetPopover";
 import { getCurrentTeacherId } from "@/services/teacher";
 
-export async function NextSessionWidgetServer() {
+export async function NextSessionWidgetServer({ closingBasePath }: { closingBasePath: string }) {
   const teacherId = await getCurrentTeacherId();
   if (!teacherId) return null;
 
@@ -19,7 +19,7 @@ export async function NextSessionWidgetServer() {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <NextSessionWidgetPopover teacherId={teacherId} />
+      <NextSessionWidgetPopover teacherId={teacherId} closingBasePath={closingBasePath} />
     </HydrationBoundary>
   );
 }

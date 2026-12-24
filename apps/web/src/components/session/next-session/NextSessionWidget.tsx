@@ -17,6 +17,8 @@ import {
 import { useNextSchedule } from "@/hooks/data/sessions/useNextSchedule";
 import { useSessionState, type DBSession } from "@/hooks/data/sessions/use-session-state";
 import { useStartSession } from "@/hooks/data/sessions/use-start-session";
+import { useRouter } from "next/navigation";
+import { buildClosingHref } from "../closing/helpers/buildClosingHref";
 import { useReference } from "@/hooks/utils/use-reference";
 import { cn } from "@/lib/utils";
 import type { UISessionStatus } from "@/services/session/policy";
@@ -25,6 +27,7 @@ import type { UISessionStatus } from "@/services/session/policy";
 
 interface NextSessionWidgetProps {
   teacherId: string;
+  closingBasePath: string;
   className?: string;
 }
 
@@ -125,9 +128,11 @@ function ProgressArc({ percent }: { percent: number }) {
 
 function WidgetInner({
   teacherId,
+  closingBasePath,
   schedule,
 }: {
   teacherId: string;
+  closingBasePath: string;
   schedule: NonNullable<ReturnType<typeof useNextSchedule>["schedule"]>;
 }) {
   const [slide, setSlide] = useState(0);
@@ -155,16 +160,15 @@ function WidgetInner({
   const { uiStatus, canCheckIn, canCheckOut, isLate, countdown } =
     useSessionState({ startTime: startAt, endTime: endAt, session: optimisticSession });
 
-  const { startSession, endSession, isStarting, isEnding } = useStartSession({
+  const { startSession, isStarting } = useStartSession({
     scheduleId: schedule.id,
     teacherId,
     onStarted: ({ sessionId }) =>
       setOptimisticSession({ id: sessionId, status: "ACTIVE", checkIn: new Date() }),
-    onEnded: () =>
-      setOptimisticSession((prev) => prev ? { ...prev, status: "COMPLETED" } : prev),
   });
 
-  const isBusy = isStarting || isEnding;
+  const router = useRouter();
+  const isBusy = isStarting;
   const isActiveSession = optimisticSession?.status === "ACTIVE";
 
   // Slides fixes : cours, salle, effectif, statut — +1 si action dispo
@@ -282,7 +286,7 @@ function WidgetInner({
         disabled={isBusy}
         onClick={() => {
           if (canCheckIn) startSession();
-          else if (isActiveSession && canCheckOut) endSession();
+          else if (isActiveSession && canCheckOut) router.push(buildClosingHref(closingBasePath, schedule.id));
         }}
         className={cn(
           "w-full h-7 rounded-lg text-[11px] font-medium transition-all",
@@ -322,7 +326,7 @@ function WidgetInner({
 
 // ─── Widget principal ─────────────────────────────────────────────────────────
 
-export function NextSessionWidget({ teacherId, className }: NextSessionWidgetProps) {
+export function NextSessionWidget({ teacherId, closingBasePath, className }: NextSessionWidgetProps) {
   const { schedule, isLoading } = useNextSchedule({ teacherId });
 
   return (
@@ -361,7 +365,7 @@ export function NextSessionWidget({ teacherId, className }: NextSessionWidgetPro
           <span className="text-[10px]">Aucun cours à venir</span>
         </div>
       ) : (
-        <WidgetInner teacherId={teacherId} schedule={schedule} />
+        <WidgetInner teacherId={teacherId} closingBasePath={closingBasePath} schedule={schedule} />
       )}
     </div>
   );

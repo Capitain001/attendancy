@@ -1,9 +1,14 @@
 // src/services/session/actions/session.mutations.ts
 'use server'
+import * as v from 'valibot'
 import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
 import { invalidateEvent } from '@/cache/server/graph'
+import { NotificationEvent, Resource } from '@/generated/prisma/browser'
+import { sendPushNotificationById } from '@/services/notification/server'
 import { startSession, finalizeSession } from '../database'
+import { completeSessionSchema } from '../validation'
+import type { CompleteSessionInput } from '../validation'
 
 type StartSessionInput = {
   scheduleId: string
@@ -24,14 +29,31 @@ export async function startSessionAction({ scheduleId, coords }: StartSessionInp
   }
 }
 
-export async function completeSessionAction(scheduleId: string) {
+export async function completeSessionAction(input: CompleteSessionInput) {
   const auth = await authAccess({ requiredRole: 'TEACHER' })
   if (!auth.data) return { error: auth.error }
-  const { orgId } = auth.data
+  const { orgId, user } = auth.data
+  const teacherId = user.organization?.teacherId
+  if (!teacherId) return { error: 'Profil enseignant introuvable.' }
+
+  const parsed = v.safeParse(completeSessionSchema, input)
+  if (!parsed.success) return { error: parsed.issues[0]?.message ?? 'Données invalides' }
+  const { scheduleId, ...closing } = parsed.output
 
   try {
-    const data = await finalizeSession(scheduleId)
+    const data = await finalizeSession(scheduleId, { orgId, teacherId }, closing)
     invalidateEvent('SESSION_COMPLETED', orgId)
+    // Best-effort : une notification en échec n'annule pas la clôture.
+    await Promise.allSettled(
+      data.presentUserIds.map((userId) =>
+        sendPushNotificationById(userId, {
+          message: "Ta présence a été confirmée par l'enseignant.",
+          resourceType: Resource.ATTENDANCE,
+          resourceId: scheduleId,
+          event: NotificationEvent.CONFIRMED,
+        }),
+      ),
+    )
     return { data }
   } catch (e) {
     return { error: e instanceof Error ? e.message : ERRORS.SERVER }

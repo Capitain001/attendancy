@@ -1,7 +1,7 @@
 // src/components/session/section/SessionPageInner.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import { AlertCircle, CheckCircle2, LogIn, LogOut, Radio,} from "lucide-react";
@@ -17,6 +17,8 @@ import {
 import type { UISessionStatus } from "@/services/session/policy";
 import type { GetTeacherNextScheduleDto } from "@attendancy/types";
 import { SessionCarousel } from "../SessionCarousel";
+import { buildClosingHref } from "../closing/helpers/buildClosingHref";
+import { useOpenAtCourseEnd } from "../closing/useOpenAtCourseEnd";
 
 
 
@@ -79,16 +81,15 @@ function fmtDuration(minutes: number) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-// reportBasePath : préfixe de la route du rapport de séance, propre à chaque app
-// (web : /personal/<slug>/teacher/sessions, teacher : /sessions). Redirection vers `${reportBasePath}/<id>` à la clôture.
 export default function SessionPageInner({
   schedule,
   teacherId,
-  reportBasePath,
+  closingBasePath,
 }: {
   schedule: TeacherSchedule;
   teacherId: string;
-  reportBasePath?: string;
+  // Préfixe de l'écran de clôture, propre à chaque app.
+  closingBasePath: string;
 }) {
   const router = useRouter();
 
@@ -107,21 +108,21 @@ export default function SessionPageInner({
     session: optimisticSession,
   });
 
-  const { startSession, endSession, isStarting, isEnding } = useStartSession({
+  const { startSession, isStarting } = useStartSession({
     scheduleId: schedule.id,
     teacherId,
     onStarted: ({ sessionId }) => {
       setOptimisticSession({ id: sessionId, status: "ACTIVE", checkIn: new Date() });
     },
-    onEnded: (_durationMinutes, endedSessionId) => {
-      setOptimisticSession((prev) => (prev ? { ...prev, status: "COMPLETED" } : prev));
-      if (reportBasePath && endedSessionId) {
-        router.push(`${reportBasePath}/${endedSessionId}`);
-      }
-    },
   });
 
-  const isBusy = isStarting || isEnding;
+  const openClosing = useCallback(
+    () => router.push(buildClosingHref(closingBasePath, schedule.id)),
+    [router, closingBasePath, schedule.id],
+  );
+  useOpenAtCourseEnd({ enabled: canCheckOut, scheduleId: schedule.id, endAt, open: openClosing });
+
+  const isBusy = isStarting;
   const audience = getAudience(schedule);
   const hasMissedStartWindow = uiStatus === "ongoing" && optimisticSession === null;
   const isActiveSession = optimisticSession?.status === "ACTIVE";
@@ -164,7 +165,7 @@ export default function SessionPageInner({
           disabled={actionBtn.disabled}
           onClick={() => {
             if (actionBtn.action === "start") startSession();
-            if (actionBtn.action === "end") endSession();
+            if (actionBtn.action === "end") openClosing();
           }}
         >
           {isBusy ? (

@@ -53,6 +53,7 @@ import {
   getScheduleAttendancesAction,
   confirmAttendanceAction,
   confirmAllAttendancesAction,
+  getScheduleClosingRosterAction,
 } from "@/services/attendance";
 import {
   getChannelMuteByUserAction,
@@ -113,6 +114,7 @@ export const ACTIONS = {
   getScheduleAttendancesAction,
   confirmAttendanceAction,
   confirmAllAttendancesAction,
+  getScheduleClosingRosterAction,
   getChannelMuteByUserAction,
   updateChannelMuteByUserAction,
   getChannelsAction,

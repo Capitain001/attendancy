@@ -18,6 +18,7 @@ import { Route as AppNotificationsRouteImport } from './routes/_app/notification
 import { Route as AppPlanningRouteImport } from './routes/_app/planning'
 import { Route as AppSessionRouteImport } from './routes/_app/session'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
+import { Route as AppClosingScheduleIdRouteImport } from './routes/_app/closing.$scheduleId'
 import { Route as AppSessionsIndexRouteImport } from './routes/_app/sessions.index'
 import { Route as AppSessionsSessionIdRouteImport } from './routes/_app/sessions.$sessionId'
 import { Route as AuthSignupPersonalRouteImport } from './routes/auth/signup/personal'
@@ -66,6 +67,11 @@ const AuthLoginRoute = AuthLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AppClosingScheduleIdRoute = AppClosingScheduleIdRouteImport.update({
+  id: '/closing/$scheduleId',
+  path: '/closing/$scheduleId',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppSessionsIndexRoute = AppSessionsIndexRouteImport.update({
   id: '/sessions/',
   path: '/sessions/',
@@ -91,6 +97,7 @@ export interface FileRoutesByFullPath {
   '/planning': typeof AppPlanningRoute
   '/session': typeof AppSessionRoute
   '/auth/login': typeof AuthLoginRoute
+  '/closing/$scheduleId': typeof AppClosingScheduleIdRoute
   '/sessions/$sessionId': typeof AppSessionsSessionIdRoute
   '/auth/signup/personal': typeof AuthSignupPersonalRoute
   '/sessions/': typeof AppSessionsIndexRoute
@@ -104,6 +111,7 @@ export interface FileRoutesByTo {
   '/planning': typeof AppPlanningRoute
   '/session': typeof AppSessionRoute
   '/auth/login': typeof AuthLoginRoute
+  '/closing/$scheduleId': typeof AppClosingScheduleIdRoute
   '/sessions/$sessionId': typeof AppSessionsSessionIdRoute
   '/auth/signup/personal': typeof AuthSignupPersonalRoute
   '/sessions': typeof AppSessionsIndexRoute
@@ -119,6 +127,7 @@ export interface FileRoutesById {
   '/_app/planning': typeof AppPlanningRoute
   '/_app/session': typeof AppSessionRoute
   '/auth/login': typeof AuthLoginRoute
+  '/_app/closing/$scheduleId': typeof AppClosingScheduleIdRoute
   '/_app/sessions/$sessionId': typeof AppSessionsSessionIdRoute
   '/auth/signup/personal': typeof AuthSignupPersonalRoute
   '/_app/sessions/': typeof AppSessionsIndexRoute
@@ -134,6 +143,7 @@ export interface FileRouteTypes {
     | '/planning'
     | '/session'
     | '/auth/login'
+    | '/closing/$scheduleId'
     | '/sessions/$sessionId'
     | '/auth/signup/personal'
     | '/sessions/'
@@ -147,6 +157,7 @@ export interface FileRouteTypes {
     | '/planning'
     | '/session'
     | '/auth/login'
+    | '/closing/$scheduleId'
     | '/sessions/$sessionId'
     | '/auth/signup/personal'
     | '/sessions'
@@ -161,6 +172,7 @@ export interface FileRouteTypes {
     | '/_app/planning'
     | '/_app/session'
     | '/auth/login'
+    | '/_app/closing/$scheduleId'
     | '/_app/sessions/$sessionId'
     | '/auth/signup/personal'
     | '/_app/sessions/'
@@ -237,6 +249,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthLoginRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_app/closing/$scheduleId': {
+      id: '/_app/closing/$scheduleId'
+      path: '/closing/$scheduleId'
+      fullPath: '/closing/$scheduleId'
+      preLoaderRoute: typeof AppClosingScheduleIdRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/sessions/': {
       id: '/_app/sessions/'
       path: '/sessions'
@@ -267,6 +286,7 @@ interface AppRouteRouteChildren {
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppPlanningRoute: typeof AppPlanningRoute
   AppSessionRoute: typeof AppSessionRoute
+  AppClosingScheduleIdRoute: typeof AppClosingScheduleIdRoute
   AppSessionsSessionIdRoute: typeof AppSessionsSessionIdRoute
   AppSessionsIndexRoute: typeof AppSessionsIndexRoute
 }
@@ -277,6 +297,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppNotificationsRoute: AppNotificationsRoute,
   AppPlanningRoute: AppPlanningRoute,
   AppSessionRoute: AppSessionRoute,
+  AppClosingScheduleIdRoute: AppClosingScheduleIdRoute,
   AppSessionsSessionIdRoute: AppSessionsSessionIdRoute,
   AppSessionsIndexRoute: AppSessionsIndexRoute,
 }
