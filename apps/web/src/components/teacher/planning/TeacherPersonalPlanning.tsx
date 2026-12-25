@@ -7,6 +7,7 @@ import { format } from "date-fns/format";
 import { isSameDay } from "date-fns/isSameDay";
 import { startOfDay } from "date-fns/startOfDay";
 import { fr } from "date-fns/locale";
+import { parseAsString, useQueryState } from "nuqs";
 
 import { Calendar, type DayDecoration } from "@/components/ui/custom/calendar";
 import type { ScheduleEvent } from "@/components/event-calendar";
@@ -42,9 +43,10 @@ const HAS_SCHEDULE_DECORATION: DayDecoration = {
 /**
  * Planning d'un prof en organisation personnelle.
  * Calendrier (ui/custom/calendar) scopé par teacherId + drawer du jour avec switch aperçu/édition.
- * La classe active vit en état local ; l'URL (?classId=) est synchronisée via
- * history.replaceState, sans rerender serveur. Les ressources (cours, salles, groupes)
- * sont chargées par classe via TanStack Query.
+ * La classe active vit en état local ; l'URL (?classId=) est synchronisée via nuqs (replace,
+ * shallow) : pas de rerender serveur côté web, et le routeur reste maître de l'URL côté
+ * apps/teacher (historique par hash). Les ressources (cours, salles, groupes) sont chargées
+ * par classe via TanStack Query.
  */
 export function TeacherPersonalPlanning({
   classId,
@@ -57,6 +59,13 @@ export function TeacherPersonalPlanning({
 }) {
   const queryClient = useQueryClient();
   const [activeClassId, setActiveClassId] = useState(classId);
+
+  // Clé d'URL de la classe active. Via nuqs et non window.history : avec le routeur par hash
+  // d'apps/teacher, un replaceState manuel efface « #/planning » (la route) et renvoie à l'accueil.
+  const [, setClassIdParam] = useQueryState(
+    "classId",
+    parseAsString.withOptions({ history: "replace", shallow: true }),
+  );
 
   const [visibleMonth, setVisibleMonth] = usePlanningMonth();
   const [selectedDate, setSelectedDate] = useState(() => startOfDay(new Date()));
@@ -148,11 +157,9 @@ export function TeacherPersonalPlanning({
       };
     });
 
-    // Met à jour l'URL sans rerender serveur.
-    const url = new URL(window.location.href);
-    url.searchParams.set("classId", nextClassId);
-    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
-  }, []);
+    // Met à jour l'URL (?classId=) par le routeur : la route courante est conservée.
+    void setClassIdParam(nextClassId);
+  }, [setClassIdParam]);
 
   const handleSave = useCallback(
     async (event: ScheduleEvent) => {
