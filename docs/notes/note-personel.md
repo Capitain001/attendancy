@@ -96,3 +96,5 @@ dans ta page test , en attente et tous affichent les meme valeur
 
 reste a faire detection automatque et gestion des location 
 notifications
+
+ce qui fait obstacle a l action ,la fait avancer , ce qui bare la route devien la route

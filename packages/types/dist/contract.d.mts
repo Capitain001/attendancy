@@ -1303,6 +1303,7 @@ declare function getMessagesAction(input: GetMessagesInput): Promise<{
         createdAt: Date;
         updatedAt: Date;
         content: string;
+        editedAt: Date | null;
         user: {
             id: string;
             updatedAt: Date;
@@ -1310,7 +1311,6 @@ declare function getMessagesAction(input: GetMessagesInput): Promise<{
             firstName: string | null;
             lastName: string | null;
         } | null;
-        editedAt: Date | null;
     }[];
     error?: undefined;
     code?: undefined;
@@ -1349,6 +1349,7 @@ declare function getOlderMessagesAction(input: GetOlderMessagesInput): Promise<{
             createdAt: Date;
             updatedAt: Date;
             content: string;
+            editedAt: Date | null;
             user: {
                 id: string;
                 updatedAt: Date;
@@ -1356,7 +1357,6 @@ declare function getOlderMessagesAction(input: GetOlderMessagesInput): Promise<{
                 firstName: string | null;
                 lastName: string | null;
             } | null;
-            editedAt: Date | null;
         }[];
         hasMore: boolean;
     };
@@ -1408,6 +1408,7 @@ declare function updateMessageAction(input: UpdateMessageInput): Promise<{
         createdAt: Date;
         updatedAt: Date;
         content: string;
+        editedAt: Date | null;
         user: {
             id: string;
             updatedAt: Date;
@@ -1415,7 +1416,6 @@ declare function updateMessageAction(input: UpdateMessageInput): Promise<{
             firstName: string | null;
             lastName: string | null;
         } | null;
-        editedAt: Date | null;
     };
     error?: undefined;
 }>;
@@ -1446,6 +1446,7 @@ declare function getMessages(channelId: string, orgId: string, limit?: number): 
     createdAt: Date;
     updatedAt: Date;
     content: string;
+    editedAt: Date | null;
     user: {
         id: string;
         updatedAt: Date;
@@ -1453,7 +1454,6 @@ declare function getMessages(channelId: string, orgId: string, limit?: number): 
         firstName: string | null;
         lastName: string | null;
     } | null;
-    editedAt: Date | null;
 }[]>;
 
 declare function createRelayedMessage({ orgId, uploaderId, ...message }: RelayedMessageOutput & {
