@@ -1,7 +1,7 @@
 // src/components/teacher/planning/TeacherPersonalPlanning.tsx
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns/format";
 import { isSameDay } from "date-fns/isSameDay";
@@ -16,6 +16,7 @@ import { buildDraftEvent } from "@/components/planning/helpers/buildDraftEvent";
 import { mapScheduleToEvent } from "@/components/planning/utils";
 import type { GetSchedulesDto, PlanningResources } from "@attendancy/types";
 import { usePlanningMonth } from "@/hooks/data/planning/use-planning-month";
+import { readLastSelection, rememberClass } from "@/lib/planning/last-selection";
 import {
   planningResourcesQuery,
   planningSchedulesQuery,
@@ -62,7 +63,7 @@ export function TeacherPersonalPlanning({
 
   // Clé d'URL de la classe active. Via nuqs et non window.history : avec le routeur par hash
   // d'apps/teacher, un replaceState manuel efface « #/planning » (la route) et renvoie à l'accueil.
-  const [, setClassIdParam] = useQueryState(
+  const [classIdParam, setClassIdParam] = useQueryState(
     "classId",
     parseAsString.withOptions({ history: "replace", shallow: true }),
   );
@@ -159,7 +160,24 @@ export function TeacherPersonalPlanning({
 
     // Met à jour l'URL (?classId=) par le routeur : la route courante est conservée.
     void setClassIdParam(nextClassId);
-  }, [setClassIdParam]);
+
+    // Retenue pour la prochaine ouverture du planning.
+    rememberClass(teacherId, nextClassId);
+  }, [setClassIdParam, teacherId]);
+
+  // Restaure la dernière classe quand l'URL n'en désigne aucune (premier affichage). Une classe
+  // explicite dans l'URL (lien, rechargement) l'emporte toujours. Une seule fois par montage.
+  const restoredClassRef = useRef(false);
+  useEffect(() => {
+    if (restoredClassRef.current) return;
+    restoredClassRef.current = true;
+    if (classIdParam) return;
+
+    const stored = readLastSelection(teacherId).classId;
+    if (stored && stored !== activeClassId && classes.some((c) => c.id === stored)) {
+      handleClassChange(stored);
+    }
+  }, [classIdParam, teacherId, activeClassId, classes, handleClassChange]);
 
   const handleSave = useCallback(
     async (event: ScheduleEvent) => {

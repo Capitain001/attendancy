@@ -353,6 +353,47 @@ describe("resolveTeacherDialogDefaultForm & formatDurationMinutes (TeacherPlanni
     expect(form.status).toBe("PENDING");
   });
 
+  // Classe à deux cours : sert aux trois tests de présélection du cours ci-dessous.
+  const makeTwoCoursesResources = () => {
+    const base = makeResources();
+    return {
+      ...base,
+      courses: [base.courses[0], { ...base.courses[0], id: COURSE_2_ID, name: "Physique" }],
+    };
+  };
+
+  it("présélectionne le premier cours quand la classe en a plusieurs", () => {
+    const form = resolveTeacherDialogDefaultForm({
+      event: null,
+      resources: makeTwoCoursesResources(),
+      teacherId: undefined,
+    });
+
+    expect(form.courseId).toBe(COURSE_1_ID);
+  });
+
+  it("préfère le dernier cours mémorisé quand il existe dans la classe", () => {
+    const form = resolveTeacherDialogDefaultForm({
+      event: null,
+      resources: makeTwoCoursesResources(),
+      teacherId: undefined,
+      preferredCourseId: COURSE_2_ID,
+    });
+
+    expect(form.courseId).toBe(COURSE_2_ID);
+  });
+
+  it("ignore un cours mémorisé absent de la classe et retombe sur le premier", () => {
+    const form = resolveTeacherDialogDefaultForm({
+      event: null,
+      resources: makeTwoCoursesResources(),
+      teacherId: undefined,
+      preferredCourseId: "99999999-9999-4999-8999-999999999999",
+    });
+
+    expect(form.courseId).toBe(COURSE_1_ID);
+  });
+
   it("conserve les valeurs d'une séance existante en mode édition", () => {
     const start = new Date(2026, 10, 12, 14, 15, 0);
     const end = new Date(2026, 10, 12, 16, 0, 0);

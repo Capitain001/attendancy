@@ -18,6 +18,7 @@ import {
 } from "@/components/planning/coursePlanning";
 import type { CoursePlanningFormState, TimeValue } from "@/components/planning/types";
 import type { PlanningResources } from "@attendancy/types";
+import { readLastSelection, rememberCourse } from "@/lib/planning/last-selection";
 import {
   computeSlotDurationMinutes,
   resolveTeacherDialogDefaultForm,
@@ -42,8 +43,15 @@ export function useTeacherPlanningForm(params: {
 
   const resolveDefaultForm = useCallback(
     (target: ScheduleEvent | null): CoursePlanningFormState =>
-      resolveTeacherDialogDefaultForm({ event: target, resources, teacherId }),
-    [resources, teacherId]
+      resolveTeacherDialogDefaultForm({
+        event: target,
+        resources,
+        teacherId,
+        // Dernier cours choisi dans cette classe (localStorage : ce hook ne s'exécute que côté
+        // client, le formulaire n'est monté qu'à l'ouverture du drawer).
+        preferredCourseId: readLastSelection(teacherId).courseByClass[classId],
+      }),
+    [resources, teacherId, classId]
   );
 
   const [form, setForm] = useState<CoursePlanningFormState>(() => resolveDefaultForm(event));
@@ -92,6 +100,8 @@ export function useTeacherPlanningForm(params: {
 
   const handleCourseChange = useCallback(
     (nextCourseId: string) => {
+      // Choix de l'utilisateur (pas le défaut appliqué) : à retrouver à la prochaine ouverture.
+      rememberCourse(teacherId, classId, nextCourseId);
       setForm((prev) => {
         const courseTeachers = courseMap.get(nextCourseId)?.teachers ?? [];
         const nextTeacherId =
@@ -105,7 +115,7 @@ export function useTeacherPlanningForm(params: {
         };
       });
     },
-    [courseMap, teacherId]
+    [courseMap, teacherId, classId]
   );
 
   const tryBuildEvent = useCallback(
