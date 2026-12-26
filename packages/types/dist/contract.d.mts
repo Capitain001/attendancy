@@ -815,33 +815,6 @@ declare function checkAvailabilityAction(params: CheckAvailabilityActionParams):
 } | {
     error: string;
 }>;
-type ConflictReportDto = {
-    isValid: boolean;
-    total: number;
-    skipped: number;
-    checked: number;
-    conflicts: {
-        startTime: string;
-        endTime: string;
-        roomId: string;
-        teacherId: string;
-        classId: string;
-        groupId?: string;
-        reason: ConflictReport['conflicts'][number]['reason'];
-        message: string;
-        dbConstraint: string;
-        conflictsWith: {
-            id: string;
-            startTime: string;
-            endTime: string;
-            roomId: string;
-            teacherId: string;
-            courseId: string;
-            classId: string;
-            groupId: string | null;
-        } | null;
-    }[];
-};
 type OccurrenceInput = Omit<Occurrence, 'orgId'>;
 type CheckConflictsActionParams = {
     occurrences: OccurrenceInput[];
@@ -852,7 +825,7 @@ declare function checkConflictsAction(params: CheckConflictsActionParams): Promi
     error: string;
     data?: undefined;
 } | {
-    data: ConflictReportDto;
+    data: ConflictReport;
     error?: undefined;
 }>;
 
@@ -2072,4 +2045,4 @@ type ApiInput<K extends ApiAction> = Parameters<ApiClient[K]>[0];
 type ApiOutput<K extends ApiAction> = Awaited<ReturnType<ApiClient[K]>>;
 type StartSessionInput = ApiInput<'startSessionAction'>;
 
-export type { ApiAction, ApiClient, ApiInput, ApiOutput, CheckAvailabilityActionParams, ConflictReportDto, CreateChannelInput, CreateMessageInput, CreateScheduleInput, GetChannelDto, GetChannelsDto, GetClassesDto, GetMessagesDto, GetNotificationsForUserDto, GetScheduleAttendancesDto, GetScheduleDaysInput, GetSchedulesDto, GetStudentSchedulesDto, GetTeacherDailyScheduleDto, GetTeacherNextScheduleDto, GetTeacherPastSessionsDto, GetUnreadCountForUserDto, GetUnreadNotificationsForUserDto, NotificationEvent, NotificationItem, OrgPlanningResources, PlanningResources, PublicOrganization, PublicUserInfo, ResourceType, ScheduleRow, StartSessionInput, UpdateChannelDataInput, UpdateMessageDataInput, UpdateScheduleDataInput };
+export type { ApiAction, ApiClient, ApiInput, ApiOutput, CheckAvailabilityActionParams, ConflictReport, CreateChannelInput, CreateMessageInput, CreateScheduleInput, GetChannelDto, GetChannelsDto, GetClassesDto, GetMessagesDto, GetNotificationsForUserDto, GetScheduleAttendancesDto, GetScheduleDaysInput, GetSchedulesDto, GetStudentSchedulesDto, GetTeacherDailyScheduleDto, GetTeacherNextScheduleDto, GetTeacherPastSessionsDto, GetUnreadCountForUserDto, GetUnreadNotificationsForUserDto, NotificationEvent, NotificationItem, OrgPlanningResources, PlanningResources, PublicOrganization, PublicUserInfo, ResourceType, ScheduleRow, StartSessionInput, UpdateChannelDataInput, UpdateMessageDataInput, UpdateScheduleDataInput };

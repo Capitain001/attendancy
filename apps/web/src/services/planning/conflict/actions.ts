@@ -43,72 +43,12 @@ export async function checkAvailabilityAction(
 
 // ── checkConflictsAction ──────────────────────────────────────────────────────
 
-export type ConflictReportDto = {
-  isValid:  boolean
-  total:    number
-  skipped:  number
-  checked:  number
-  conflicts: {
-    startTime:    string
-    endTime:      string
-    roomId:       string
-    teacherId:    string
-    classId:      string
-    groupId?:     string
-    reason:       ConflictReport['conflicts'][number]['reason']
-    message:      string
-    dbConstraint: string
-    conflictsWith: {
-      id:        string
-      startTime: string
-      endTime:   string
-      roomId:    string
-      teacherId: string
-      courseId:  string
-      classId:   string
-      groupId:   string | null
-    } | null
-  }[]
-}
-
 type OccurrenceInput = Omit<Occurrence, 'orgId'>
 
 export type CheckConflictsActionParams = {
   occurrences:        OccurrenceInput[]
   weekRecurrenceId?:  string
   excludeScheduleId?: string
-}
-
-function serializeConflictReport(report: ConflictReport): ConflictReportDto {
-  return {
-    isValid: report.isValid,
-    total:   report.total,
-    skipped: report.skipped,
-    checked: report.checked,
-    conflicts: report.conflicts.map((c) => ({
-      startTime:    c.startTime.toISOString(),
-      endTime:      c.endTime.toISOString(),
-      roomId:       c.roomId,
-      teacherId:    c.teacherId,
-      classId:      c.classId,
-      groupId:      c.groupId,
-      reason:       c.reason,
-      message:      c.message,
-      dbConstraint: c.dbConstraint,
-      conflictsWith: c.conflictsWith
-        ? {
-            id:        c.conflictsWith.id,
-            startTime: c.conflictsWith.startTime.toISOString(),
-            endTime:   c.conflictsWith.endTime.toISOString(),
-            roomId:    c.conflictsWith.roomId,
-            teacherId: c.conflictsWith.teacherId,
-            courseId:  c.conflictsWith.courseId,
-            classId:   c.conflictsWith.classId,
-            groupId:   c.conflictsWith.groupId,
-          }
-        : null,
-    })),
-  }
 }
 
 export async function checkConflictsAction(params: CheckConflictsActionParams) {
@@ -131,7 +71,7 @@ export async function checkConflictsAction(params: CheckConflictsActionParams) {
       excludeScheduleId: parsed.output.excludeScheduleId,
     })
 
-    return { data: serializeConflictReport(report) }
+    return { data: report }
   } catch (e) {
     return { error: e instanceof Error ? e.message : ERRORS.SERVER }
   }

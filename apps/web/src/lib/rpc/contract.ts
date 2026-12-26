@@ -17,9 +17,9 @@ import type {
 } from '@/services/planning/types'
 import type { ScheduleRow } from '@/services/planning/utils'
 import type {
-  ConflictReportDto,
   CheckAvailabilityActionParams,
 } from '@/services/planning/conflict/actions'
+import type { ConflictReport } from '@/services/planning/conflict/check/conflicts'
 import type { GetStudentSchedulesDto } from '@/services/student/types'
 import type { GetTeacherPastSessionsDto } from '@/services/session/types'
 import type { GetScheduleAttendancesDto } from '@/services/attendance/types'
@@ -61,7 +61,7 @@ export type {
   PlanningResources,
   OrgPlanningResources,
   ScheduleRow,
-  ConflictReportDto,
+  ConflictReport,
   CheckAvailabilityActionParams,
   GetStudentSchedulesDto,
   GetTeacherPastSessionsDto,

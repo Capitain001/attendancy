@@ -45,6 +45,7 @@ apps/*/src-tauri/gen/
 .DS_Store
 *.pem
 *.tsbuildinfo
+*.patch
 
 # debug
 npm-debug.log*

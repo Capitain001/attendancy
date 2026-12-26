@@ -1,7 +1,7 @@
 // src/components/planning/conflictsToast.ts
 import { toast } from "sonner";
 
-import type { ConflictReportDto } from "@attendancy/types";
+import type { ConflictReport } from "@attendancy/types";
 
 export type ConflictResources = {
   courses: Array<{
@@ -32,7 +32,7 @@ function buildGroupsMap(resources: ConflictResources): Map<string, { name: strin
 }
 
 function describeConflictLine(
-  c: ConflictReportDto["conflicts"][number],
+  c: ConflictReport["conflicts"][number],
   maps: {
     rooms: Map<string, { name: string }>;
     teachers: Map<string, { name: string }>;
@@ -52,14 +52,14 @@ function describeConflictLine(
   }
   if (c.conflictsWith) {
     parts.push(
-      `Occupe par ${new Date(c.conflictsWith.startTime).toLocaleString("fr-FR")} → ${new Date(c.conflictsWith.endTime).toLocaleString("fr-FR")}`
+      `Occupe par ${c.conflictsWith.startTime.toLocaleString("fr-FR")} → ${c.conflictsWith.endTime.toLocaleString("fr-FR")}`
     );
   }
   return `- ${c.message} (${parts.filter(Boolean).join(" | ")})`;
 }
 
 export function formatConflictReportForToast(
-  report: ConflictReportDto,
+  report: ConflictReport,
   resources: ConflictResources,
   limit = 3
 ): string {
@@ -76,7 +76,7 @@ export function formatConflictReportForToast(
 export function toastScheduleConflict(opts: {
   message: string;
   resources: ConflictResources;
-  loadDetails: () => Promise<{ data?: ConflictReportDto; error?: string }>;
+  loadDetails: () => Promise<{ data?: ConflictReport; error?: string }>;
 }) {
   toast.error(opts.message, {
     position: "bottom-left",
