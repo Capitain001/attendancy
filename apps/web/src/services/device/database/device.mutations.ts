@@ -3,7 +3,7 @@ import { UAParser } from 'ua-parser-js'
 import { prisma } from '@/lib/prisma'
 import { tryConstraint } from '@/utils/server/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
-import type { DeviceType, SessionRevokeReason } from '@/generated/prisma/client'
+import type { DeviceType, SessionRevokeReason, UserApp } from '@/generated/prisma/client'
 
 // Mappe le type ua-parser-js sur l'enum Prisma — parsing isolé ici, pas dans
 // les actions (SKILL.md : Prisma + data-shaping du write restent en database/).
@@ -21,8 +21,9 @@ export async function upsertDeviceOnLogin(input: {
   ipAddress: string | null
   authSessionId: string | null
   publicKey?: string | null
+  app?: UserApp
 }) {
-  const { userId, deviceId, userAgent, ipAddress, authSessionId, publicKey = null } = input
+  const { userId, deviceId, userAgent, ipAddress, authSessionId, publicKey = null, app } = input
   const ua = userAgent ? new UAParser(userAgent).getResult() : null
 
   const device = await tryConstraint(
@@ -38,20 +39,34 @@ export async function upsertDeviceOnLogin(input: {
         browserVersion: ua?.browser.version ?? null,
         lastIpAddress: ipAddress,
         publicKey,
+        app,
       },
       update: {
         lastSeenAt: new Date(),
         lastIpAddress: ipAddress,
-        // revokedAt n'est PAS remis à null ici : un device révoqué qui
-        // reconnecte ne redevient pas "de confiance" silencieusement — la
-        // levée de revocation est un acte explicite, non exposé pour
-        // l'instant (pas de besoin métier identifié).
+        app, // undefined = inchangé
+        // revokedAt n'est pas touché ici : seule une NOUVELLE connexion le lève (plus bas)
         // publicKey n'est PAS écrasée ici non plus : sinon un jeton volé pourrait
         // substituer la clé de l'appareil. Une rotation sera un acte explicite séparé.
       },
       select: { id: true, revokedAt: true, publicKey: true },
     }),
   )
+
+  // Déconnecté à distance puis reconnecté : un authSessionId jamais vu prouve une nouvelle
+  // authentification. Un rappel avec la même connexion (réparation de clé) ne lève rien.
+  if (device.revokedAt && authSessionId) {
+    const known = await prisma.userSession.findFirst({
+      where: { userId, authSessionId },
+      select: { id: true },
+    })
+    if (!known) {
+      await tryConstraint(
+        prisma.userDevice.update({ where: { id: device.id }, data: { revokedAt: null } }),
+      )
+      device.revokedAt = null
+    }
+  }
 
   // Clé fournie différente de celle déjà enregistrée (ex. stockage client vidé alors que le
   // deviceId a survécu) : on ne remplace rien, on le signale pour que le client réagisse.
@@ -101,11 +116,15 @@ export async function upsertDeviceOnLogin(input: {
 // REVOKED est réservé à une action volontaire depuis l'écran de gestion des
 // appareils (revokeSession / revokeDevice ci-dessous).
 export async function expireSessionOnLogout(userId: string, deviceId: string) {
-  const session = await tryConstraint(
-    prisma.userSession.updateMany({
-      where: { userId, device: { deviceId }, status: 'ACTIVE' },
-      data: { status: 'EXPIRED', revokedAt: new Date(), revokedReason: 'USER_LOGOUT' },
-    }),
+  const [session] = await tryConstraint(
+    prisma.$transaction([
+      prisma.userSession.updateMany({
+        where: { userId, device: { deviceId }, status: 'ACTIVE' },
+        data: { status: 'EXPIRED', revokedAt: new Date(), revokedReason: 'USER_LOGOUT' },
+      }),
+      // Déconnecté = plus de notification sur cette installation
+      prisma.userDevice.updateMany({ where: { userId, deviceId }, data: { pushToken: null } }),
+    ]),
   )
 
   await invalidateEvent('DEVICE_SESSION_ENDED', userId)
@@ -120,7 +139,13 @@ export async function revokeSession(
   const session = await tryConstraint(
     prisma.userSession.update({
       where: { id: sessionId, userId },
-      data: { status: 'REVOKED', revokedAt: new Date(), revokedReason: reason },
+      data: {
+        status: 'REVOKED',
+        revokedAt: new Date(),
+        revokedReason: reason,
+        // Le token est effacé ; une autre session encore valide le renverra à son ouverture
+        device: { update: { pushToken: null } },
+      },
       select: { id: true, deviceId: true, authSessionId: true },
     }),
   )
@@ -137,7 +162,7 @@ export async function revokeDevice(
   const [device] = await prisma.$transaction([
     prisma.userDevice.update({
       where: { id: deviceId, userId },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: new Date(), pushToken: null },
       select: { id: true },
     }),
     prisma.userSession.updateMany({
@@ -182,4 +207,48 @@ export async function setDeviceTrusted(deviceId: string, userId: string, isTrust
   )
   await invalidateEvent('DEVICE_UPDATED', userId)
   return device
+}
+
+// Pose le token FCM d'une installation. Acceptée seulement si l'appareil n'est pas révoqué et si
+// cette connexion y a une session active, sans aucune session révoquée.
+export async function setDevicePushToken(input: {
+  userId: string
+  deviceId: string
+  authSessionId: string
+  token: string
+  app: UserApp
+}) {
+  const { userId, deviceId, authSessionId, token, app } = input
+
+  return tryConstraint(
+    prisma.$transaction(async (tx) => {
+      const device = await tx.userDevice.findFirst({
+        where: {
+          userId,
+          deviceId,
+          revokedAt: null,
+          sessions: { some: { authSessionId, status: 'ACTIVE' } },
+          user: { sessions: { none: { authSessionId, status: 'REVOKED' } } },
+        },
+        select: { id: true },
+      })
+      if (!device) return false
+
+      // Téléphone partagé : le token quitte l'ancien compte avant d'être reposé
+      await tx.userDevice.updateMany({
+        where: { pushToken: token, id: { not: device.id } },
+        data: { pushToken: null },
+      })
+      await tx.userDevice.update({ where: { id: device.id }, data: { pushToken: token, app } })
+      return true
+    }),
+  )
+}
+
+// Tokens que FCM déclare morts
+export async function clearPushTokens(tokens: string[]) {
+  return prisma.userDevice.updateMany({
+    where: { pushToken: { in: tokens } },
+    data: { pushToken: null },
+  })
 }

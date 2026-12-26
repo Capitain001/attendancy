@@ -3,7 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { PrismaClient } from '@/generated/prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { expireSessionOnLogout, upsertDeviceOnLogin } from './device.mutations'
+import {
+  expireSessionOnLogout,
+  revokeDevice,
+  revokeSession,
+  setDevicePushToken,
+  upsertDeviceOnLogin,
+} from './device.mutations'
+import { getPushTokens } from './device.queries'
 
 const testDatabaseUrl = process.env.DATABASE_URL
 if (!testDatabaseUrl) {
@@ -84,3 +91,65 @@ describe('device session lifecycle — integration DB', () => {
     expect(otherUserSessions).toEqual([{ status: 'ACTIVE', revokedReason: null }])
   })
 })
+
+describe('push token contract — integration DB', () => {
+  // Connexion d'un utilisateur sur une installation, puis pose de son token
+  const login = (userId: string, deviceId: string, authSessionId: string) =>
+    upsertDeviceOnLogin({ userId, deviceId, userAgent: null, ipAddress: null, authSessionId, app: 'TEACHER' })
+  const setToken = (userId: string, deviceId: string, authSessionId: string, token: string) =>
+    setDevicePushToken({ userId, deviceId, authSessionId, token, app: 'TEACHER' })
+
+  it('moves a token to the last account and clears it on logout', async () => {
+    const [ownerId, otherId] = userIds
+    const device = `push-shared-${suffix}`
+    const token = `token-shared-${suffix}`
+    await login(ownerId, device, `p1-${suffix}`)
+    await login(otherId, device, `p2-${suffix}`)
+
+    expect(await setToken(ownerId, device, `p1-${suffix}`, token)).toBe(true)
+    expect(await setToken(otherId, device, `p2-${suffix}`, token)).toBe(true)
+    expect(await getPushTokens(ownerId, 'TEACHER')).not.toContain(token)
+    expect(await getPushTokens(otherId, 'TEACHER')).toEqual([token])
+    expect(await getPushTokens(otherId, 'CHAT')).toEqual([])
+
+    await expireSessionOnLogout(otherId, device)
+    expect(await getPushTokens(otherId, 'TEACHER')).toEqual([])
+    expect(await setToken(otherId, device, `p2-${suffix}`, token)).toBe(false)
+  })
+
+  it('keeps a revoked device out until a new authentication', async () => {
+    const [ownerId] = userIds
+    const device = `push-revoked-${suffix}`
+    const token = `token-revoked-${suffix}`
+    const first = await login(ownerId, device, `r1-${suffix}`)
+    await setToken(ownerId, device, `r1-${suffix}`, token)
+
+    await revokeDevice(first.device.id, ownerId, 'USER_REVOKED_DEVICE')
+    expect(await getPushTokens(ownerId, 'TEACHER')).not.toContain(token)
+
+    // Même connexion (réparation de clé) : toujours révoqué
+    const repair = await login(ownerId, device, `r1-${suffix}`)
+    expect(repair.device.revokedAt).not.toBeNull()
+    expect(await setToken(ownerId, device, `r1-${suffix}`, token)).toBe(false)
+
+    // Nouveau mot de passe : rétabli
+    const again = await login(ownerId, device, `r2-${suffix}`)
+    expect(again.device.revokedAt).toBeNull()
+    expect(await setToken(ownerId, device, `r2-${suffix}`, token)).toBe(true)
+  })
+
+  it('refuses the token of a revoked session, even after it registers again', async () => {
+    const [ownerId] = userIds
+    const device = `push-session-${suffix}`
+    const token = `token-session-${suffix}`
+    const first = await login(ownerId, device, `s1-${suffix}`)
+    await setToken(ownerId, device, `s1-${suffix}`, token)
+
+    await revokeSession(first.session.id, ownerId, 'USER_REVOKED_DEVICE')
+    expect(await getPushTokens(ownerId, 'TEACHER')).not.toContain(token)
+
+    await login(ownerId, device, `s1-${suffix}`)
+    expect(await setToken(ownerId, device, `s1-${suffix}`, token)).toBe(false)
+  })
+})
+

@@ -13,11 +13,16 @@ export const publicKeySchema = v.pipe(
   v.regex(/^[A-Za-z0-9+/]{43}=$/, 'Clé publique invalide'),
 )
 
+// Application cliente, déclarée par le client : sert à router un envoi, jamais à autoriser.
+export const userAppSchema = v.picklist(['TEACHER', 'CHAT', 'DESKTOP'], 'Application inconnue')
+export type UserAppValue = v.InferOutput<typeof userAppSchema>
+
 // Enregistrement à la connexion : deviceId + clé publique optionnelle.
 // Schéma distinct de deviceIdInputSchema pour que endSessionAction n'accepte pas de clé.
 export const registerDeviceInputSchema = v.object({
   deviceId: deviceIdInputSchema.entries.deviceId,
   publicKey: v.optional(publicKeySchema),
+  app: v.optional(userAppSchema),
 })
 export type RegisterDeviceInput = v.InferInput<typeof registerDeviceInputSchema>
 
@@ -29,9 +34,19 @@ export const captureLoginDeviceSchema = v.object({
   authSessionId: v.optional(v.string()), // claim session_id du JWT, best-effort
   // Absente pour le flux cookie (captureLoginDevice) : seul le client natif la fournit
   publicKey: v.optional(publicKeySchema),
+  // Absente pour un navigateur
+  app: v.optional(userAppSchema),
 })
 export type CaptureLoginDeviceInput = v.InferInput<typeof captureLoginDeviceSchema>
 export type CaptureLoginDeviceOutput = v.InferOutput<typeof captureLoginDeviceSchema>
+
+// Token FCM d'une installation : envoyé après la connexion et à chaque renouvellement
+export const setPushTokenSchema = v.object({
+  deviceId: deviceIdInputSchema.entries.deviceId,
+  token: v.pipe(v.string(), v.minLength(1, 'Token invalide'), v.maxLength(4096, 'Token invalide')),
+  app: userAppSchema,
+})
+export type SetPushTokenInput = v.InferInput<typeof setPushTokenSchema>
 
 export const endSessionOnLogoutSchema = v.object({
   userId: v.pipe(v.string(), v.uuid('ID invalide')),

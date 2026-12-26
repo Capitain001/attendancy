@@ -61,6 +61,7 @@ describe("desktop account adapter", () => {
     expect(claimLocalData).toHaveBeenCalledWith("user-id");
     expect(registerDeviceAction).toHaveBeenCalledWith({
       deviceId: "persistent-device-id",
+      app: "DESKTOP",
     });
     expect(warning).toHaveBeenCalledOnce();
     warning.mockRestore();

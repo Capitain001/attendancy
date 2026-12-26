@@ -273,11 +273,10 @@ function InAppSection() {
             {displayed.map((notif) => (
               <div
                 key={notif.id}
-                className={`flex items-start gap-3 px-3 py-2.5 rounded-lg border transition-colors ${
-                  !notif.read
-                    ? "border-primary/30 bg-primary/5"
-                    : "border-border bg-card/60"
-                }`}
+                className={`flex items-start gap-3 px-3 py-2.5 rounded-lg border transition-colors ${!notif.read
+                  ? "border-primary/30 bg-primary/5"
+                  : "border-border bg-card/60"
+                  }`}
               >
                 <div
                   className={`mt-0.5 size-2 shrink-0 rounded-full ${!notif.read ? "bg-primary" : "bg-transparent"}`}

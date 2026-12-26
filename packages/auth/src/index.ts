@@ -15,3 +15,4 @@ export { login, logout, signupPersonal, registerCurrentDevice, type DeviceRegist
 export { useIsOffline } from "./hooks";
 export { AUTH_CACHE_KEYS } from "./cache";
 export { getDeviceId, getDevicePublicKey, createDeviceSigner } from "./device";
+export { setUserApp, type UserApp } from "./device";

@@ -11,7 +11,7 @@ import {
   type CaptureLoginDeviceInput,
   type EndSessionOnLogoutInput,
 } from '../validation'
-import { expireSessionOnLogout, upsertDeviceOnLogin } from '../database'
+import { expireSessionOnLogout, setDevicePushToken, upsertDeviceOnLogin } from '../database'
 
 function extractRequestMeta(headersList: Awaited<ReturnType<typeof headers>>) {
   const userAgent = headersList.get('user-agent')
@@ -65,6 +65,16 @@ export async function endSessionForUser(input: EndSessionOnLogoutInput) {
   try {
     await expireSessionOnLogout(parsed.output.userId, parsed.output.deviceId)
     return { data: true }
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+  }
+}
+
+// Entrées déjà validées et userId tiré du bearer par setPushTokenAction
+export async function savePushToken(input: Parameters<typeof setDevicePushToken>[0]) {
+  try {
+    const saved = await setDevicePushToken(input)
+    return saved ? { data: true } : { error: 'Appareil non autorisé à recevoir des notifications' }
   } catch (error) {
     return { error: error instanceof Error ? error.message : ERRORS.SERVER }
   }

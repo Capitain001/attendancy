@@ -979,8 +979,15 @@ type DeviceIdInput = v.InferInput<typeof deviceIdInputSchema>;
 declare const registerDeviceInputSchema: v.ObjectSchema<{
     readonly deviceId: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.MinLengthAction<string, 8, "deviceId invalide">, v.MaxLengthAction<string, 200, undefined>]>;
     readonly publicKey: v.OptionalSchema<v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.RegexAction<string, "Clé publique invalide">]>, undefined>;
+    readonly app: v.OptionalSchema<v.PicklistSchema<["TEACHER", "CHAT", "DESKTOP"], "Application inconnue">, undefined>;
 }, undefined>;
 type RegisterDeviceInput = v.InferInput<typeof registerDeviceInputSchema>;
+declare const setPushTokenSchema: v.ObjectSchema<{
+    readonly deviceId: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.MinLengthAction<string, 8, "deviceId invalide">, v.MaxLengthAction<string, 200, undefined>]>;
+    readonly token: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.MinLengthAction<string, 1, "Token invalide">, v.MaxLengthAction<string, 4096, "Token invalide">]>;
+    readonly app: v.PicklistSchema<["TEACHER", "CHAT", "DESKTOP"], "Application inconnue">;
+}, undefined>;
+type SetPushTokenInput = v.InferInput<typeof setPushTokenSchema>;
 
 declare function registerDeviceAction(input: RegisterDeviceInput): Promise<{
     error: string;
@@ -1006,6 +1013,13 @@ declare function endSessionAction(input: DeviceIdInput): Promise<{
 } | {
     data: boolean;
     error?: undefined;
+}>;
+declare function setPushTokenAction(input: SetPushTokenInput): Promise<{
+    data: boolean;
+    error?: undefined;
+} | {
+    error: string;
+    data?: undefined;
 }>;
 
 declare const signupPersonalSchema: v.ObjectSchema<{
@@ -1984,6 +1998,7 @@ declare const ACTIONS: {
     readonly getPersonalClassesAction: typeof getPersonalClassesAction;
     readonly registerDeviceAction: typeof registerDeviceAction;
     readonly endSessionAction: typeof endSessionAction;
+    readonly setPushTokenAction: typeof setPushTokenAction;
     readonly getCurrentUserAction: typeof getCurrentUserAction;
     readonly signupPersonalDesktopAction: typeof signupPersonalDesktopAction;
     readonly getNotifications: typeof getNotifications;

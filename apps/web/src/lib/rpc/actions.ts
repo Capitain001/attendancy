@@ -19,7 +19,7 @@ import {
   checkAvailabilityAction,
 } from "@/services/planning";
 import { getClassesAction, getPersonalClassesAction } from "@/services/class";
-import { registerDeviceAction, endSessionAction } from "@/services/device";
+import { registerDeviceAction, endSessionAction, setPushTokenAction } from "@/services/device";
 import {
   getCurrentUserAction,
   signupPersonalDesktopAction,
@@ -90,6 +90,7 @@ export const ACTIONS = {
   getPersonalClassesAction,
   registerDeviceAction,
   endSessionAction,
+  setPushTokenAction,
   getCurrentUserAction,
   signupPersonalDesktopAction,
   getNotifications,

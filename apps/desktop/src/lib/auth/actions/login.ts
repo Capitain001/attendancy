@@ -17,7 +17,7 @@ export async function login({
   await claimLocalData(data.user.id)
   
   try {
-    const result = await api.registerDeviceAction({ deviceId: getDeviceId() });
+    const result = await api.registerDeviceAction({ deviceId: getDeviceId(), app: "DESKTOP" });
     if ("error" in result) {
       console.warn("[login] appareil non enregistré:", result.error);
     }

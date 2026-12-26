@@ -6,18 +6,20 @@ const {
   headers,
   captureDeviceSession,
   endSessionForUser,
+  savePushToken,
 } = vi.hoisted(() => ({
   getUserInfo: vi.fn(),
   headers: vi.fn(),
   captureDeviceSession: vi.fn(),
   endSessionForUser: vi.fn(),
+  savePushToken: vi.fn(),
 }))
 
 vi.mock('next/headers', () => ({ headers }))
 vi.mock('@/modules/user', () => ({ getUserInfo }))
-vi.mock('../server/device-session', () => ({ captureDeviceSession, endSessionForUser }))
+vi.mock('../server/device-session', () => ({ captureDeviceSession, endSessionForUser, savePushToken }))
 
-import { endSessionAction, registerDeviceAction } from './device.rpc'
+import { endSessionAction, registerDeviceAction, setPushTokenAction } from './device.rpc'
 
 const tokenWithSessionId = `header.${Buffer.from(JSON.stringify({ session_id: 'session-from-bearer' })).toString('base64url')}.signature`
 
@@ -77,5 +79,29 @@ describe('device RPC actions', () => {
       userId: 'authenticated-user-id',
       deviceId: 'desktop-device-id',
     })
+  })
+
+  it('binds a push token to the authenticated user and bearer session', async () => {
+    savePushToken.mockResolvedValue({ data: true })
+
+    const result = await setPushTokenAction({ deviceId: 'teacher-device-id', token: 'fcm', app: 'TEACHER' })
+
+    expect(result).toEqual({ data: true })
+    expect(savePushToken).toHaveBeenCalledWith({
+      deviceId: 'teacher-device-id',
+      token: 'fcm',
+      app: 'TEACHER',
+      userId: 'authenticated-user-id',
+      authSessionId: 'session-from-bearer',
+    })
+  })
+
+  it('refuses a push token without a bearer session', async () => {
+    headers.mockResolvedValue({ get: () => null })
+
+    const result = await setPushTokenAction({ deviceId: 'teacher-device-id', token: 'fcm', app: 'TEACHER' })
+
+    expect(result).toHaveProperty('error')
+    expect(savePushToken).not.toHaveBeenCalled()
   })
 })

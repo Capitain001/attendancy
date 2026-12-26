@@ -27,6 +27,10 @@ model UserDevice {
   lastSeenAt     DateTime  @default(now())
   lastIpAddress  String?
   publicKey String? // Ed25519, enregistrée pendant que l'appareil est en ligne
+  app       UserApp? // app de cette installation, null pour un navigateur
+  // Adresse FCM. Présente seulement si ce compte est connecté sur cette installation :
+  // le serveur l'efface à la déconnexion et à la révocation.
+  pushToken String?  @unique
     
   // Révocation globale de l'appareil ("déconnecter partout sur ce device") —
   // désactivation, pas suppression : l'historique des sessions reste lisible.
@@ -68,6 +72,15 @@ model UserSession {
   @@index([deviceId])
   @@index([orgId])
   @@index([authSessionId])
+  @@schema("public")
+}
+
+// Application cliente d'une installation
+enum UserApp {
+  TEACHER
+  CHAT
+  DESKTOP
+
   @@schema("public")
 }
 

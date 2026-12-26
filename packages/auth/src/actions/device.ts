@@ -1,6 +1,6 @@
 //packages\auth\src\actions\device.ts
 import { api } from "../api";
-import { getDeviceId, getDevicePublicKey } from "../device";
+import { getDeviceId, getDevicePublicKey, getUserApp } from "../device";
 
 export type DeviceRegistration = "registered" | "keyMismatch" | "failed";
 
@@ -21,7 +21,11 @@ export async function registerCurrentDevice(userId: string): Promise<DeviceRegis
       console.warn("[device] clé d'appareil indisponible:", error);
     }
 
-    const result = await api.registerDeviceAction({ deviceId: getDeviceId(), publicKey });
+    const result = await api.registerDeviceAction({
+      deviceId: getDeviceId(),
+      publicKey,
+      app: getUserApp(),
+    });
     if ("error" in result) {
       console.warn("[device] appareil non enregistré:", result.error);
       return "failed";

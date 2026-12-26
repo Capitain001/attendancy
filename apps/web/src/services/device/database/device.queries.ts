@@ -1,6 +1,7 @@
 // src/services/device/database/device.queries.ts
 import { cacheTag, cacheLife } from 'next/cache'
 import { prisma } from '@/lib/prisma'
+import type { UserApp } from '@/generated/prisma/client'
 import { CACHE } from '@/cache/server/key';
 
 export async function getUserDevices(userId: string) {
@@ -73,4 +74,14 @@ export async function getDeviceKeys(userId: string) {
     select: { publicKey: true },
   })
   return devices.flatMap((d) => (d.publicKey ? [d.publicKey] : []))
+}
+
+// Tokens FCM d'un utilisateur pour une app donnée : token présent = installation connectée.
+// Sans "use cache" : une déconnexion doit prendre effet à l'envoi suivant.
+export async function getPushTokens(userId: string, app: UserApp) {
+  const devices = await prisma.userDevice.findMany({
+    where: { userId, app, revokedAt: null, pushToken: { not: null } },
+    select: { pushToken: true },
+  })
+  return devices.flatMap((d) => (d.pushToken ? [d.pushToken] : []))
 }

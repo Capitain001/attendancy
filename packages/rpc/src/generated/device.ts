@@ -3,3 +3,4 @@ import { api } from '@rpc-api'
 
 export const registerDeviceAction = api.registerDeviceAction
 export const endSessionAction = api.endSessionAction
+export const setPushTokenAction = api.setPushTokenAction
