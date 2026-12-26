@@ -8,6 +8,7 @@
 
 "use client";
 
+import { useMemo }                from "react";
 import { useQuery }               from "@tanstack/react-query";
 import { useDebounce }            from "@/hooks/utils/use-debounce";
 import { checkAvailabilityAction } from "@/services/planning/conflict/actions";
@@ -56,6 +57,13 @@ export const availabilityKeys = {
                 ["availability", "check", params] as const,
 };
 
+// ─── Aides ────────────────────────────────────────────────────────────────────
+
+// Liste vide à référence stable : un défaut `[]` serait un tableau neuf à chaque rendu.
+const NO_IDS: { id: string }[] = [];
+
+const idsKey = (list: { id: string }[]) => list.map((item) => item.id).join(",");
+
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
 export function useAvailability(params: UseAvailabilityParams) {
@@ -65,19 +73,30 @@ export function useAvailability(params: UseAvailabilityParams) {
     const {
         start,
         end,
-        rooms        = [],
-        teachers     = [],
-        classes      = [],
-        groups       = [],
+        rooms        = NO_IDS,
+        teachers     = NO_IDS,
+        classes      = NO_IDS,
+        groups       = NO_IDS,
         excludeScheduleId,
         selected,
         enabled: enabledOverride,
     } = params;
 
-    const debouncedParams = useDebounce(
-        { start, end, rooms, teachers, classes, groups, excludeScheduleId },
-        300
+    // Entrée du debounce : sa référence ne change que si son CONTENU change. Recréée à chaque
+    // rendu, elle relançait useDebounce (dépendance [value]) à chaque rendu : après un premier
+    // rendu venu d'ailleurs, le formulaire se re-rendait en boucle, toutes les ~300 ms, tant
+    // qu'il était ouvert.
+    const inputKey = [
+        start?.getTime(), end?.getTime(),
+        idsKey(rooms), idsKey(teachers), idsKey(classes), idsKey(groups),
+        excludeScheduleId,
+    ].join("|");
+    const debounceInput = useMemo(
+        () => ({ start, end, rooms, teachers, classes, groups, excludeScheduleId }),
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- clé de contenu volontaire (voir ci-dessus)
+        [inputKey],
     );
+    const debouncedParams = useDebounce(debounceInput, 300);
 
     const isInvalidDate =
         !!debouncedParams.start &&
@@ -133,15 +152,18 @@ export function useAvailability(params: UseAvailabilityParams) {
         retry:     false,
     });
 
-    // Coût de construction des 4 Map (ici, à chaque rendu).
-    const mapsStart = perfEnabled ? performance.now() : 0;
-    const availabilityMap = {
-        rooms:    new Map(query.data?.rooms.map(    (r) => [r.id, r.available]) ?? []),
-        teachers: new Map(query.data?.teachers.map( (t) => [t.id, t.available]) ?? []),
-        classes:  new Map(query.data?.classes.map(  (c) => [c.id, c.available]) ?? []),
-        groups:   new Map(query.data?.groups.map(   (g) => [g.id, g.available]) ?? []),
-    };
-    if (perfEnabled) perfSample("availability:build-maps", performance.now() - mapsStart);
+    // Reconstruites seulement quand le résultat change, et non à chaque rendu du composant hôte.
+    const availabilityMap = useMemo(() => {
+        const mapsStart = perfEnabled ? performance.now() : 0;
+        const maps = {
+            rooms:    new Map(query.data?.rooms.map(    (r) => [r.id, r.available]) ?? []),
+            teachers: new Map(query.data?.teachers.map( (t) => [t.id, t.available]) ?? []),
+            classes:  new Map(query.data?.classes.map(  (c) => [c.id, c.available]) ?? []),
+            groups:   new Map(query.data?.groups.map(   (g) => [g.id, g.available]) ?? []),
+        };
+        if (perfEnabled) perfSample("availability:build-maps", performance.now() - mapsStart);
+        return maps;
+    }, [query.data]);
 
     // Occupée = false. Absente des résultats (id inconnu, pas encore vérifiée) = ignorée.
     const isBusy = (map: Map<string, boolean>, id?: string) => !!id && map.get(id) === false;
