@@ -56,7 +56,7 @@ Elle consomme le backend Next.js (`apps/web`) à travers :
 
 ### D. Reconversion des Dates (Reviver ISO)
 - Le transport RPC sérialise les dates en chaînes ISO.
-- Le client `@attendancy/auth/api` gère la réinstanciation via regex ISO `reviver`. Les hooks reçoivent ainsi directement des instances de `Date`.
+- Le client `@attendancy/auth/api` préserve les `Date` via `@attendancy/rpc/codec`. Les hooks reçoivent ainsi directement des instances de `Date`.
 
 ---
 

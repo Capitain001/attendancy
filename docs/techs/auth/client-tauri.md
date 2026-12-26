@@ -16,7 +16,7 @@ Les applications Vite / Tauri tournent sur une origine distincte du serveur Next
 | [`packages/auth/src/session.ts`](../../../packages/auth/src/session.ts) | Machine à états `getSessionState()`, `getToken()`, `isAuthenticated()`. |
 | [`packages/auth/src/AuthProvider.tsx`](../../../packages/auth/src/AuthProvider.tsx) | Contexte React `AuthProvider` / `useAuth()`, écoute `onAuthStateChange` et déclenche `claimLocalData(userId)`. |
 | [`packages/auth/src/guards.ts`](../../../packages/auth/src/guards.ts) | Guards TanStack Router `requireAuth` et `requireGuest`. |
-| [`packages/auth/src/api.ts`](../../../packages/auth/src/api.ts) | Proxy RPC `api` : injecte le Bearer token, gère le retry `401` avec `refreshSession()`, reconvertit les dates ISO et lève `NetworkError` hors-ligne. |
+| [`packages/auth/src/api.ts`](../../../packages/auth/src/api.ts) | Proxy RPC `api` : injecte le Bearer token, gère le retry `401` avec `refreshSession()`, préserve les `Date` (`@attendancy/rpc/codec`) et lève `NetworkError` hors-ligne. |
 | [`packages/auth/src/useCurrentUser.ts`](../../../packages/auth/src/useCurrentUser.ts) | Hook React Query `["currentUser", userId]` appelant `api.getCurrentUserAction()` + indicateur `isOffline`. |
 | [`packages/auth/src/actions/`](../../../packages/auth/src/actions/index.ts) | Actions clientes `login`, `logout`, `signupPersonal` et gestion du `deviceId` (`device-id.ts`). |
 | [`packages/cache/src/clear.ts`](../../../packages/cache/src/clear.ts) | Isolation du cache IndexedDB par utilisateur (`claimLocalData`, `clearLocalData`, `getCacheOwner`). |

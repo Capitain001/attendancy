@@ -1,4 +1,5 @@
 // src/app/api/rpc/[action]/route.ts
+import { decode, encode } from "@attendancy/rpc/codec";
 import { type NextRequest, NextResponse } from "next/server";
 import { ERRORS } from "@/config";
 import { ACTIONS } from "@/lib/rpc/actions";
@@ -27,7 +28,10 @@ function corsHeaders(req: NextRequest): Record<string, string> {
 }
 
 function respond(req: NextRequest, body: ActionResult, status = 200) {
-  return NextResponse.json(body, { status, headers: corsHeaders(req) });
+  return new NextResponse(encode(body), {
+    status,
+    headers: { "content-type": "application/json", ...corsHeaders(req) },
+  });
 }
 
 export async function OPTIONS(req: NextRequest) {
@@ -58,7 +62,7 @@ export async function POST(
   let input: unknown;
   if (raw) {
     try {
-      input = JSON.parse(raw);
+      input = decode(raw);
     } catch {
       return respond(req, { error: "JSON invalide" }, 400);
     }

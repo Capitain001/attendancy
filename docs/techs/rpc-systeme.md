@@ -65,7 +65,7 @@ Les commandes `dev` et `build` de `apps/web` lancent déjà le générateur RPC 
 - Sortie : réponse JSON de la Server Action, conventionnellement `{ data: ... }` ou `{ error: string }`.
 - Erreurs de transport : `401` sans Bearer (hors action publique), `404` pour une action inconnue, `400` pour JSON invalide ou erreur applicative, `500` pour erreur serveur inattendue.
 - CORS : les origines sont explicitement configurées dans `RPC_ALLOWED_ORIGINS`, séparées par des virgules. Une origine non autorisée ne reçoit pas les en-têtes CORS.
-- Dates : JSON transmet les dates sous forme de chaînes. Le client desktop convertit les chaînes ISO UTC reconnues en objets `Date`.
+- Dates : `@attendancy/rpc/codec` encode et décode les `Date` dans les deux sens (route et clients). Une `Date` reste une `Date`, une chaîne reste une chaîne.
 - Réseau : le client desktop transforme les erreurs réseau en `NetworkError`; après un seul refresh/réessai sur `401`, l'échec d'authentification est retourné sous forme `{ error }`.
 
 La route de test correspondante est `apps/web/src/lib/rpc/route.unit.test.ts`; le transport desktop est couvert par `apps/desktop/src/lib/api.unit.test.ts`.

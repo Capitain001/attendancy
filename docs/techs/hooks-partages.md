@@ -82,16 +82,9 @@ Pour qu'un hook reste consommable côté client sans faire échouer le build Vit
 
 ---
 
-## 4. Reconversion des Dates (Reviver ISO)
+## 4. Transport des Dates (codec RPC)
 
-Le protocole HTTP sérialise les dates en chaînes JSON au format ISO UTC (`YYYY-MM-DDTHH:mm:ss.sssZ`).
-Le client RPC (`api.ts`) applique un `reviver` lors du parsing JSON :
-```typescript
-const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
-const reviver = (_: string, v: unknown) =>
-  typeof v === "string" && ISO.test(v) ? new Date(v) : v;
-```
-Les hooks React Query partagés reçoivent ainsi des instances authentiques de `Date` (ex: `schedule.startTime.getTime()` fonctionne sans transformation préalable).
+La route `/api/rpc` et ses clients utilisent `encode` / `decode` de `@attendancy/rpc/codec`. Les types sont préservés comme avec les Server Actions : une `Date` reste une `Date` (ex : `schedule.startTime.getTime()`), une chaîne reste une chaîne.
 
 ---
 

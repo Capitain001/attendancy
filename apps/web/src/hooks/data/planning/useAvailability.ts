@@ -109,7 +109,10 @@ export function useAvailability(params: UseAvailabilityParams) {
         debouncedParams.classes.length  > 0 ||
         debouncedParams.groups.length   > 0;
 
-    const isEnabled = enabledOverride ?? (!isInvalidDate && hasResources);
+    const hasSlot = !!debouncedParams.start && !!debouncedParams.end && !isInvalidDate;
+
+    // `enabled` ne fait que restreindre : il ne contourne jamais les gardes de créneau et de ressources.
+    const isEnabled = (enabledOverride ?? true) && hasSlot && hasResources;
 
     const query = useQuery({
         queryKey: availabilityKeys.check({

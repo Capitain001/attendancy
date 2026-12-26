@@ -1,15 +1,13 @@
 //packages\auth\src\api.ts
 import type { ApiClient } from "@attendancy/types";
 import { NetworkError } from "@attendancy/rpc/error";
+import { decode, encode } from "@attendancy/rpc/codec";
 import { isInternetEnabled } from "@attendancy/cache";
 import { getToken } from "./session";
 import { supabase } from "./supabase";
 import { API_URL } from "./url";
 import { reportReachable, reportUnreachable } from "./reachability";
 
-const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
-const reviver = (_: string, v: unknown) =>
-  typeof v === "string" && ISO.test(v) ? new Date(v) : v;
 // L'inscription est le seul appel RPC desktop accessible sans session.
 const PUBLIC_ACTIONS = new Set(["signupPersonalDesktopAction"]);
 
@@ -27,7 +25,7 @@ function send(action: string, input: unknown, token?: string) {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: input === undefined ? undefined : JSON.stringify(input),
+    body: input === undefined ? undefined : encode(input),
   }).then(
     (res) => {
       // Une réponse HTTP, quel que soit son statut, prouve que le backend est joignable
@@ -62,7 +60,7 @@ export const api = new Proxy(
         res = await send(action, input, data.session.access_token);
       }
 
-      return JSON.parse(await res.text(), reviver);
+      return decode(await res.text());
     },
   },
 ) as ApiClient;

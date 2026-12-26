@@ -9,7 +9,11 @@ import { prisma }     from '@/lib/prisma'
 
 import { checkAvailability }        from './check'
 import { checkConflicts }           from './check/conflicts'
-import { checkConflictsParamsSchema, uidSchema } from './validation'
+import {
+  checkAvailabilityParamsSchema,
+  checkConflictsParamsSchema,
+  uidSchema,
+} from './validation'
 
 import type { CheckAvailabilityParams, CheckAvailabilityResult } from './check'
 import type { ConflictReport, Occurrence }                       from './check/conflicts'
@@ -25,8 +29,11 @@ export async function checkAvailabilityAction(
   if (!auth.data) return { error: auth.error }
   const { orgId } = auth.data
 
+  const parsed = v.safeParse(checkAvailabilityParamsSchema, params)
+  if (!parsed.success) return { error: 'Paramètres invalides.' }
+
   try {
-    const result = await checkAvailability({ ...params, orgId, prismaClient: prisma })
+    const result = await checkAvailability({ ...parsed.output, orgId, prismaClient: prisma })
     if (result.error) return { error: result.error }
     return { data: result.data! }
   } catch (e) {

@@ -11,6 +11,7 @@ vi.mock("./supabase", () => ({
 }));
 vi.mock("../config/url", () => ({ API_URL: "https://api.test.local" }));
 
+import { encode } from "@attendancy/rpc/codec";
 import { api, NetworkError } from "./api";
 
 const scheduleFilter = {
@@ -73,12 +74,17 @@ describe("desktop RPC transport", () => {
     expect(refreshSession).not.toHaveBeenCalled();
   });
 
-  it("sends one JSON input with a Bearer and revives ISO dates", async () => {
+  it("sends one JSON input with a Bearer and keeps Date and string types", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(
         new Response(
-          JSON.stringify({ data: { startsAt: "2030-02-03T04:05:06.000Z" } }),
+          encode({
+            data: {
+              startsAt: new Date("2030-02-03T04:05:06.000Z"),
+              label: "2030-02-03T04:05:06.000Z",
+            },
+          })!,
         ),
       );
     vi.stubGlobal("fetch", fetchMock);
@@ -94,11 +100,14 @@ describe("desktop RPC transport", () => {
           "Content-Type": "application/json",
           Authorization: "Bearer access-token",
         },
-        body: JSON.stringify(scheduleFilter),
+        body: encode(scheduleFilter),
       }),
     );
     expect(result).toEqual({
-      data: { startsAt: new Date("2030-02-03T04:05:06.000Z") },
+      data: {
+        startsAt: new Date("2030-02-03T04:05:06.000Z"),
+        label: "2030-02-03T04:05:06.000Z",
+      },
     });
   });
 

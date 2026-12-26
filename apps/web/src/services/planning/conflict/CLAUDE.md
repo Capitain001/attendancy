@@ -6,7 +6,7 @@ Détection et simulation de conflits d'occupation des ressources (salle, enseign
 
 ```
 conflict/
-├── validation.ts          # Schémas Valibot partagés (uidSchema, coercedDate, checkConflictsParamsSchema)
+├── validation.ts          # Schémas Valibot partagés (uidSchema, checkAvailabilityParamsSchema, checkConflictsParamsSchema)
 ├── actions.ts             # Server actions (checkAvailabilityAction, checkConflictsAction, filterAvailabilityAction)
 ├── index.ts               # Barrel
 └── check/
@@ -23,6 +23,7 @@ conflict/
 - `DB_CONSTRAINTS` importé depuis `@/config/constants` (noms des contraintes GiST générés depuis `prisma/post-migrate/`).
 - Validation auth-guard-first : `getUserInfo()` + `orgId` extraits AVANT le `try`.
 - `uidSchema` de `./validation` — jamais Zod.
+- Les dates en entrée sont des `Date`, y compris via RPC (`@attendancy/rpc/codec`) : `v.date()`, sans conversion depuis une chaîne.
 
 ## Actions exposées
 

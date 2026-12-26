@@ -1,4 +1,5 @@
 // src/lib/rpc/route.unit.test.ts
+import { decode, encode } from "@attendancy/rpc/codec";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -140,6 +141,27 @@ describe("RPC route", () => {
     expect(await failedResponse.json()).toEqual({ error: expect.any(String) });
     expect(errorSpy).toHaveBeenCalledOnce();
     errorSpy.mockRestore();
+  });
+
+  // Garantie globale : elle vaut pour toute action du registre, présente ou future.
+  it("hands actions real Dates and returns them as Dates", async () => {
+    getSchedulesAction.mockImplementation(async (input) => ({ data: input }));
+    const input = {
+      at: new Date("2030-01-01T08:00:00.000Z"),
+      nested: [{ at: new Date("2030-01-02T08:00:00.000Z") }],
+      text: "2030-01-01T08:00:00.000Z",
+    };
+    const req = request("getSchedulesAction", {
+      authorization: "Bearer token",
+      body: encode(input),
+    });
+
+    const response = await POST(req, {
+      params: Promise.resolve({ action: "getSchedulesAction" }),
+    });
+
+    expect(getSchedulesAction).toHaveBeenCalledWith(input);
+    expect(decode(await response.text())).toEqual({ data: input });
   });
 
   it("answers CORS preflight without invoking an action", async () => {

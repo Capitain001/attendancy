@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./*": "./src/generated/*.ts",
-    "./error": "./src/error.ts"
+    "./error": "./src/error.ts",
+    "./codec": "./src/codec.ts"
   },
   "scripts": {
     "gen": "node scripts/gen.mjs"

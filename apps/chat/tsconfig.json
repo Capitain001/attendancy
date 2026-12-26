@@ -49,9 +49,6 @@
       "@/services/*": [
         "../../packages/rpc/src/generated/*.ts"
       ],
-      "@attendancy/rpc/*": [
-        "../../packages/rpc/src/generated/*.ts"
-      ],
       "@rpc-api": [
         "./src/lib/api.ts"
       ],

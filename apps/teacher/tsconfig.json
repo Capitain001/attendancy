@@ -24,7 +24,6 @@
       "@/services/*/actions": ["../../packages/rpc/src/generated/*.ts"],
       "@/services/*": ["../../packages/rpc/src/generated/*.ts"],
       "@attendancy/types": ["../../packages/types/dist/contract.d.mts"],
-      "@attendancy/rpc/*": ["../../packages/rpc/src/generated/*.ts"],
       "@rpc-api": ["./src/lib/api.ts"],
       "@teacher/*": ["./src/*"],
       "@/*": ["../web/src/*"],
