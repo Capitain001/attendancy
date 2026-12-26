@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { perfTimed } from "@/lib/perf";
+
 import type { ScheduleEvent, ScheduleUpdateSource } from "@/components/event-calendar";
 import { ERRORS } from "@/config";
 import {
@@ -141,7 +143,9 @@ export function usePlanningEvents(opts: UsePlanningEventsOptions) {
       const changedData = diff(updatedPayload, initialPayload);
       if (Object.keys(changedData).length === 0) return true;
 
-      const res = await updateScheduleAction({scheduleId:e.id, data: changedData});
+      const res = await perfTimed("planning:update-schedule", () =>
+        updateScheduleAction({ scheduleId: e.id, data: changedData }),
+      );
       if (res.error || !res.data) {
         if (previous) setEvents((prev) => prev.map((x) => (x.id === e.id ? previous : x)));
         if (res.error === ERRORS.SCHEDULE.CONFLICT) { await notifyConflict(classId, detailsParams); return false; }
@@ -175,13 +179,13 @@ export function usePlanningEvents(opts: UsePlanningEventsOptions) {
     if (!classId) { toast.error("Classe introuvable."); return false; }
 
     const { courseId, teacherId, roomId, groupId } = e.meta;
-    const res = await createScheduleAction({
+    const res = await perfTimed("planning:create-schedule", () => createScheduleAction({
       courseId, teacherId, roomId, classId,
       startTime: new Date(e.start).toISOString(), endTime: new Date(e.end).toISOString(),
       groupId: groupId ?? undefined, notes: e.description ?? null,
       confirmed: e.meta.confirmed ?? false, 
       // status: e.meta.status ?? "PENDING",
-    });
+    }));
 
     if (res.error || !res.data) {
       if (res.error === ERRORS.SCHEDULE.CONFLICT) {

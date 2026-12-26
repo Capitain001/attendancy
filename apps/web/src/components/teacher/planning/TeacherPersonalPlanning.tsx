@@ -17,6 +17,7 @@ import { mapScheduleToEvent } from "@/components/planning/utils";
 import type { GetSchedulesDto, PlanningResources } from "@attendancy/types";
 import { usePlanningMonth } from "@/hooks/data/planning/use-planning-month";
 import { readLastSelection, rememberClass } from "@/lib/planning/last-selection";
+import { PerfProfiler } from "@/components/tools/perf/PerfProfiler";
 import {
   planningResourcesQuery,
   planningSchedulesQuery,
@@ -231,19 +232,21 @@ export function TeacherPersonalPlanning({
               onAdd={draft ? () => setView({ kind: "session", event: draft }) : undefined}
             />
           ) : (
-            <TeacherPlanningEdit
-              key={view.event.id || "draft"}
-              event={view.event}
-              classId={resourcesClassId}
-              onClassChange={handleClassChange}
-              classes={classes}
-              teacherId={teacherId}
-              resources={resources ?? EMPTY_RESOURCES}
-              resourcesLoading={resourcesLoading}
-              onBack={backToDay}
-              onSave={handleSave}
-              onDelete={handleDelete}
-            />
+            <PerfProfiler id="planning:edit">
+              <TeacherPlanningEdit
+                key={view.event.id || "draft"}
+                event={view.event}
+                classId={resourcesClassId}
+                onClassChange={handleClassChange}
+                classes={classes}
+                teacherId={teacherId}
+                resources={resources ?? EMPTY_RESOURCES}
+                resourcesLoading={resourcesLoading}
+                onBack={backToDay}
+                onSave={handleSave}
+                onDelete={handleDelete}
+              />
+            </PerfProfiler>
           )}
         </PersonalPlanningDrawer>
       </div>

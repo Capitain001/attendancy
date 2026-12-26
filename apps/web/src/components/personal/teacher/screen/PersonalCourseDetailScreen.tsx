@@ -24,6 +24,7 @@ import { buildDraftEvent } from '@/components/planning/helpers/buildDraftEvent'
 import { PersonalPlanningDrawer } from '@/components/teacher/planning/ui/PersonalPlanningDrawer'
 import { TeacherPlanningEdit } from '@/components/teacher/planning/ui/TeacherPlanningEdit'
 import { ERRORS } from '@/config'
+import { PerfProfiler } from '@/components/tools/perf/PerfProfiler'
 import { toast } from '@/lib/toast/custom-toast'
 import type { GetCourseDetailDto } from '@/services/course'
 import type { PlanningResources, ScheduleRow } from '@/services/planning'
@@ -178,17 +179,19 @@ export function PersonalCourseDetailScreen({
                         <PersonalCourseDayPicker scheduledDays={scheduledDays} onSelect={handlePickDay} />
                     ) : (
                         // La classe est fixée (une seule entrée) : pas de sélecteur de classe.
-                        <TeacherPlanningEdit
-                            key={view.event.id || 'draft'}
-                            event={view.event}
-                            classId={course.classId}
-                            classes={[{ id: course.classId, name: course.class.name }]}
-                            teacherId={teacherId ?? undefined}
-                            resources={resources}
-                            onBack={() => setIsDrawerOpen(false)}
-                            onSave={handleSave}
-                            onDelete={handleDelete}
-                        />
+                        <PerfProfiler id="planning:edit">
+                            <TeacherPlanningEdit
+                                key={view.event.id || 'draft'}
+                                event={view.event}
+                                classId={course.classId}
+                                classes={[{ id: course.classId, name: course.class.name }]}
+                                teacherId={teacherId ?? undefined}
+                                resources={resources}
+                                onBack={() => setIsDrawerOpen(false)}
+                                onSave={handleSave}
+                                onDelete={handleDelete}
+                            />
+                        </PerfProfiler>
                     )}
                 </PersonalPlanningDrawer>
             )}

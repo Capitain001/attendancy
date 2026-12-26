@@ -2,6 +2,8 @@
 // Factory pure réutilisable côté serveur (prefetch) ET client (hook).
 import { format } from 'date-fns'
 
+import { perfTimed } from '@/lib/perf'
+
 import { getSchedulesAction, getScheduleDaysAction, getTeacherSchedulesAction } from '@/services/schedule/actions'
 import { getStudentScheduleAction } from '@/services/student/actions'
 
@@ -33,15 +35,17 @@ export function planningSchedulesQuery(
     queryKey: CACHE_KEYS.SCHEDULES.PLANNING(filters),
     queryFn: async () => {
       const { rangeStart, rangeEnd } = getPlanningRange(filters.date);
-      const res = await getSchedulesAction({
-        rangeStart,
-        rangeEnd,
-        classId: filters.classId,
-        groupId: filters.groupId,
-        teacherId: filters.teacherId,
-        roomId: filters.roomId,
-        status: filters.status,
-      });
+      const res = await perfTimed("planning:schedules-query", () =>
+        getSchedulesAction({
+          rangeStart,
+          rangeEnd,
+          classId: filters.classId,
+          groupId: filters.groupId,
+          teacherId: filters.teacherId,
+          roomId: filters.roomId,
+          status: filters.status,
+        }),
+      );
       if ("error" in res || !res.data) {
         throw new Error(("error" in res && res.error) || "Impossible de récupérer les schedules.");
       }
@@ -166,7 +170,7 @@ export function planningResourcesQuery(classId: string) {
   return {
     queryKey: CACHE_KEYS.PLANNING.RESOURCES(classId),
     queryFn: async () => {
-      const res = await getPlanningResourcesAction(classId);
+      const res = await perfTimed("planning:resources-query", () => getPlanningResourcesAction(classId));
       if ("error" in res || !res.data) {
         throw new Error(
           ("error" in res && res.error) || "Impossible de charger les options du formulaire."

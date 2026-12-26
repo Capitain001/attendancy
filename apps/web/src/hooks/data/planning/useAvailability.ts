@@ -12,6 +12,7 @@ import { useQuery }               from "@tanstack/react-query";
 import { useDebounce }            from "@/hooks/utils/use-debounce";
 import { checkAvailabilityAction } from "@/services/planning/conflict/actions";
 import type { CheckAvailabilityActionParams } from "@attendancy/types";
+import { perfCount, perfEnabled, perfSample, perfStart } from "@/lib/perf";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -58,6 +59,9 @@ export const availabilityKeys = {
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
 export function useAvailability(params: UseAvailabilityParams) {
+    // Un appel = un rendu du composant hôte : la cadence révèle un rendu qui tourne en boucle.
+    perfCount("availability:render");
+
     const {
         start,
         end,
@@ -100,18 +104,28 @@ export function useAvailability(params: UseAvailabilityParams) {
         }),
 
         queryFn: async () => {
-            const res = await checkAvailabilityAction({
-                start:             debouncedParams.start!,
-                end:               debouncedParams.end!,
-                rooms:             debouncedParams.rooms,
-                teachers:          debouncedParams.teachers,
-                classes:           debouncedParams.classes,
-                groups:            debouncedParams.groups,
-                excludeScheduleId: debouncedParams.excludeScheduleId,
-            });
+            // Aller-retour réseau + action serveur ; le détail donne la taille de la requête.
+            const stop = perfStart(
+                "availability:fetch",
+                `rooms=${debouncedParams.rooms.length} teachers=${debouncedParams.teachers.length} ` +
+                `classes=${debouncedParams.classes.length} groups=${debouncedParams.groups.length}`,
+            );
+            try {
+                const res = await checkAvailabilityAction({
+                    start:             debouncedParams.start!,
+                    end:               debouncedParams.end!,
+                    rooms:             debouncedParams.rooms,
+                    teachers:          debouncedParams.teachers,
+                    classes:           debouncedParams.classes,
+                    groups:            debouncedParams.groups,
+                    excludeScheduleId: debouncedParams.excludeScheduleId,
+                });
 
-            if ('error' in res) throw new Error(res.error);
-            return res.data as AvailabilityResult;
+                if ('error' in res) throw new Error(res.error);
+                return res.data as AvailabilityResult;
+            } finally {
+                stop();
+            }
         },
 
         enabled:   isEnabled,
@@ -119,12 +133,15 @@ export function useAvailability(params: UseAvailabilityParams) {
         retry:     false,
     });
 
+    // Coût de construction des 4 Map (ici, à chaque rendu).
+    const mapsStart = perfEnabled ? performance.now() : 0;
     const availabilityMap = {
         rooms:    new Map(query.data?.rooms.map(    (r) => [r.id, r.available]) ?? []),
         teachers: new Map(query.data?.teachers.map( (t) => [t.id, t.available]) ?? []),
         classes:  new Map(query.data?.classes.map(  (c) => [c.id, c.available]) ?? []),
         groups:   new Map(query.data?.groups.map(   (g) => [g.id, g.available]) ?? []),
     };
+    if (perfEnabled) perfSample("availability:build-maps", performance.now() - mapsStart);
 
     // Occupée = false. Absente des résultats (id inconnu, pas encore vérifiée) = ignorée.
     const isBusy = (map: Map<string, boolean>, id?: string) => !!id && map.get(id) === false;
