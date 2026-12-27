@@ -56,6 +56,10 @@ VAPID_EMAIL=admin@example.com
 
 ## Invariants
 
+- `sendPushNotificationToUserById` est le point d'envoi unique : historique d'abord, puis Web Push et FCM, indépendants
+- `TARGET_APP` (`push.ts`) : app native par `resourceType` ; absent = pas de push natif, et jamais de repli sur une autre app
+- Tokens FCM lus et nettoyés via `@/services/device/server` ; `FIREBASE_SERVICE_ACCOUNT_JSON` serveur uniquement
+
 - `orgId` extrait du token auth UNIQUEMENT
 - `sendPushNotificationToUserById` sans auth — appelable depuis d'autres services
 - `sendToDevice` (module) retourne `shouldMarkExpired` — `user.ts` gère le cleanup DB

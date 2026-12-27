@@ -49,13 +49,19 @@ export function buildPushPayload(params: {
 export async function sendToDevice(
   subscription: { endpoint: string; p256dh: string; auth: string },
   payload: string,
+  /** Passé cet instant, le service push ne livre plus. */
+  expiresAt?: Date,
 ): Promise<SendDeviceResult> {
   try {
     const pushSub: webpush.PushSubscription = {
       endpoint: subscription.endpoint,
       keys: { p256dh: subscription.p256dh, auth: subscription.auth },
     }
-    const result = await webpush.sendNotification(pushSub, payload, { urgency: 'high' })
+    const result = await webpush.sendNotification(pushSub, payload, {
+      urgency: 'high',
+      // TTL en secondes
+      ...(expiresAt && { TTL: Math.max(Math.floor((expiresAt.getTime() - Date.now()) / 1000), 0) }),
+    })
     return {
       success: true,
       endpoint: subscription.endpoint,

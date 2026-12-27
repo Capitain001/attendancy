@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "357507501119",
+    "project_id": "attendancy-62103",
+    "storage_bucket": "attendancy-62103.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:357507501119:android:445829fa9d5b0305ac3c8a",
+        "android_client_info": {
+          "package_name": "io.attendancy.teacher"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBGSgY4n5rzXGC8wFuPow5EOsda7hZboLE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
