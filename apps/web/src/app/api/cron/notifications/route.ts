@@ -1,5 +1,5 @@
 // src/app/api/cron/notifications/route.ts
-// Appelée chaque minute par pg_cron (post-migrate/cron/notifications.sql).
+// Appelée à chaque échéance par pg_cron (post-migrate/cron/notifications.sql).
 import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { dispatchSessionReminders } from '@/services/notification/server'

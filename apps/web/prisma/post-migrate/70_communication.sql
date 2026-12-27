@@ -669,7 +669,10 @@ FROM (
   SELECT DISTINCT t."userId", sc."classId"
   FROM "public"."Schedule" sc
   JOIN "public"."Teacher" t ON t.id = sc."teacherId"
+  JOIN "public"."Class" c ON c.id = sc."classId"
   WHERE t."userId" IS NOT NULL
+    AND sc."deletedAt" IS NULL
+    AND c."deletedAt" IS NULL
 ) x
 ON CONFLICT ("channelId", "userId")
 DO UPDATE SET role = EXCLUDED.role
@@ -685,8 +688,13 @@ FROM (
   SELECT DISTINCT t."userId", sc."groupId"
   FROM "public"."Schedule" sc
   JOIN "public"."Teacher" t ON t.id = sc."teacherId"
+  JOIN "public"."Group" g ON g.id = sc."groupId"
+  JOIN "public"."Class" c ON c.id = g."classId"
   WHERE t."userId" IS NOT NULL
     AND sc."groupId" IS NOT NULL
+    AND sc."deletedAt" IS NULL
+    AND g."deletedAt" IS NULL
+    AND c."deletedAt" IS NULL
 ) x
 ON CONFLICT ("channelId", "userId")
 DO UPDATE SET role = EXCLUDED.role
