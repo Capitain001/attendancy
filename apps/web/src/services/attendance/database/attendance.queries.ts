@@ -274,7 +274,7 @@ export async function getScheduleClosingRoster(
       startTime: true,
       endTime: true,
       course: { select: { name: true } },
-      session: { select: { checkIn: true } },
+      session: { select: { checkIn: true, endedAutomatically: true } },
       justifications: {
         where: { status: "APPROVED" },
         select: { studentId: true, reason: true },
@@ -305,6 +305,7 @@ export async function getScheduleClosingRoster(
     startTime: owned.startTime,
     endTime: owned.endTime,
     checkIn: owned.session?.checkIn ?? null,
+    endedAutomatically: owned.session?.endedAutomatically ?? false,
   };
 
   const roster = students.map(({ id, user }) => {

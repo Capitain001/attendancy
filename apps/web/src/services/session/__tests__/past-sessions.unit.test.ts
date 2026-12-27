@@ -41,7 +41,9 @@ function makeFakeSessionRow(index: number) {
   return {
     id: `sess-${index}`,
     status: 'COMPLETED' as const,
+    attendanceValidatedAt: new Date(Date.UTC(2026, 10, 8, 12, 0)),
     schedule: {
+      id: `sched-${index}`,
       startTime: new Date(Date.UTC(2026, 10, 8, 10, 0)),
       endTime: new Date(Date.UTC(2026, 10, 8, 12, 0)),
       course: { name: `Cours ${index}` },
@@ -125,8 +127,10 @@ describe('getTeacherPastSessions (database query)', () => {
       select: {
         id: true,
         status: true,
+        attendanceValidatedAt: true,
         schedule: {
           select: {
+            id: true,
             startTime: true,
             endTime: true,
             course: { select: { name: true } },

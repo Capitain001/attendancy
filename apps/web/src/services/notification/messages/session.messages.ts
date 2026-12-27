@@ -18,6 +18,10 @@ export function getClosingPromptMessage(courseName: string, rank: 1 | 2): string
     : `Rappel : les présences de ${courseName} ne sont pas encore validées.`
 }
 
+export function getAutoClosedMessage(courseName: string): string {
+  return `${courseName} : séance clôturée automatiquement. Validez les présences.`
+}
+
 export function getAttendanceStatusMessage(status: 'PRESENT' | 'ABSENT' | 'EXCUSED'): string {
   if (status === 'PRESENT') return "Ta présence a été confirmée par l'enseignant."
   if (status === 'ABSENT') return 'Tu as été noté absent à ce cours.'

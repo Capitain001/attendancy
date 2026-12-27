@@ -2,6 +2,8 @@
 // apps/web/src/components/personal/teacher/sessions/TeacherPastSessionList.tsx
 import Link from "next/link";
 
+import { buildClosingHref } from "./closing/helpers/buildClosingHref";
+
 import {
   computeAttendanceRate,
   type AttendanceCounts,
@@ -22,12 +24,15 @@ function countStatuses(attendances: PastSession["schedule"]["attendances"]) {
 
 // basePath : préfixe de la route de détail, propre à chaque app (web : /personal/<slug>/teacher/sessions,
 // teacher : /sessions). Le lien final est `${basePath}/<id de la séance>`.
+// Une séance « à valider » ouvre l'écran de clôture : `${closingBasePath}/<id du créneau>`.
 export function TeacherPastSessionList({
   sessions,
   basePath,
+  closingBasePath,
 }: {
   sessions: PastSession[];
   basePath: string;
+  closingBasePath: string;
 }) {
   if (sessions.length === 0) {
     return <p className="text-sm text-muted-foreground">Aucune session passée.</p>;
@@ -35,7 +40,8 @@ export function TeacherPastSessionList({
 
   return (
     <ul className="divide-y rounded-lg border">
-      {sessions.map(({ id, status, schedule }) => {
+      {sessions.map(({ id, status, attendanceValidatedAt, schedule }) => {
+        const awaitsValidation = status === "COMPLETED" && !attendanceValidatedAt;
         const { attended, total, rate } = computeAttendanceRate(
           countStatuses(schedule.attendances),
         );
@@ -43,7 +49,7 @@ export function TeacherPastSessionList({
         return (
           <li key={id}>
             <Link
-              href={`${basePath}/${id}`}
+              href={awaitsValidation ? buildClosingHref(closingBasePath, schedule.id) : `${basePath}/${id}`}
               className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <div className="min-w-0">
@@ -66,6 +72,10 @@ export function TeacherPastSessionList({
                 {status === "CANCELED" ? (
                   <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive">
                     Annulée
+                  </span>
+                ) : awaitsValidation ? (
+                  <span className="rounded-full border px-2 py-0.5 text-xs font-medium">
+                    À valider
                   </span>
                 ) : (
                   <>

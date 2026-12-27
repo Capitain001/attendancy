@@ -9,3 +9,8 @@ Ordre proposé
 7	/classes/[classId]/courses puis /courses/[courseId]	getPersonalCoursesAction, getCourseDetailAction, getCourseScheduleAction	non, 3 à ajouter	L
 8	/courses et /students (listes globales)	getPersonalCoursesAction, getTeacherCoursesAction, getEnrolledStudentsAction	non	S chacune, une fois #6 et #7 faits
 9	Écritures : créer, renommer, archiver une classe ou un cours, /start	createClassAction, updateClassAction, removeClassAction, updatePersonalCourseAction, removeCourseAction…
+
+
+B
+
+chekin student sans code qr , depuis l app

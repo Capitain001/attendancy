@@ -1565,7 +1565,9 @@ declare function getTeacherPastSessionsAction(input: GetTeacherPastSessionsInput
         sessions: {
             id: string;
             status: __generated_prisma_enums.SessionStatus;
+            attendanceValidatedAt: Date | null;
             schedule: {
+                id: string;
                 endTime: Date;
                 startTime: Date;
                 room: {
@@ -1676,15 +1678,6 @@ declare function completeSessionAction(input: CompleteSessionInput): Promise<{
     data?: undefined;
 } | {
     data: {
-        sessionId: string;
-        durationMinutes: number;
-        alreadyCompleted: boolean;
-        presentUserIds: string[];
-        absentUserIds: string[];
-        excusedUserIds: string[];
-        absentStudentIds: string[];
-        audience: number;
-    } | {
         alreadyCompleted: boolean;
         presentUserIds: string[];
         absentUserIds: string[];
@@ -1692,7 +1685,6 @@ declare function completeSessionAction(input: CompleteSessionInput): Promise<{
         absentStudentIds: string[];
         audience: number;
         sessionId: string;
-        checkOut: Date;
         durationMinutes: number;
     };
     error?: undefined;
@@ -1714,7 +1706,9 @@ declare function getTeacherPastSessions(teacherId: string, orgId: string, page: 
     sessions: {
         id: string;
         status: __generated_prisma_enums.SessionStatus;
+        attendanceValidatedAt: Date | null;
         schedule: {
+            id: string;
             endTime: Date;
             startTime: Date;
             room: {
@@ -1772,6 +1766,7 @@ declare function getScheduleClosingRosterAction({ scheduleId }: {
             startTime: Date;
             endTime: Date;
             checkIn: Date | null;
+            endedAutomatically: boolean;
         };
         students: {
             studentId: string;

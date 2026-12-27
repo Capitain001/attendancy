@@ -1,15 +1,24 @@
 // Rappels avant cours et demandes de clôture, appelés par le déclencheur planifié.
 import { Resource } from '@/generated/prisma/browser'
-import { getSchedulesAwaitingClosure, getSchedulesStartingBetween } from '@/services/schedule/server'
+import {
+  getSchedulesAwaitingClosure,
+  getSchedulesAwaitingValidation,
+  getSchedulesStartingBetween,
+} from '@/services/schedule/server'
+import { AUTO_CLOSE_DELAY } from '@/services/session/constants'
 import { resolveScheduleStudentAttendees } from '../audiences'
 import {
-  CLOSING_PROMPT_WINDOW,
+  AUTO_CLOSED_NOTICE_WINDOW,
   COURSE_REMINDER_CHOICES,
   DEFAULT_TIMEZONE,
 } from '../reminder.constants'
 import { getCourseReminderDelays } from '../database/notification-preference.queries'
 import { getSentDedupeKeys } from '../database/notification.queries'
-import { getClosingPromptMessage, getCourseReminderMessage } from '../messages/session.messages'
+import {
+  getAutoClosedMessage,
+  getClosingPromptMessage,
+  getCourseReminderMessage,
+} from '../messages/session.messages'
 import { sendPushNotificationToUserById } from '../push'
 import { isCourseReminderDue, resolveClosingPromptRank } from '../reminders'
 import type { NotificationPayload } from '../types'
@@ -63,7 +72,7 @@ async function planCourseReminders(now: Date) {
 }
 
 async function planClosingPrompts(now: Date) {
-  const since = new Date(now.getTime() - CLOSING_PROMPT_WINDOW * 60 * MINUTE)
+  const since = new Date(now.getTime() - AUTO_CLOSE_DELAY * MINUTE)
   const schedules = await getSchedulesAwaitingClosure(since, now)
 
   return schedules.flatMap((schedule): Planned[] => {
@@ -85,9 +94,37 @@ async function planClosingPrompts(now: Date) {
   })
 }
 
+/** Séances closes par le système dont les présences restent à valider. */
+async function planAutoClosedPrompts(now: Date) {
+  const since = new Date(now.getTime() - AUTO_CLOSED_NOTICE_WINDOW * 60 * MINUTE)
+  const schedules = await getSchedulesAwaitingValidation(since)
+
+  return schedules.flatMap((schedule): Planned[] => {
+    const userId = schedule.teacher.userId
+    if (!userId) return []
+    return [{
+      userId,
+      payload: {
+        dedupeKey: `autoclose:${schedule.id}`,
+        orgId: schedule.orgId,
+        title: 'Séance clôturée',
+        message: getAutoClosedMessage(schedule.course.name),
+        resourceType: Resource.SCHEDULE,
+        resourceId: schedule.id,
+        // Même destination que la demande de clôture : l'écran des présences
+        kind: 'CLOSE_SESSION',
+      },
+    }]
+  })
+}
+
 /** Passage du déclencheur (chaque minute). Rejouable : une clé déjà émise est ignorée. */
 export async function dispatchSessionReminders(now = new Date()) {
-  const planned = [...(await planCourseReminders(now)), ...(await planClosingPrompts(now))]
+  const planned = [
+    ...(await planCourseReminders(now)),
+    ...(await planClosingPrompts(now)),
+    ...(await planAutoClosedPrompts(now)),
+  ]
   if (planned.length === 0) return { emitted: 0 }
   const sent = await getSentDedupeKeys(planned.map((p) => p.payload.dedupeKey))
   const due = planned.filter((p) => !sent.has(p.payload.dedupeKey))

@@ -47,7 +47,7 @@ function TeacherPastSessionsPage() {
           </p>
         ) : (
           <>
-            <TeacherPastSessionList sessions={data.sessions} basePath="/sessions" />
+            <TeacherPastSessionList sessions={data.sessions} basePath="/sessions" closingBasePath="/closing" />
 
             <nav className="flex justify-between text-sm" aria-label="Pagination">
               {page > 1 ? (

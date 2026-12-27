@@ -34,7 +34,11 @@ export default async function PersonalTeacherSessionsPage({
       <header>
         <h1 className="text-lg font-semibold">Sessions passées</h1>
       </header>
-      <TeacherPastSessionList sessions={response.data.sessions} basePath={base} />
+      <TeacherPastSessionList
+        sessions={response.data.sessions}
+        basePath={base}
+        closingBasePath={`/personal/${encodeURIComponent(slug)}/teacher/closing`}
+      />
 
       <nav className="flex justify-between text-sm" aria-label="Pagination">
         {current > 1 ? (

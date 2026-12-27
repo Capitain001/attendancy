@@ -199,7 +199,8 @@ BEGIN
   SELECT
     st."sessionId",
     s."scheduleId",
-    st."expiresAt" <= NOW() AS "isExpired"
+    -- Un jeton encore valide ne vaut plus rien dès la clôture
+    (st."expiresAt" <= NOW() OR s.status <> 'ACTIVE') AS "isExpired"
   FROM "public"."SessionToken" st
   JOIN "public"."Session" s ON s.id = st."sessionId"
   WHERE st.token = p_token;

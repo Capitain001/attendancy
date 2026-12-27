@@ -75,4 +75,8 @@ git apply fix-avatar-updatedat.patch
 git apply -R --check fin-de-cours-presences.patch
 
 # Annule le patch
-git apply -R fin-de-cours-presences.patch
+git apply -R fin-de-cours-presences.
+
+
+ bun --cwd apps/teacher build:android -target:aarch64
+ bun --cwd apps/teacher build:android -target:armv7

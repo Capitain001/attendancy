@@ -187,8 +187,10 @@ export async function getTeacherPastSessions(
     select: {
       id: true,
       status: true,
+      attendanceValidatedAt: true,
       schedule: {
         select: {
+          id: true,
           startTime: true,
           endTime: true,
           course: { select: { name: true } },

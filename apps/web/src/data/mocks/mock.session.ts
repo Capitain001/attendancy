@@ -10,7 +10,9 @@ export const mockGetTeacherPastSessions: GetTeacherPastSessionsDto = {
     {
       id: 'sess-301',
       status: SessionStatus.COMPLETED,
+      attendanceValidatedAt: now,
       schedule: {
+        id: 'sched-301',
         startTime: new Date(now.getTime() - 24 * 60 * 60 * 1000), // Hier (-24h)
         endTime: new Date(now.getTime() - 22 * 60 * 60 * 1000), // Hier (-22h)
         attendances: [
@@ -36,7 +38,9 @@ export const mockGetTeacherPastSessions: GetTeacherPastSessionsDto = {
     {
       id: 'sess-302',
       status: SessionStatus.COMPLETED,
+      attendanceValidatedAt: now,
       schedule: {
+        id: 'sched-302',
         startTime: new Date(now.getTime() - 48 * 60 * 60 * 1000), // Il y a 2 jours
         endTime: new Date(now.getTime() - 46 * 60 * 60 * 1000),
         attendances: [

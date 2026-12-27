@@ -140,14 +140,25 @@ export const DATABASE_OBJECTS = {
 
 // Objets des fichiers marqués TEST_DB_SKIP : ils dépendent des schémas auth/storage de Supabase.
 export const SUPABASE_OBJECTS = {
-  "EXTENSIONS": {},
+  "EXTENSIONS": {
+    "PG_CRON": "pg_cron",
+    "PG_NET": "pg_net"
+  },
   "INDEXES": {},
   "UNIQUE_INDEXES": {},
   "CONSTRAINTS": {},
   "FUNCTIONS": {
-    "GET_AUTH_USER_BY_EMAIL": "get_auth_user_by_email"
+    "ARM_SESSION_NOTIFICATIONS": "arm_session_notifications",
+    "GET_AUTH_USER_BY_EMAIL": "get_auth_user_by_email",
+    "NEXT_SESSION_NOTIFICATION_AT": "next_session_notification_at",
+    "REARM_SESSION_NOTIFICATIONS": "rearm_session_notifications",
+    "RUN_SESSION_NOTIFICATIONS": "run_session_notifications"
   },
-  "TRIGGERS": {},
+  "TRIGGERS": {
+    "REARM_NOTIFICATIONS_ON_PREFERENCE": "rearm_notifications_on_preference",
+    "REARM_NOTIFICATIONS_ON_SCHEDULE": "rearm_notifications_on_schedule",
+    "REARM_NOTIFICATIONS_ON_SESSION": "rearm_notifications_on_session"
+  },
   "VIEWS": {},
   "BUCKETS": {
     "AVATARS": "avatars",
@@ -163,7 +174,10 @@ export const SUPABASE_OBJECTS = {
     "LOGOS_RESPONSABLE_INSERT": "logos_responsable_insert",
     "LOGOS_RESPONSABLE_UPDATE": "logos_responsable_update"
   },
-  "CRON_JOBS": {},
+  "CRON_JOBS": {
+    "SESSION_NOTIFICATIONS": "session-notifications",
+    "SESSION_NOTIFICATIONS_WATCHDOG": "session-notifications-watchdog"
+  },
   "DERIVED_COLUMNS": [],
   "EXCEPTION_MESSAGES": []
 } as const;

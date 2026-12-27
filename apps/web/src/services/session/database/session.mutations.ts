@@ -2,6 +2,7 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
 import { markScheduleAbsences } from '@/services/attendance/database/attendance.mutations'
+import { AUTO_CLOSE_DELAY } from '../constants'
 
 type CheckInRPCResult = {
   sessionId:     string
@@ -44,37 +45,48 @@ export async function startSession(
 }
 
 /**
- * Primitive de clôture : Session + Schedule → COMPLETED.
- * tx-aware — utilisable seule ou dans une transaction parente.
- * late-checkout → checkOut = schedule.endTime.
+ * Primitive de clôture, manuelle ou automatique : Session + Schedule → COMPLETED.
+ * tx-aware — à appeler dans une transaction parente. Ne touche à aucune présence.
+ * La mise à jour exige status ACTIVE : retourne null si la séance vient d'être
+ * close par un autre (prof et job en concurrence).
+ * late-checkout → checkOut = schedule.endTime, jamais avant le checkIn.
  */
 export async function endSession(
   scheduleId: string,
   tx: Prisma.TransactionClient = prisma,
+  { automatic = false }: { automatic?: boolean } = {},
 ) {
   const record = await tx.session.findUnique({
     where: { scheduleId },
     select: {
       id: true,
       checkIn: true,
-      status: true,
       schedule: { select: { endTime: true } },
     },
   })
-  if (!record)                        throw new Error('Session introuvable.')
-  if (record.status === 'COMPLETED')  throw new Error('Session déjà terminée.')
+  if (!record) throw new Error('Session introuvable.')
 
   const now      = new Date()
   const endTime  = record.schedule.endTime
-  const checkOut = now > endTime ? endTime : now
+  // En automatique, l'heure de passage du job n'a aucun sens métier
+  const reached  = automatic || now > endTime ? endTime : now
+  const checkOut = record.checkIn && record.checkIn > reached ? record.checkIn : reached
   const durationMinutes = record.checkIn
-    ? Math.floor((checkOut.getTime() - record.checkIn.getTime()) / 60_000)
+    ? Math.max(0, Math.floor((checkOut.getTime() - record.checkIn.getTime()) / 60_000))
     : 0
 
-  await tx.session.update({
-    where: { id: record.id },
-    data: { status: 'COMPLETED', checkOut, checkOutMethod: 'ADMIN_OVERRIDE', durationMinutes },
+  const { count } = await tx.session.updateMany({
+    where: { id: record.id, status: 'ACTIVE' },
+    data: {
+      status: 'COMPLETED',
+      checkOut,
+      checkOutMethod: automatic ? null : 'ADMIN_OVERRIDE',
+      endedAutomatically: automatic,
+      durationMinutes,
+    },
   })
+  if (count === 0) return null
+
   await tx.schedule.update({
     where: { id: scheduleId },
     data: { status: 'COMPLETED', statusChangedAt: now },
@@ -83,10 +95,40 @@ export async function endSession(
 }
 
 /**
+ * Clôture les séances oubliées (déclencheur planifié, toutes organisations).
+ * Les présences restent en attente : seul le prof les valide (finalizeSession).
+ * Une transaction par séance : un échec ne bloque pas les autres.
+ */
+export async function closeOverdueSessions(now = new Date()) {
+  const limit = new Date(now.getTime() - AUTO_CLOSE_DELAY * 60_000)
+  const overdue = await prisma.session.findMany({
+    where: {
+      status: 'ACTIVE',
+      // Échéance = max(fin prévue, démarrage) + délai
+      OR: [{ checkIn: null }, { checkIn: { lte: limit } }],
+      schedule: { endTime: { lte: limit }, deletedAt: null },
+    },
+    select: { scheduleId: true, schedule: { select: { orgId: true } } },
+  })
+
+  const closed: { scheduleId: string; orgId: string }[] = []
+  for (const { scheduleId, schedule } of overdue) {
+    try {
+      const done = await prisma.$transaction(tx => endSession(scheduleId, tx, { automatic: true }))
+      if (done) closed.push({ scheduleId, orgId: schedule.orgId })
+    } catch (e) {
+      console.error(`[closeOverdueSessions] ${scheduleId}`, e)
+    }
+  }
+  return closed
+}
+
+/**
  * Clôture métier complète atomique : clôture + présences figées.
  * Tout ou rien — rollback si le marquage échoue.
- * Seul le prof de la séance peut clôturer. Un renvoi sur une séance déjà close
- * ne modifie rien (la nouvelle liste est ignorée) et répond comme un succès.
+ * Seul le prof de la séance peut clôturer. Vaut aussi validation d'une séance
+ * close automatiquement. Un renvoi sur des présences déjà figées ne modifie
+ * rien (la nouvelle liste est ignorée) et répond comme un succès.
  */
 export async function finalizeSession(
   scheduleId: string,
@@ -96,14 +138,29 @@ export async function finalizeSession(
   return prisma.$transaction(async tx => {
     const owned = await tx.schedule.findFirst({
       where: { id: scheduleId, ...actor },
-      select: { session: { select: { id: true, status: true, durationMinutes: true } } },
+      select: { session: { select: { id: true, status: true } } },
     })
-    if (!owned) throw new Error('Séance introuvable.')
+    if (!owned?.session) throw new Error('Séance introuvable.')
+    if (owned.session.status === 'CANCELED') throw new Error('Séance annulée.')
 
-    if (owned.session?.status === 'COMPLETED') {
+    // Sans effet si le job l'a close entre-temps : la validation ci-dessous reste due
+    if (owned.session.status === 'ACTIVE') await endSession(scheduleId, tx)
+
+    const sessionId = owned.session.id
+    // Verrou métier : une seule requête peut figer les présences
+    const { count } = await tx.session.updateMany({
+      where: { id: sessionId, status: 'COMPLETED', attendanceValidatedAt: null },
+      data: { attendanceValidatedAt: new Date() },
+    })
+    const stored = await tx.session.findUnique({
+      where: { id: sessionId },
+      select: { durationMinutes: true },
+    })
+    const closed = { sessionId, durationMinutes: stored?.durationMinutes ?? 0 }
+
+    if (count === 0) {
       return {
-        sessionId: owned.session.id,
-        durationMinutes: owned.session.durationMinutes ?? 0,
+        ...closed,
         alreadyCompleted: true,
         presentUserIds: [] as string[],
         absentUserIds: [] as string[],
@@ -113,7 +170,6 @@ export async function finalizeSession(
       }
     }
 
-    const closed = await endSession(scheduleId, tx)
     const marked = await markScheduleAbsences(scheduleId, tx, closing)
     return { ...closed, ...marked, alreadyCompleted: false }
   })

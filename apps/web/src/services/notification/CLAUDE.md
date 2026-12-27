@@ -87,3 +87,5 @@ NOTIFICATION: key("notification"),   // dans CACHE
 - `dispatchSessionReminders` : appelé chaque minute par pg_cron via `/api/cron/notifications` (`CRON_SECRET`)
 - `dedupeKey` rend tout envoi planifié unique ; la clé d'un rappel contient l'heure de début
 - L'auteur d'une action de planning n'est jamais notifié (`actorUserId`)
+
+- Clôture automatique : `/api/cron/notifications` clôture les séances oubliées avant l'envoi, puis pousse `autoclose:{scheduleId}` (kind `CLOSE_SESSION`).

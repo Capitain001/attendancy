@@ -10,7 +10,8 @@ CREATE EXTENSION IF NOT EXISTS pg_cron;
 CREATE EXTENSION IF NOT EXISTS pg_net;
 
 -- Prochaine échéance (UTC, comme les colonnes Prisma). NULL = rien à prévoir.
--- Les délais 15 et 30 reprennent reminder.constants.ts.
+-- Les délais 15 et 30 reprennent reminder.constants.ts, 120 AUTO_CLOSE_DELAY
+-- (session/constants.ts).
 CREATE OR REPLACE FUNCTION public.next_session_notification_at(p_include_overdue boolean)
 RETURNS timestamp LANGUAGE sql VOLATILE SET search_path = public AS $$
   WITH clock AS (SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS now),
@@ -39,6 +40,18 @@ RETURNS timestamp LANGUAGE sql VOLATILE SET search_path = public AS $$
     JOIN "Schedule" s ON s.id = se."scheduleId"
     CROSS JOIN (VALUES (0), (30)) AS f (minutes)
     CROSS JOIN retries r
+    WHERE se.status = 'ACTIVE' AND s."deletedAt" IS NULL
+    UNION ALL
+    -- Clôture automatique. En retard : immédiatement, pour rattraper un appel perdu
+    SELECT CASE
+             WHEN greatest(s."endTime", se."checkIn") + make_interval(mins => 120 + r.minutes) > c.now
+               THEN greatest(s."endTime", se."checkIn") + make_interval(mins => 120 + r.minutes)
+             WHEN p_include_overdue THEN c.now
+           END
+    FROM "Session" se
+    JOIN "Schedule" s ON s.id = se."scheduleId"
+    CROSS JOIN retries r
+    CROSS JOIN clock c
     WHERE se.status = 'ACTIVE' AND s."deletedAt" IS NULL
   )
   SELECT min(i.at) FROM instants i, clock c

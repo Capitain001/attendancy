@@ -227,9 +227,8 @@ export async function getTeacherAttendanceOverview(userId: string, orgId: string
     where: {
       schedule: {
         orgId,
-        deletedAt: null,
+        ...completedScheduleWhere,
         teacher: { userId },
-        session: { status: "COMPLETED" },
         startTime: { gte: startOfDay(subDays(new Date(), TEACHER_OVERVIEW_WINDOW_DAYS)) },
       },
     },

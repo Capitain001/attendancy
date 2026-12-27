@@ -18,6 +18,8 @@ model Session {
   checkOutMethod     VerificationMethod?
   durationMinutes    Int?
   endedAutomatically Boolean                   @default(false)
+  // Présences figées par le prof. COMPLETED + null = clôturée, « à valider »
+  attendanceValidatedAt DateTime?
   locationId         String?                   @db.Uuid
   createdAt          DateTime                  @default(now())
   updatedAt          DateTime                  @updatedAt

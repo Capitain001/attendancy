@@ -18,6 +18,9 @@ export function CourseEndIntro({ schedule, onContinue }: CourseEndIntroProps) {
           <Check className="size-12" strokeWidth={3} aria-hidden />
         </div>
         <h1 className="mt-8 text-4xl font-bold tracking-tight">Cours terminé</h1>
+        {schedule.endedAutomatically && (
+          <p className="mt-3 text-sm font-medium">Clôturé automatiquement. Les présences restent à valider.</p>
+        )}
         <p className="mt-6 text-base">{schedule.courseName}</p>
         <p className="mt-1 text-base text-muted-foreground">{formatCourseHoursSentence(schedule)}</p>
       </div>

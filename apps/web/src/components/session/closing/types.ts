@@ -19,6 +19,8 @@ export interface ClosingSchedule {
   endTime: Date | string;
   /** Démarrage réel par le prof. */
   checkIn: Date | string | null;
+  /** Close par le système : le prof n'a plus qu'à valider les présences. */
+  endedAutomatically?: boolean;
 }
 
 export interface ClosingChoices {

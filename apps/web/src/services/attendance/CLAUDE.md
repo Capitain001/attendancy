@@ -44,3 +44,9 @@ Les consommateurs serveur externes passent par `server.ts`, jamais par `database
 Écran `teacher/closing/[scheduleId]` (`components/session/closing/`) : annonce de fin → liste des scans → absents et excusés (s’il y en a) → `completeSessionAction` → récapitulatif. Aucune sortie ni retour.
 `SessionClosingView` est la vue sans serveur (page `app/test/closing`), `SessionClosingScreen` la branche.
 Règles de clôture : `planClosingStatuses` (`utils.ts`). Retraits gardés sur l’appareil par utilisateur et séance (`lib/attendance/excluded-store.ts`).
+
+## Clôture automatique
+
+- `closeOverdueSessions` (service session) clôture la séance sans toucher aux présences.
+- `Session.attendanceValidatedAt = null` : « à valider ». Exclue des taux (`completedScheduleWhere`).
+- Seul `finalizeSession` (prof) fige les présences.

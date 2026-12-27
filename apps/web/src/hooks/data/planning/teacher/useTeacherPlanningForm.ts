@@ -147,6 +147,7 @@ export function useTeacherPlanningForm(params: {
       await onSave(built.event);
       onClose();
     } catch {
+      console.log(error)
       setError("Erreur lors de l'enregistrement de la séance.");
     } finally {
       setSaving(false);

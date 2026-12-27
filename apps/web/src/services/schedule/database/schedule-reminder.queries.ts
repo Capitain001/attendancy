@@ -35,3 +35,15 @@ export async function getSchedulesAwaitingClosure(endedSince: Date, endedUntil: 
     select: reminderSelect,
   })
 }
+
+/** Séances closes automatiquement dont les présences ne sont pas validées. */
+export async function getSchedulesAwaitingValidation(endedSince: Date) {
+  return prisma.schedule.findMany({
+    where: {
+      endTime: { gte: endedSince },
+      deletedAt: null,
+      session: { status: 'COMPLETED', endedAutomatically: true, attendanceValidatedAt: null },
+    },
+    select: reminderSelect,
+  })
+}

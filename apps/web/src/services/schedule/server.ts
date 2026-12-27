@@ -11,5 +11,6 @@ export {
   getRoomSchedules,
   getSchedulesStartingBetween,
   getSchedulesAwaitingClosure,
+  getSchedulesAwaitingValidation,
 } from "./database";
 
