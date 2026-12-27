@@ -126,9 +126,8 @@ export function PersonalCourseDetailScreen({
         setView({ kind: 'session', event: draft })
     }
 
-    const handleSave = async (event: ScheduleEvent) => {
-        if (event.id) await onEventUpdate(event, 'form')
-        else await onEventAdd(event)
+    const handleSave = async (event: ScheduleEvent): Promise<boolean> => {
+        return event.id ? onEventUpdate(event, 'form') : onEventAdd(event)
     }
 
     // Le formulaire referme le drawer lui-même (onBack) après un enregistrement.

@@ -48,7 +48,7 @@ export type PlanningResources = {
 } | null
 ```
 
-Cache : `cacheTag(CACHE.CLASS(orgId))` + `cacheTag(CACHE.ROOM(orgId))` · `cacheLife('hours')`
+Cache : `cacheTag(CACHE.CLASS(orgId))` + `cacheTag(CACHE.CLASS(orgId, classId))` + `cacheTag(CACHE.COURSE(orgId, classId))` + `cacheTag(CACHE.ROOM(orgId))` · `cacheLife('hours')`
 
 ### `getOrgPlanningResources(orgId)` → `OrgPlanningResources`
 
@@ -125,4 +125,4 @@ getPlanningRange(now?: Date): { rangeStart: Date; rangeEnd: Date }
 - `PlanningResources` est **nullable** (null si classId inconnu) — vérifier avant usage.
 - Les composants (`ClassPlanning`, `CoursePlanningDialog`) reçoivent `NonNullable<PlanningResources>`.
 - `orgId` extrait du token serveur dans les actions — jamais de l'input.
-- Invalidation : cache invalidé via `CACHE.CLASS(orgId)` + `CACHE.ROOM(orgId)` quand une classe ou salle change.
+- Invalidation : cache invalidé via `CACHE.CLASS(orgId)`, `CACHE.CLASS(orgId, classId)`, `CACHE.COURSE(orgId, classId)` et `CACHE.ROOM(orgId)` quand une classe, un cours, un enseignant de cours ou une salle change.

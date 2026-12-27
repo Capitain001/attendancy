@@ -30,7 +30,7 @@ export interface TeacherPlanningDialogProps {
   event: ScheduleEvent | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (event: ScheduleEvent) => void | Promise<void>;
+  onSave: (event: ScheduleEvent) => boolean | Promise<boolean>;
   onDelete: (eventId: string) => void | Promise<void>;
   classId: string;
   teacherId?: string;

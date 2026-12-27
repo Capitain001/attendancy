@@ -38,7 +38,7 @@ export interface TeacherPlanningEditProps {
   /** Ressources de la classe en cours de chargement (changement de classe). */
   resourcesLoading?: boolean;
   onBack: () => void; // retour à la liste du jour (appelé aussi après save/delete par le hook)
-  onSave: (event: ScheduleEvent) => void | Promise<void>;
+  onSave: (event: ScheduleEvent) => boolean | Promise<boolean>;
   onDelete: (eventId: string) => void | Promise<void>;
   className?: string;
 }

@@ -181,11 +181,12 @@ export function TeacherPersonalPlanning({
   }, [classIdParam, teacherId, activeClassId, classes, handleClassChange]);
 
   const handleSave = useCallback(
-    async (event: ScheduleEvent) => {
+    async (event: ScheduleEvent): Promise<boolean> => {
       const ok = event.id
         ? await onEventUpdate(event, "form")
         : await onEventAdd(event);
       if (ok) void queryClient.invalidateQueries({ queryKey: ["schedules"] });
+      return ok;
     },
     [onEventAdd, onEventUpdate, queryClient]
   );

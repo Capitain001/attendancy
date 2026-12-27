@@ -12,6 +12,7 @@ export const COURSE_GRAPH = {
   COURSE_UPDATED: (orgId: string, classId: string) => [
     CACHE.COURSE(orgId),
     CACHE.COURSE(orgId, classId),
+    CACHE.CLASS(orgId),
     CACHE.CLASS(orgId, classId),
   ],
   COURSE_REMOVED: (orgId: string, classId: string) => [

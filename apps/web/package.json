@@ -10,7 +10,7 @@
     "ts:check": "tsc --noEmit",
     "check:ts": "tsc --noEmit",
     "check-types": "tsc --noEmit",
-    "clean": "rimraf .next",
+    "clean": "node -e \"require('fs').rmSync('.next', { recursive: true, force: true })\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",

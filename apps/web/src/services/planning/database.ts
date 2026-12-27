@@ -86,6 +86,8 @@ function mapClassPlanningResources([classRow, rooms]: [NonNullable<ClassPlanning
 export async function getPlanningResources(classId: string, orgId: string) {
   'use cache'
   cacheTag(CACHE.CLASS(orgId))
+  cacheTag(CACHE.CLASS(orgId, classId))
+  cacheTag(CACHE.COURSE(orgId, classId))
   cacheTag(CACHE.ROOM(orgId))
   cacheLife('hours')
 

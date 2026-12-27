@@ -109,6 +109,9 @@ import { getSchedulesAction } from "@/services/schedule/actions/schedule.queries
 import type { PlanningResources } from "@/services/planning";
 import { NO_GROUP, NO_TEACHER } from "@/components/planning/types";
 import { buildDraftEvent } from "@/components/planning/helpers/buildDraftEvent";
+import type { ScheduleEvent } from "@/components/event-calendar/types";
+import { CACHE } from "@/cache/server/key";
+import { COURSE_GRAPH } from "@/services/course/cache";
 import {
   formatDurationMinutes,
   resolveTeacherDialogDefaultForm,
@@ -335,6 +338,84 @@ describe("buildDraftEvent (brouillon de création de séance)", () => {
     expect(draft?.meta.courseId).toBe("");
     expect(draft?.meta.roomId).toBeUndefined();
     expect(draft?.meta.teacherId).toBe(TEACHER_ID);
+  });
+
+  function makeEvent(day: Date, startH: number, startM: number, endH: number, endM: number, status: "PENDING" | "CANCELED" | "MISSED" | "COMPLETED" = "PENDING"): ScheduleEvent {
+    const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), startH, startM, 0);
+    const end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), endH, endM, 0);
+    return {
+      id: `evt-${startH}-${endH}`,
+      title: "Maths",
+      start,
+      end,
+      meta: {
+        classId: CLASS_ID,
+        courseId: COURSE_1_ID,
+        teacherId: TEACHER_ID,
+        roomId: ROOM_1_ID,
+        status,
+        confirmed: false,
+      },
+    };
+  }
+
+  it("trouve le premier créneau libre sans retourner null ni déborder après minuit quand une séance finit tard (22h-23h30)", () => {
+    const tomorrow = new Date(2026, 10, 10, 0, 0, 0);
+    const lateEvent = makeEvent(tomorrow, 22, 0, 23, 30);
+
+    const draft = buildDraftEvent(tomorrow, CLASS_ID, TEACHER_ID, makeResources(), [lateEvent], now);
+
+    expect(draft).not.toBeNull();
+    expect(draft?.start.getDate()).toBe(tomorrow.getDate());
+    expect(draft?.end.getDate()).toBe(tomorrow.getDate());
+    expect(draft?.start.getHours()).toBe(9);
+    expect(draft?.end.getHours()).toBe(10);
+  });
+
+  it("trouve le premier trou libre entre deux séances quand la dernière finit tard le soir", () => {
+    const tomorrow = new Date(2026, 10, 10, 0, 0, 0);
+    const events = [
+      makeEvent(tomorrow, 9, 0, 11, 0),
+      makeEvent(tomorrow, 22, 0, 23, 30),
+    ];
+
+    const draft = buildDraftEvent(tomorrow, CLASS_ID, TEACHER_ID, makeResources(), events, now);
+
+    expect(draft).not.toBeNull();
+    expect(draft?.start.getHours()).toBe(11);
+    expect(draft?.end.getHours()).toBe(12);
+  });
+
+  it("ignore les séances CANCELED lors du placement du brouillon", () => {
+    const tomorrow = new Date(2026, 10, 10, 0, 0, 0);
+    const canceledLate = makeEvent(tomorrow, 22, 0, 23, 30, "CANCELED");
+
+    const draft = buildDraftEvent(tomorrow, CLASS_ID, TEACHER_ID, makeResources(), [canceledLate], now);
+
+    expect(draft).not.toBeNull();
+    expect(draft?.start.getHours()).toBe(9);
+    expect(draft?.end.getHours()).toBe(10);
+  });
+
+  it("se replie sur l'heure de base si toute la journée est pleine (ne masque pas le bouton d'ajout)", () => {
+    const tomorrow = new Date(2026, 10, 10, 0, 0, 0);
+    const fullDay = makeEvent(tomorrow, 9, 0, 23, 30);
+
+    const draft = buildDraftEvent(tomorrow, CLASS_ID, TEACHER_ID, makeResources(), [fullDay], now);
+
+    expect(draft).not.toBeNull();
+    expect(draft?.start.getHours()).toBe(9);
+    expect(draft?.end.getHours()).toBe(10);
+  });
+});
+
+describe("Invalidation cache COURSE_UPDATED (ressources planning)", () => {
+  it("invalide CACHE.CLASS(orgId), CACHE.CLASS(orgId, classId) et CACHE.COURSE(orgId, classId)", () => {
+    const tags = COURSE_GRAPH.COURSE_UPDATED(ORG_ID, CLASS_ID);
+
+    expect(tags).toContain(CACHE.CLASS(ORG_ID));
+    expect(tags).toContain(CACHE.CLASS(ORG_ID, CLASS_ID));
+    expect(tags).toContain(CACHE.COURSE(ORG_ID, CLASS_ID));
   });
 });
 

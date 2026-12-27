@@ -33,7 +33,7 @@ export function useTeacherPlanningForm(params: {
   teacherId?: string;
   resources: NonNullable<PlanningResources>;
   onClose: () => void;
-  onSave: (event: ScheduleEvent) => void | Promise<void>;
+  onSave: (event: ScheduleEvent) => boolean | Promise<boolean>;
   onDelete: (eventId: string) => void | Promise<void>;
 }) {
   const { event, isOpen, classId, teacherId, resources, onClose, onSave, onDelete } = params;
@@ -144,10 +144,10 @@ export function useTeacherPlanningForm(params: {
     }
     setSaving(true);
     try {
-      await onSave(built.event);
-      onClose();
-    } catch {
-      console.log(error)
+      const saved = await onSave(built.event);
+      if (saved) onClose();
+    } catch (err) {
+      console.error("[useTeacherPlanningForm] Erreur enregistrement séance:", err);
       setError("Erreur lors de l'enregistrement de la séance.");
     } finally {
       setSaving(false);
@@ -163,9 +163,10 @@ export function useTeacherPlanningForm(params: {
     }
     setCanceling(true);
     try {
-      await onSave(built.event);
-      onClose();
-    } catch {
+      const saved = await onSave(built.event);
+      if (saved) onClose();
+    } catch (err) {
+      console.error("[useTeacherPlanningForm] Erreur annulation séance:", err);
       setError("Erreur lors de l'annulation de la séance.");
     } finally {
       setCanceling(false);
@@ -178,7 +179,8 @@ export function useTeacherPlanningForm(params: {
     setDeleting(true);
     try {
       await onDelete(event.id);
-    } catch {
+    } catch (err) {
+      console.error("[useTeacherPlanningForm] Erreur suppression séance:", err);
       setError("Erreur lors de la suppression de la séance.");
     } finally {
       setDeleting(false);
