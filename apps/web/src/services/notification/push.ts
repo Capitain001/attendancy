@@ -52,6 +52,7 @@ function buildData({ userId, notificationId, payload }: Delivery) {
     resourceType: payload.resourceType,
     resourceId: payload.resourceId,
     event: payload.event,
+    kind: payload.kind,
   }
   // FCM n'accepte que des chaînes : les champs absents sont retirés
   return Object.fromEntries(
@@ -69,7 +70,7 @@ async function sendWebPush(delivery: Delivery) {
   if (subscriptions.length === 0) return false
 
   const pushPayload = buildPushPayload({
-    title: resolveTitle(payload.resourceType),
+    title: payload.title ?? resolveTitle(payload.resourceType),
     body: payload.message,
     icon: NOTIFICATION_CONFIG.defaultIcon,
     data: buildData(delivery),
@@ -102,7 +103,7 @@ async function sendNativePush(delivery: Delivery) {
 
   const { successCount, deadTokens } = await sendFcmMessage({
     tokens,
-    title: resolveTitle(payload.resourceType),
+    title: payload.title ?? resolveTitle(payload.resourceType),
     body: payload.message,
     data: buildData(delivery),
     expiresAt,
@@ -129,6 +130,8 @@ export async function sendPushNotificationToUserById(
   try {
     // L'historique d'abord : il ne dépend d'aucun canal ni d'aucune configuration
     const notification = await createUserNotification({ userId, data: payload })
+
+    if (!notification) return { success: false, error: 'Notification déjà émise' }
 
     if (expiresAt && expiresAt.getTime() <= Date.now()) {
       return { success: false, error: 'Notification expirée : enregistrée sans envoi push' }

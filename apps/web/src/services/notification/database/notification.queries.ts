@@ -165,3 +165,12 @@ export async function getOrganizationNotificationStats(orgId: string) {
     uniqueUsers: uniqueUsers.length,
   }
 }
+
+// Clés déjà émises. Sans "use cache" : lue par le déclencheur à chaque passage.
+export async function getSentDedupeKeys(keys: string[]) {
+  const rows = await prisma.notification.findMany({
+    where: { dedupeKey: { in: keys } },
+    select: { dedupeKey: true },
+  })
+  return new Set(rows.map((r) => r.dedupeKey))
+}

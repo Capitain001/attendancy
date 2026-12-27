@@ -24,7 +24,8 @@ export type ScheduleNotifyBefore = {
 
 type ScheduleEvent = Extract<NotificationEvent, "CREATED" | "CONFIRMED" | "UPDATED" | "CANCELED">;
 
-export type ScheduleNotifyParams =
+/** actorUserId : auteur de l'action, jamais notifié de ce qu'il vient de faire. */
+export type ScheduleNotifyParams = { actorUserId?: string } & (
   | {
       scheduleId: string;
       orgId: string;
@@ -36,7 +37,8 @@ export type ScheduleNotifyParams =
       orgId: string;
       event: Exclude<ScheduleEvent, "CREATED">;
       before: ScheduleNotifyBefore;
-    };
+    }
+);
 
 export function isConfirmedSchedule(
   event: ScheduleNotifyParams["event"],
@@ -75,7 +77,7 @@ export async function onScheduleEvent(
       message: string,
       event: NotificationEvent,
     ) => {
-      if (!userId || recipientIds.has(userId)) return;
+      if (!userId || userId === params.actorUserId || recipientIds.has(userId)) return;
       recipientIds.add(userId);
       notifications.push({ userId, message, event });
     };

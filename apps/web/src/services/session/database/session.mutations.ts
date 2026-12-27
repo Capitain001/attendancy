@@ -107,6 +107,7 @@ export async function finalizeSession(
         alreadyCompleted: true,
         presentUserIds: [] as string[],
         absentUserIds: [] as string[],
+        excusedUserIds: [] as string[],
         absentStudentIds: [] as string[],
         audience: 0,
       }

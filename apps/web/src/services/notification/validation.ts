@@ -1,3 +1,4 @@
+import { COURSE_REMINDER_CHOICES } from './reminder.constants'
 // src/services/notification/validation.ts
 import * as v from 'valibot'
 import { Resource, NotificationEvent } from '@/generated/prisma/browser'
@@ -39,3 +40,9 @@ export const markNotificationAsReadSchema = v.object({
   notificationId: v.pipe(v.string(), v.uuid('ID de notification invalide')),
 })
 export type MarkNotificationAsReadInput = v.InferInput<typeof markNotificationAsReadSchema>
+
+// Délai du rappel de cours en minutes, null = désactivé
+export const updateCourseReminderSchema = v.object({
+  courseReminderDelay: v.nullable(v.picklist(COURSE_REMINDER_CHOICES, 'Délai non proposé')),
+})
+export type UpdateCourseReminderInput = v.InferInput<typeof updateCourseReminderSchema>

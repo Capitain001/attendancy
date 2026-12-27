@@ -129,6 +129,8 @@ model Notification {
   event        NotificationEvent?
   read         Boolean            @default(false)
   metadata     Json?
+  // Clé d'unicité d'un envoi planifié (rappel, clôture, statut) : une seule fois par événement.
+  dedupeKey    String?            @unique
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
   user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -137,6 +139,17 @@ model Notification {
   @@index([userId, createdAt(sort: Desc)])
   @@index([orgId, createdAt(sort: Desc)])
   @@index([resourceType, resourceId])
+  @@schema("public")
+}
+
+// Réglages de notification d'un utilisateur. Ligne absente = valeurs par défaut.
+model NotificationPreference {
+  userId              String   @id @db.Uuid
+  // Délai du rappel de cours, en minutes. NULL = rappel désactivé.
+  courseReminderDelay Int?     @default(15)
+  updatedAt           DateTime @updatedAt
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@schema("public")
 }
 

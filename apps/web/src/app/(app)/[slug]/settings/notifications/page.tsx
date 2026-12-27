@@ -17,6 +17,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { CourseReminderPreferenceCard } from "@/components/notification/CourseReminderPreferenceCard";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useUserNotification } from "@/hooks/notification/useUserNotification";
@@ -335,6 +336,8 @@ export default function NotificationsSettingsPage() {
           Gérez vos abonnements push et consultez l'historique de vos alertes.
         </p>
       </div>
+
+      <CourseReminderPreferenceCard />
 
       {/* Push */}
       <section className="space-y-3">

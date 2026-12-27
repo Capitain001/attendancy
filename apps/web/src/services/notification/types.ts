@@ -58,6 +58,12 @@ export type NotificationPayload = {
   message: string
   orgId?: string
   event?: NotificationEvent
+  /** Titre du push ; par défaut celui du type de ressource. */
+  title?: string
+  /** Précise l'écran à ouvrir au toucher. */
+  kind?: 'COURSE_REMINDER' | 'CLOSE_SESSION'
+  /** Clé unique : une seconde émission avec la même clé est ignorée. */
+  dedupeKey?: string
 } & (
     | {
       [R in keyof NotificationMetadataByResource]: {

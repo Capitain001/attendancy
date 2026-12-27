@@ -71,7 +71,7 @@ export function usePushNotifications() {
     };
 
     const open = (data: Record<string, string> | undefined) =>
-      navigate({ to: resolveNotificationRoute(data) });
+      navigate(resolveNotificationRoute(data));
 
     const start = async () => {
       await createChannel({ id: COURSE_CHANNEL, name: "Cours", importance: Importance.High });

@@ -31,6 +31,8 @@ import {
   markNotificationAsRead,
   markAllRead,
   deleteNotification,
+  getCourseReminderPreferenceAction,
+  updateCourseReminderPreferenceAction,
   notifyChannelMembersAction,
 } from "@/services/notification";
 import {
@@ -99,6 +101,8 @@ export const ACTIONS = {
   markNotificationAsRead,
   markAllRead,
   deleteNotification,
+  getCourseReminderPreferenceAction,
+  updateCourseReminderPreferenceAction,
   notifyChannelMembersAction,
   getMessagesAction,
   getOlderMessagesAction,

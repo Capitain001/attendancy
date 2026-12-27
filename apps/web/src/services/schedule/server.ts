@@ -9,5 +9,7 @@ export {
   getClassSchedules,
   getTeacherSchedules,
   getRoomSchedules,
+  getSchedulesStartingBetween,
+  getSchedulesAwaitingClosure,
 } from "./database";
 

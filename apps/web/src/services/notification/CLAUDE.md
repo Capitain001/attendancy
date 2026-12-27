@@ -81,3 +81,9 @@ NOTIFICATION: key("notification"),   // dans CACHE
   Les fonctions reçoivent `tx: Tx` (`Prisma.TransactionClient`) et n'invalident PAS le cache (invalidation à la charge de l'appelant après commit via `invalidateEvent('NOTIFICATION_CREATED', userId)`).
   `upsertInvitationNotification` crée ou réactive la notification d'une invitation précise, en rafraîchissant son message et ses métadonnées.
   `setInvitationNotificationStatus` accepte les états `ACCEPTED`, `DECLINED` et `REVOKED`.
+
+## Rappels et clôture
+
+- `dispatchSessionReminders` : appelé chaque minute par pg_cron via `/api/cron/notifications` (`CRON_SECRET`)
+- `dedupeKey` rend tout envoi planifié unique ; la clé d'un rappel contient l'heure de début
+- L'auteur d'une action de planning n'est jamais notifié (`actorUserId`)

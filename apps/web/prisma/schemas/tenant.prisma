@@ -65,6 +65,7 @@ model User {
   userOrganizations      UserOrganization[]
   // devices
   devices                UserDevice[]
+  notificationPreference NotificationPreference?
   sessions               UserSession[]
   // payments               Payment[]
   // feeWaivers             FeeWaiver[]

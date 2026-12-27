@@ -210,6 +210,8 @@ export async function markScheduleAbsences(
   return {
     presentUserIds: [...toPresent.map((a) => a.student.userId), ...toCreatePresent.map((e) => e.userId)],
     absentUserIds: [...toAbsent.map((a) => a.student.userId), ...toCreateAbsent.map((e) => e.userId)],
+    // Excusés avant la séance : statut inchangé, mais l'étudiant en est informé
+    excusedUserIds: existing.filter((a) => a.status === "EXCUSED").map((a) => a.student.userId),
     // studentId des absents : sert à notifier les PARENTS (gate org côté action).
     absentStudentIds: [...toAbsent, ...toCreateAbsent].map((x) => x.studentId),
     audience: expected.length,

@@ -51,6 +51,7 @@ export async function createScheduleAction(data: CreateScheduleOutput) {
   try {
     const schedule = await createSchedule({ ...parsed.output, orgId });
     await notifyScheduleStakeholders({
+      actorUserId: user.id,
       scheduleId: schedule.id,
       orgId,
       event: "CREATED",
@@ -123,6 +124,7 @@ export async function updateScheduleAction(input: UpdateScheduleInput) {
     ).some((key) => data[key] !== undefined);
     if (event !== "UPDATED" || significant) {
       await notifyScheduleStakeholders({
+        actorUserId: user.id,
         scheduleId,
         orgId,
         event,
@@ -164,7 +166,7 @@ export async function cancelScheduleAction(scheduleId: string) {
     allowPersonalOrg: true,
   });
   if (!auth.data) return { error: auth.error };
-  const { orgId } = auth.data;
+  const { orgId, user } = auth.data;
 
   try {
     const before = await getScheduleNotificationContext(scheduleId, orgId);
@@ -174,6 +176,7 @@ export async function cancelScheduleAction(scheduleId: string) {
       status: "CANCELED",
     });
     await notifyScheduleStakeholders({
+      actorUserId: user.id,
       scheduleId: schedule.id,
       orgId,
       event: "CANCELED",
@@ -248,7 +251,7 @@ export async function notifyScheduleCreationAction(scheduleId: string) {
     allowPersonalOrg: true,
   });
   if (!auth.data) return { error: auth.error };
-  const { orgId } = auth.data;
+  const { orgId, user } = auth.data;
 
   try {
     const schedule = await getScheduleForNotify(scheduleId, orgId);
@@ -258,6 +261,7 @@ export async function notifyScheduleCreationAction(scheduleId: string) {
     }
 
     const { announced } = await notifyScheduleStakeholders({
+      actorUserId: user.id,
       scheduleId,
       orgId,
       event: "CREATED",
@@ -283,7 +287,7 @@ export async function notifyScheduleCreationsAction(scheduleIds: string[]) {
     allowPersonalOrg: true,
   });
   if (!auth.data) return { error: auth.error };
-  const { orgId } = auth.data;
+  const { orgId, user } = auth.data;
 
   let succeeded = 0;
   const skipped: Array<{
@@ -303,6 +307,7 @@ export async function notifyScheduleCreationsAction(scheduleIds: string[]) {
     }
     try {
       const { announced } = await notifyScheduleStakeholders({
+        actorUserId: user.id,
         scheduleId: id,
         orgId,
         event: "CREATED",

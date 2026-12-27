@@ -13,7 +13,9 @@ export async function createUserNotification(params: {
   userId: string
   data: NotificationPayload
 }) {
-  const result = await prisma.notification.create({
+  // skipDuplicates : une clé déjà émise (dedupeKey) ne crée rien, même en concurrence
+  const [result] = await prisma.notification.createManyAndReturn({
+    skipDuplicates: true,
     data: {
       userId: params.userId,
       orgId: params.data.orgId ?? null,
@@ -21,9 +23,10 @@ export async function createUserNotification(params: {
       resourceType: params.data.resourceType ?? null,
       resourceId: params.data.resourceId ?? null,
       event: params.data.event ?? null,
+      dedupeKey: params.data.dedupeKey,
       metadata: params.data.metadata
         ? JSON.parse(JSON.stringify(params.data.metadata))
-        : null,
+        : undefined,
     },
     select: {
       id: true,
@@ -37,6 +40,7 @@ export async function createUserNotification(params: {
       updatedAt: true,
     },
   })
+  if (!result) return null
   await invalidateEvent('NOTIFICATION_CREATED', params.userId)
   return result
 }

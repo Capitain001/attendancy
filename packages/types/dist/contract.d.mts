@@ -1074,6 +1074,10 @@ declare const notificationEventSchema: v.EnumSchema<{
     readonly ASSIGNED: "ASSIGNED";
     readonly UNASSIGNED: "UNASSIGNED";
 }, undefined>;
+declare const updateCourseReminderSchema: v.ObjectSchema<{
+    readonly courseReminderDelay: v.NullableSchema<v.PicklistSchema<readonly [5, 10, 15, 30, 60], "Délai non proposé">, undefined>;
+}, undefined>;
+type UpdateCourseReminderInput = v.InferInput<typeof updateCourseReminderSchema>;
 
 declare function getNotifications(limit?: number): Promise<{
     error: string;
@@ -1138,6 +1142,26 @@ declare function deleteNotification(notificationId: string): Promise<{
     data?: undefined;
 } | {
     data: true;
+    error?: undefined;
+}>;
+
+declare function getCourseReminderPreferenceAction(): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: {
+        courseReminderDelay: number | null;
+    };
+    error?: undefined;
+}>;
+
+declare function updateCourseReminderPreferenceAction(input: UpdateCourseReminderInput): Promise<{
+    error: string;
+    data?: undefined;
+} | {
+    data: {
+        courseReminderDelay: number | null;
+    };
     error?: undefined;
 }>;
 
@@ -1657,12 +1681,14 @@ declare function completeSessionAction(input: CompleteSessionInput): Promise<{
         alreadyCompleted: boolean;
         presentUserIds: string[];
         absentUserIds: string[];
+        excusedUserIds: string[];
         absentStudentIds: string[];
         audience: number;
     } | {
         alreadyCompleted: boolean;
         presentUserIds: string[];
         absentUserIds: string[];
+        excusedUserIds: string[];
         absentStudentIds: string[];
         audience: number;
         sessionId: string;
@@ -2007,6 +2033,8 @@ declare const ACTIONS: {
     readonly markNotificationAsRead: typeof markNotificationAsRead;
     readonly markAllRead: typeof markAllRead;
     readonly deleteNotification: typeof deleteNotification;
+    readonly getCourseReminderPreferenceAction: typeof getCourseReminderPreferenceAction;
+    readonly updateCourseReminderPreferenceAction: typeof updateCourseReminderPreferenceAction;
     readonly notifyChannelMembersAction: typeof notifyChannelMembersAction;
     readonly getMessagesAction: typeof getMessagesAction;
     readonly getOlderMessagesAction: typeof getOlderMessagesAction;
