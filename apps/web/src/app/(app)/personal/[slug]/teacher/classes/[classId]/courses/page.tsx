@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft, BookOpen, ChevronRight, Clock } from "lucide-react";
+import { ArrowLeft, BookOpen, Clock } from "lucide-react";
 
 import { personal } from "@/modules/personal/paths";
 import { getFeedback } from "@/utils/server/form/action";
@@ -81,7 +81,7 @@ export default async function ClassCoursesPage({ params, searchParams }: ClassCo
             </div>
           </div>
         ) : (
-          <div className="divide-y divide-foreground/15 border-y border-foreground/15">
+          <div className="divide-y divide-foreground/15 border-t border-foreground/15">
             {courses.map((course, index) => (
               <Link
                 key={course.id}
@@ -98,10 +98,6 @@ export default async function ClassCoursesPage({ params, searchParams }: ClassCo
                   <Clock aria-hidden="true" className="size-3.5" />
                   {course.durationTotal}h
                 </span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-foreground/35 transition-transform group-hover/row:translate-x-0.5 group-hover/row:text-foreground"
-                />
               </Link>
             ))}
           </div>

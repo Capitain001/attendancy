@@ -57,14 +57,14 @@ export function CourseSearchList({ courses, slug }: { courses: Course[]; slug: s
       ) : (
         groups.map((group) => (
           <section key={group.classId} className="group/class space-y-2">
-            <h2 className="flex items-baseline justify-between text-sm font-semibold text-foreground">
+            <h2 className="flex items-baseline justify-between text-xs font-medium text-foreground/50">
               {group.name}
-              <span className="font-mono text-xs font-normal tabular-nums text-foreground/50">
+              {/* <span className="font-mono text-xs font-normal tabular-nums text-foreground/40">
                 {group.courses.length}
-              </span>
+              </span> */}
             </h2>
 
-            <ul className="divide-y divide-foreground/15 border-y border-foreground/15 group-last/class:border-b-0">
+   <ul className="divide-y divide-foreground/15 border-t border-foreground/15">
               {group.courses.map((course, index) => (
                 <li key={course.id}>
                   <Link
