@@ -3,6 +3,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { configureAndroidFirebase } from "./android-firebase.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const sharedAndroidSigner = resolve(appDir, "../../tools/tauri/sign-android-apk.mjs");
@@ -85,6 +86,9 @@ console.log(
     env.VITE_API_URL ?? "apps/teacher/.env"
   }`,
 );
+
+// gen/ est recréé par `tauri android init` : la configuration Firebase y est recopiée ici
+configureAndroidFirebase(appDir);
 
 const tauriArgs = ["run", "tauri", "android", "build", "--apk"];
 if (isDebug) tauriArgs.push("--debug");

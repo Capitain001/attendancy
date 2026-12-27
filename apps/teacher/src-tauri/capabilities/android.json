@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability.json",
+  "identifier": "android",
+  "description": "Permissions propres à Android (notifications FCM)",
+  "windows": ["main"],
+  "platforms": ["android"],
+  "permissions": ["notifications:default"]
+}

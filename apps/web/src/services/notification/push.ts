@@ -26,6 +26,11 @@ const TARGET_APP: Partial<Record<Resource, UserApp>> = {
   MESSAGE: 'CHAT',
 }
 
+// Canal Android créé par chaque app ; `chat` n'en crée pas encore
+const ANDROID_CHANNEL: Partial<Record<UserApp, string>> = {
+  TEACHER: 'courses',
+}
+
 export function resolveTitle(resourceType?: Resource): string {
   return resourceType && resourceType in NOTIFICATION_TITLES
     ? NOTIFICATION_TITLES[resourceType as keyof typeof NOTIFICATION_TITLES]
@@ -101,6 +106,7 @@ async function sendNativePush(delivery: Delivery) {
     body: payload.message,
     data: buildData(delivery),
     expiresAt,
+    channelId: ANDROID_CHANNEL[app],
   })
   if (deadTokens.length > 0) await clearPushTokens(deadTokens).catch(() => { })
 

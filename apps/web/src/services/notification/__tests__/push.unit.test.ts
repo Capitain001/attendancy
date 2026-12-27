@@ -47,6 +47,7 @@ describe('sendPushNotificationToUserById', () => {
     expect(await sendPushNotificationToUserById('u', schedule)).toEqual({ success: true })
     expect(mocks.getPushTokens).toHaveBeenCalledWith('u', 'TEACHER')
     expect(mocks.clearPushTokens).toHaveBeenCalledWith(['dead'])
+    expect(mocks.sendFcmMessage.mock.calls[0][0].channelId).toBe('courses')
     expect(mocks.sendFcmMessage.mock.calls[0][0].data).toEqual({
       userId: 'u',
       notificationId: 'notification-id',

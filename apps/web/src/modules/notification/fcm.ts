@@ -35,6 +35,7 @@ export async function sendFcmMessage({
   body,
   data,
   expiresAt,
+  channelId,
 }: {
   tokens: string[]
   title: string
@@ -42,6 +43,8 @@ export async function sendFcmMessage({
   data: Record<string, string>
   /** Passé cet instant, FCM ne livre plus. */
   expiresAt?: Date
+  /** Canal Android créé par l'app visée ; absent = canal par défaut de FCM. */
+  channelId?: string
 }) {
   const { responses, successCount } = await getFcm().sendEachForMulticast({
     tokens,
@@ -49,6 +52,7 @@ export async function sendFcmMessage({
     data,
     android: {
       priority: 'high',
+      ...(channelId && { notification: { channelId } }),
       // ttl en millisecondes
       ...(expiresAt && { ttl: Math.max(expiresAt.getTime() - Date.now(), 0) }),
     },
