@@ -1,21 +1,12 @@
 // src/components/personal/teacher/section/PersonalCourseEditSheet.tsx
-// Édition de l'identité d'un cours (nom, crédits, durée, description) dans une sheet,
-// même coque que TeacherScheduleDetailSheet. Champs en `input.underline` : épuré.
-// UI React pure : aucune dépendance à Next ni aux server actions, la requête est fournie
-// par l'app hôte via `onSubmit`.
+// Formulaire d'identité d'un cours (nom, crédits, durée, description), affiché dans
+// PersonalCourseSettingsSheet. UI React pure : la requête est fournie par `onSubmit`.
 'use client'
 
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { input } from '@attendancy/ui/styles/ui/input'
 
 import { Button } from '@/components/ui/button'
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import type { GetCourseDetailDto } from '@/services/course'
 import { rippleButtonClasses } from '@/components/ui/ripple-button'
@@ -31,40 +22,21 @@ export type CourseFormValues = {
 
 export type UpdateCourseResult = { error?: string }
 
-type Props = {
-    course: Pick<Course, 'name' | 'description' | 'credits' | 'durationTotal'>
-    open: boolean
-    onOpenChange: (open: boolean) => void
-    // Fourni par l'app hôte : l'id du cours et l'org sont gérés de son côté.
-    onSubmit: (values: CourseFormValues) => Promise<UpdateCourseResult>
-    onSaved: () => void
-}
-
 // Chaîne vide → NaN : le schéma la refuse, là où Number("") donnerait 0 en silence.
 function toNumber(value: FormDataEntryValue | null) {
     const text = String(value ?? '').trim()
     return text === '' ? NaN : Number(text)
 }
 
-export function PersonalCourseEditSheet({ course, open, onOpenChange, onSubmit, onSaved }: Props) {
-    return (
-        <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent side="right" className="flex w-full flex-col gap-6 px-6 py-2 sm:max-w-md">
-                {/* Monté à l'ouverture seulement : champs et message d'erreur repartent de zéro */}
-                <EditForm
-                    course={course}
-                    onSubmit={onSubmit}
-                    onSaved={onSaved}
-                    onCancel={() => onOpenChange(false)}
-                />
-            </SheetContent>
-        </Sheet>
-    )
+type EditFormProps = {
+    course: Pick<Course, 'name' | 'description' | 'credits' | 'durationTotal'>
+    // Fourni par l'app hôte : l'id du cours et l'org sont gérés de son côté.
+    onSubmit: (values: CourseFormValues) => Promise<UpdateCourseResult>
+    onSaved: () => void
+    onCancel: () => void
 }
 
-type EditFormProps = Pick<Props, 'course' | 'onSubmit' | 'onSaved'> & { onCancel: () => void }
-
-function EditForm({ course, onSubmit, onSaved, onCancel }: EditFormProps) {
+export function PersonalCourseEditForm({ course, onSubmit, onSaved, onCancel }: EditFormProps) {
     const [error, setError] = useState<string | null>(null)
     const [isPending, setIsPending] = useState(false)
 
@@ -92,16 +64,7 @@ function EditForm({ course, onSubmit, onSaved, onCancel }: EditFormProps) {
     }
 
     return (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-12">
-            <SheetHeader className="gap-4 p-0 text-left">
-                <SheetTitle className="text-2xl font-semibold tracking-tight text-foreground">
-                    Modifier le cours
-                </SheetTitle>
-                <SheetDescription className="sr-only">
-                    Nom, crédits, durée prévue et description du cours
-                </SheetDescription>
-            </SheetHeader>
-
+        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
             <div className="flex flex-col gap-6">
                 <Field label="Nom">
                     <input

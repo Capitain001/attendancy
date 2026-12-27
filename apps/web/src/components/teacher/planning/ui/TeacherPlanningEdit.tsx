@@ -41,6 +41,7 @@ export interface TeacherPlanningEditProps {
   onSave: (event: ScheduleEvent) => boolean | Promise<boolean>;
   onDelete: (eventId: string) => void | Promise<void>;
   className?: string;
+  hideBack?: boolean; // masque le chevron et centre le titre
 }
 
 function Field({ label, children }: { label: ReactNode; children: ReactNode }) {
@@ -73,6 +74,7 @@ export function TeacherPlanningEdit({
   onSave,
   onDelete,
   className,
+  hideBack = false,
 }: TeacherPlanningEditProps) {
   const isCreation = !event.id;
   const scheduleEditable =
@@ -141,20 +143,21 @@ export function TeacherPlanningEdit({
     <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4">
         {/* En-tête */}
-{/* En-tête */}
         <div className="space-y-1">
-          <div className="flex items-center justify-between gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onBack}
-              aria-label="Retour"
-              className="-ml-2 size-8 shrink-0 text-muted-foreground hover:text-foreground"
-            >
-              <ChevronLeft className="size-5" />
-            </Button>
+          <div className={cn("flex items-center gap-3", hideBack ? "justify-center" : "justify-between")}>
+            {!hideBack && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onBack}
+                aria-label="Retour"
+                className="-ml-2 size-8 shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                <ChevronLeft className="size-5" />
+              </Button>
+            )}
 
-            <h2 className="min-w-0 truncate text-right text-xl font-medium">{title}</h2>
+            <h2 className="min-w-0 truncate text-xl font-medium">{title}</h2>
           </div>
 
           <p className="text-center mt-4 text-sm capitalize text-muted-foreground">

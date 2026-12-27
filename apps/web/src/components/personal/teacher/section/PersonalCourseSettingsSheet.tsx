@@ -1,8 +1,7 @@
 // src/components/personal/teacher/section/PersonalCourseSettingsSheet.tsx
-// Paramètres d'un cours (actions secondaires et suppression) dans une sheet,
-// même coque que PersonalCourseEditSheet.
-// UI React pure : aucune dépendance à Next ni aux server actions, la suppression est
-// fournie par l'app hôte via `onRemove`.
+// Paramètres d'un cours (modification puis suppression) dans une seule sheet.
+// UI React pure : aucune dépendance à Next ni aux server actions, les requêtes sont
+// fournies par l'app hôte via `onSubmit` et `onRemove`.
 'use client'
 
 import { useState } from 'react'
@@ -16,40 +15,75 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet'
+import {
+    PersonalCourseEditForm,
+    type CourseFormValues,
+    type UpdateCourseResult,
+} from '@/components/personal/teacher/section/PersonalCourseEditSheet'
+import type { GetCourseDetailDto } from '@/services/course'
 
 type Props = {
+    course: Pick<NonNullable<GetCourseDetailDto>, 'name' | 'description' | 'credits' | 'durationTotal'>
+    onSubmit: (values: CourseFormValues) => Promise<UpdateCourseResult>
+    onSaved: () => void
     open: boolean
     onOpenChange: (open: boolean) => void
     // Fourni par l'app hôte : gère la suppression et la redirection éventuelle.
     onRemove: () => Promise<void>
 }
 
-export function PersonalCourseSettingsSheet({ open, onOpenChange, onRemove }: Props) {
+export function PersonalCourseSettingsSheet({
+    course,
+    open,
+    onOpenChange,
+    onSubmit,
+    onSaved,
+    onRemove,
+}: Props) {
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent side="right" className="flex w-full flex-col gap-6 px-6 py-2 sm:max-w-md">
+            <SheetContent side="right" className="flex w-full flex-col gap-6 overflow-y-auto px-6 py-2 sm:max-w-md">
                 {/* Monté à l'ouverture seulement : la confirmation repart de zéro */}
-                <SettingsContent onRemove={onRemove} />
+                <SettingsContent
+                    course={course}
+                    onSubmit={onSubmit}
+                    onSaved={onSaved}
+                    onCancel={() => onOpenChange(false)}
+                    onRemove={onRemove}
+                />
             </SheetContent>
         </Sheet>
     )
 }
 
-function SettingsContent({ onRemove }: Pick<Props, 'onRemove'>) {
+type SettingsContentProps = Pick<Props, 'course' | 'onSubmit' | 'onSaved' | 'onRemove'> & {
+    onCancel: () => void
+}
+
+function SettingsContent({ course, onSubmit, onSaved, onCancel, onRemove }: SettingsContentProps) {
     const [confirming, setConfirming] = useState(false)
 
     return (
-        <div className="flex flex-col gap-12">
+        <div className="flex flex-col gap-8">
             <SheetHeader className="gap-4 p-0 text-left">
                 <SheetTitle className="text-2xl font-semibold tracking-tight text-foreground">
                     Paramètres
                 </SheetTitle>
                 <SheetDescription className="sr-only">
-                    Paramètres et suppression du cours
+                    Modification et suppression du cours
                 </SheetDescription>
             </SheetHeader>
 
             <div className="flex flex-col divide-y divide-border">
+                <div className="pb-6">
+                    <PersonalCourseEditForm
+                        course={course}
+                        onSubmit={onSubmit}
+                        onSaved={onSaved}
+                        onCancel={onCancel}
+                    />
+                </div>
+
                 <section className="flex flex-col gap-4 py-4">
                     <div className="flex items-start justify-between gap-4">
                         <div className="grid gap-1">

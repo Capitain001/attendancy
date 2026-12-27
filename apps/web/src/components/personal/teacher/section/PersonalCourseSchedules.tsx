@@ -2,7 +2,7 @@
 // Panneau « Séances planifiées » de la fiche du cours : liste + accès au formulaire de séance.
 // Présentation seule : l'écran fournit les événements et les callbacks.
 import Link from 'next/link'
-import { Calendar, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 
 import type { ScheduleEvent } from '@/components/event-calendar'
 import { cn, formatDate, formatTime } from '@/lib/utils'
@@ -14,13 +14,12 @@ import {
 
 // ═══ STYLES ═════════════════════════════════════════════════════════════
 
-// Panneau : en-tête teinté + corps sur fond de page.
-const panel = 'overflow-hidden rounded-xs border border-foreground/5'
-const panelHeader = 'flex items-center gap-2 bg-foreground/[0.04] px-1 py-3'
-const panelTitle = 'text-xs font-semibold uppercase tracking-wider text-foreground/75'
-// Action secondaire : bouton compact et sobre (pas d'effet ripple), texte en xs.
+const panelHeader = 'flex items-center justify-between gap-4 pb-1'
+const panelTitle = 'text-sm font-semibold text-foreground'
+// Action secondaire : simple texte, sans cadre.
 const addButton =
-    'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xs border border-foreground/15 px-3 text-xs font-medium text-foreground transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+    'inline-flex min-h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xs text-sm text-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+const row = 'flex w-full items-center gap-3 py-3'
 
 // Nombre max de séances listées : le reste renvoie au planning.
 const MAX_VISIBLE = 5
@@ -57,13 +56,12 @@ export function PersonalCourseSchedules({ events, planningHref, onAdd, onSelect 
     const hidden = rows.length - visible.length
 
     return (
-        <section className={panel}>
+        <section>
             <div className={panelHeader}>
-                <Calendar aria-hidden="true" className="size-4 text-primary" />
-                <h2 className={panelTitle}>Séances planifiées</h2>
+                <h2 className={panelTitle}>Séances</h2>
                 {/* Avec des séances : le bouton vit dans l'en-tête, hors de la liste */}
                 {onAdd && rows.length > 0 && (
-                    <button type="button" onClick={onAdd} className={cn(addButton, 'ml-auto')}>
+                    <button type="button" onClick={onAdd} className={addButton}>
                         <Plus aria-hidden="true" className="size-3.5" />
                         Planifier
                     </button>
@@ -71,7 +69,7 @@ export function PersonalCourseSchedules({ events, planningHref, onAdd, onSelect 
             </div>
 
             {rows.length === 0 ? (
-                <div className="flex flex-col items-start gap-3 px-1 py-4">
+                <div className="flex flex-col items-start gap-2 py-3">
                     <p className="text-sm text-foreground/60">Aucune séance planifiée.</p>
                     {onAdd && (
                         <button type="button" onClick={onAdd} className={addButton}>
@@ -85,21 +83,19 @@ export function PersonalCourseSchedules({ events, planningHref, onAdd, onSelect 
                     {visible.map(({ event, status }) => {
                         const content = (
                             <>
-                                <div className="min-w-0 flex-1">
-                                    <p
-                                        className={cn(
-                                            'text-sm font-medium capitalize',
-                                            status === 'CANCELED' && 'line-through',
-                                        )}
-                                    >
-                                        {formatDate(event.start, 'EEE d MMM')}
-                                    </p>
-                                    <p className="text-xs text-foreground/60">
-                                        {formatTime(event.start, 'h')} – {formatTime(event.end, 'h')}
-                                    </p>
-                                </div>
+                                <span
+                                    className={cn(
+                                        'min-w-0 flex-1 text-sm capitalize',
+                                        status === 'CANCELED' && 'line-through',
+                                    )}
+                                >
+                                    {formatDate(event.start, 'EEE d MMM')}
+                                </span>
+                                <span className="shrink-0 text-xs tabular-nums text-foreground/50">
+                                    {formatTime(event.start, 'h')} – {formatTime(event.end, 'h')}
+                                </span>
                                 {/* Libellé canonique (source unique : policy.ts) */}
-                                <span className="shrink-0 rounded-xs bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-foreground/70">
+                                <span className="w-20 shrink-0 text-right text-xs text-foreground/50">
                                     {SCHEDULE_UI_STATUS_LABEL[status]}
                                 </span>
                             </>
@@ -111,12 +107,15 @@ export function PersonalCourseSchedules({ events, planningHref, onAdd, onSelect 
                                     <button
                                         type="button"
                                         onClick={() => onSelect(event)}
-                                        className="flex w-full cursor-pointer items-center gap-3 px-1 py-3 text-left transition-colors hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03] focus-visible:outline-none"
+                                        className={cn(
+                                            row,
+                                            'cursor-pointer text-left transition-colors hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03] focus-visible:outline-none',
+                                        )}
                                     >
                                         {content}
                                     </button>
                                 ) : (
-                                    <div className="flex items-center gap-3 px-1 py-3">{content}</div>
+                                    <div className={row}>{content}</div>
                                 )}
                             </li>
                         )
@@ -125,7 +124,7 @@ export function PersonalCourseSchedules({ events, planningHref, onAdd, onSelect 
                         <li>
                             <Link
                                 href={planningHref}
-                                className="block px-1 py-3 text-xs text-foreground/60 underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                                className="block py-3 text-xs text-foreground/60 underline-offset-4 transition-colors hover:text-foreground hover:underline"
                             >
                                 + {hidden} autre{hidden > 1 ? 's' : ''} séance{hidden > 1 ? 's' : ''} · Voir le
                                 planning

@@ -25,8 +25,6 @@ type Props = {
     schedules: ReactNode
     // Lien vers la liste des cours de la classe
     coursesHref: string
-    // Clic sur « Modifier » (ouvre la sheet, état porté par l'écran)
-    onEdit: () => void
     // Clic sur « Paramètres » (ouvre la sheet, état porté par l'écran)
     onSettings: () => void
 }
@@ -36,7 +34,6 @@ export function PersonalCourseDetail({
     scheduleCount,
     schedules,
     coursesHref,
-    onEdit,
     onSettings,
 }: Props) {
     return (
@@ -91,8 +88,7 @@ export function PersonalCourseDetail({
                             {course.description}
                         </p>
                     )}
-                    {/* Modifier : en bas à droite, à la suite des infos */}
-                    <div className="flex items-center justify-between">
+                    <div>
                         <button
                             type="button"
                             onClick={onSettings}
@@ -100,14 +96,6 @@ export function PersonalCourseDetail({
                         >
                             <Settings aria-hidden="true" className="size-4" />
                             Paramètres
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={onEdit}
-                            className="cursor-pointer rounded-xs border border-foreground/20 bg-foreground/[0.04] px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-foreground/35 hover:bg-foreground/[0.08]"
-                        >
-                            Modifier
                         </button>
                     </div>
                 </div>

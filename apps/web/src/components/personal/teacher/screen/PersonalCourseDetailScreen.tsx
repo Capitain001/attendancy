@@ -1,5 +1,5 @@
 // src/components/personal/teacher/screen/PersonalCourseDetailScreen.tsx
-// Écran : fiche du cours + sheet d'édition + planification des séances. La page (serveur)
+// Écran : fiche du cours + sheet de paramètres + planification des séances. La page (serveur)
 // fournit les données et les server actions ; l'écran garde l'état d'ouverture des panneaux
 // et la liste vivante des séances.
 'use client'
@@ -12,10 +12,9 @@ import { usePlanningEvents } from '@/components/planning/hook/usePlanningEvents'
 import { mapScheduleToEvent } from '@/components/planning/utils'
 import { PersonalCourseDayPicker } from '@/components/personal/teacher/section/PersonalCourseDayPicker'
 import { PersonalCourseDetail } from '@/components/personal/teacher/section/PersonalCourseDetail'
-import {
-    PersonalCourseEditSheet,
-    type CourseFormValues,
-    type UpdateCourseResult,
+import type {
+    CourseFormValues,
+    UpdateCourseResult,
 } from '@/components/personal/teacher/section/PersonalCourseEditSheet'
 import { PersonalCourseSchedules } from '@/components/personal/teacher/section/PersonalCourseSchedules'
 import { PersonalCourseSettingsSheet } from '@/components/personal/teacher/section/PersonalCourseSettingsSheet'
@@ -61,13 +60,12 @@ export function PersonalCourseDetailScreen({
     onRemove,
 }: PersonalCourseDetailScreenProps) {
 
-    const [isEditOpen, setIsEditOpen] = useState(false)
     const [isSettingsOpen, setIsSettingsOpen] = useState(false)
     const [isDrawerOpen, setIsDrawerOpen] = useState(false)
     const [view, setView] = useState<DrawerView>({ kind: 'day' })
 
     const handleSaved = () => {
-        setIsEditOpen(false)
+        setIsSettingsOpen(false)
         toast.success(ERRORS.UI.FEEDBACK.course.status.update, 'feedback-status')
 
     }
@@ -149,19 +147,13 @@ export function PersonalCourseDetailScreen({
                     />
                 }
                 coursesHref={coursesHref}
-                onEdit={() => setIsEditOpen(true)}
                 onSettings={() => setIsSettingsOpen(true)}
             />
 
-            <PersonalCourseEditSheet
+            <PersonalCourseSettingsSheet
                 course={course}
-                open={isEditOpen}
-                onOpenChange={setIsEditOpen}
                 onSubmit={onUpdate}
                 onSaved={handleSaved}
-            />
-
-            <PersonalCourseSettingsSheet
                 open={isSettingsOpen}
                 onOpenChange={setIsSettingsOpen}
                 onRemove={onRemove}
@@ -180,6 +172,7 @@ export function PersonalCourseDetailScreen({
                         // La classe est fixée (une seule entrée) : pas de sélecteur de classe.
                         <PerfProfiler id="planning:edit">
                             <TeacherPlanningEdit
+                                hideBack
                                 key={view.event.id || 'draft'}
                                 event={view.event}
                                 classId={course.classId}
