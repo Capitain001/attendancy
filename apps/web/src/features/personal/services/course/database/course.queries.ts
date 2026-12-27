@@ -13,6 +13,7 @@ import { cacheLife, cacheTag } from "next/cache";
 export async function getPersonalCourses(orgId: string, classId?: string) {
   "use cache";
   cacheTag(CACHE.COURSE(orgId));
+  cacheTag(CACHE.CLASS(orgId)); // un renommage de classe rafraîchit la liste
   cacheLife("minutes");
 
   return prisma.course.findMany({
@@ -20,6 +21,7 @@ export async function getPersonalCourses(orgId: string, classId?: string) {
     select: {
       id: true,
       classId: true,
+      class: { select: { name: true } },
       name: true,
       durationTotal: true,
       durationDone: true,

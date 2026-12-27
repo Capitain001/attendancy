@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
-import { BookOpen, ChevronRight, Clock } from "lucide-react";
+import { BookOpen } from "lucide-react";
 
-import { personal } from "@/modules/personal/paths";
+import { CourseSearchList } from "@/components/personal/teacher/courses/CourseSearchList";
 import { getPersonalCoursesAction } from "@/features/personal/services/course";
 
 export const metadata: Metadata = {
@@ -54,31 +53,7 @@ export default async function TeacherCoursesPage({ params }: TeacherCoursesPageP
             </div>
           </div>
         ) : (
-          <ul className="divide-y divide-foreground/15 border-y border-foreground/15">
-            {courses.map((course, index) => (
-              <li key={course.id}>
-                <Link
-                  href={`${personal.classes(slug)}/${course.classId}/courses/${course.id}`}
-                  className="group/row flex min-h-12 items-center gap-3 px-1 py-3 text-sm transition-colors hover:bg-foreground/[0.03] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground sm:px-2"
-                >
-                  <span className="w-6 shrink-0 font-mono text-xs tabular-nums text-foreground/45">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate font-medium text-foreground/90 group-hover/row:text-foreground">
-                    {course.name}
-                  </span>
-                  <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums text-foreground/50">
-                    <Clock aria-hidden="true" className="size-3.5" />
-                    {course.durationDone ?? 0}/{course.durationTotal ?? 0}h
-                  </span>
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-foreground/35 transition-transform group-hover/row:translate-x-0.5 group-hover/row:text-foreground"
-                  />
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <CourseSearchList courses={courses} slug={slug} />
         )}
       </div>
     </main>
