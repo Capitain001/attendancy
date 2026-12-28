@@ -1,5 +1,5 @@
 // src/components/teacher/students/StudentAttendanceSection.tsx
-import { ChevronLeft, TriangleAlert } from "lucide-react";
+import { ArrowLeft, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,34 +40,34 @@ export function StudentAttendanceSection({
     onBack: () => void;
 }) {
     return (
-        <section className="flex flex-col gap-5 px-4 pb-6 pt-2">
-            <header className="flex items-center justify-between">
+        <section className="flex flex-col gap-6 px-4 pt-2 pb-6">
+            <header className="flex items-center justify-between gap-4">
                 <button
                     type="button"
                     onClick={onBack}
                     aria-label="Retour"
-                    className="flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="inline-flex min-h-9 shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                    <ChevronLeft className="size-5" />
+                    <ArrowLeft aria-hidden="true" className="size-4" />
                 </button>
-                <h2 className="text-base font-semibold">Présence</h2>
+                <h2 className="text-lg font-semibold text-foreground">Présence</h2>
             </header>
 
             {isPending ? (
                 <div aria-busy="true" aria-label="Chargement" className="flex flex-col gap-3">
-                    <Skeleton className="h-16" />
-                    <Skeleton className="h-16" />
-                    <Skeleton className="h-32" />
+                    <Skeleton className="h-12 rounded-xs" />
+                    <Skeleton className="h-14 rounded-xs" />
+                    <Skeleton className="h-32 rounded-xs" />
                 </div>
             ) : error ? (
                 <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
-                    <p className="text-sm text-muted-foreground">{error}</p>
-                    <Button type="button" variant="outline" onClick={onRetry}>
+                    <p className="text-sm text-destructive">{error}</p>
+                    <Button type="button" variant="outline" className="rounded-xs" onClick={onRetry}>
                         Réessayer
                     </Button>
                 </div>
             ) : attendance.total === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">
+                <p className="border-t border-foreground/15 py-8 text-center text-sm text-foreground/50">
                     Aucune séance validée pour le moment.
                 </p>
             ) : (
@@ -78,41 +78,59 @@ export function StudentAttendanceSection({
 }
 
 function AttendanceContent({ attendance }: { attendance: Attendance }) {
-    const { rate, counts, isAbsentee, coursesWithConsecutiveAbsences, rateByCourse, sessions } =
+    const { rate, counts, total, isAbsentee, coursesWithConsecutiveAbsences, rateByCourse, sessions } =
         attendance;
+    const hasConsecutiveAbsences = coursesWithConsecutiveAbsences.length > 0;
+    const isSingleCourse = rateByCourse.length === 1;
 
     return (
         <>
-            <p className="text-center text-3xl font-semibold tabular-nums">{formatRate(rate)}</p>
+            <div className="space-y-4">
+                <div className="flex items-baseline justify-between">
+                    <span
+                        className={`text-3xl font-semibold tabular-nums ${isAbsentee ? "text-destructive" : "text-foreground"
+                            }`}
+                    >
+                        {formatRate(rate)}
+                    </span>
+                    <span className="font-mono text-xs tabular-nums text-foreground/50">
+                        {total} séance{total > 1 ? "s" : ""}
+                    </span>
+                </div>
 
-            {(isAbsentee || coursesWithConsecutiveAbsences.length > 0) && (
-                <ul className="flex flex-col gap-2 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
-                    {isAbsentee && <Alert>Taux de présence faible</Alert>}
-                    {coursesWithConsecutiveAbsences.map(({ courseId, courseName }) => (
-                        <Alert key={courseId}>
-                            {CONSECUTIVE_ABSENCES_THRESHOLD} absences d’affilée ou plus en {courseName}
-                        </Alert>
-                    ))}
-                </ul>
-            )}
+                <dl className="grid grid-cols-4 divide-x divide-foreground/15 border-y border-foreground/15 py-2.5 text-center">
+                    {COUNTERS.map(({ status, label }) => {
+                        const isAlert = status === "ABSENT" && hasConsecutiveAbsences;
+                        return (
+                            <div key={status} className="flex flex-col-reverse gap-0.5 px-1">
+                                <dt
+                                    className={`text-[11px] ${isAlert ? "text-destructive/80" : "text-foreground/50"
+                                        }`}
+                                >
+                                    {label}
+                                </dt>
+                                <dd
+                                    className={`font-mono text-base font-semibold tabular-nums ${isAlert ? "text-destructive" : "text-foreground/90"
+                                        }`}
+                                >
+                                    {counts[status] ?? 0}
+                                </dd>
+                            </div>
+                        );
+                    })}
+                </dl>
+            </div>
 
-            <dl className="grid grid-cols-4 gap-2 text-center">
-                {COUNTERS.map(({ status, label }) => (
-                    <div key={status} className="flex flex-col-reverse rounded-xl bg-muted py-2">
-                        <dt className="text-[11px] text-muted-foreground">{label}</dt>
-                        <dd className="text-lg font-semibold tabular-nums">{counts[status] ?? 0}</dd>
-                    </div>
-                ))}
-            </dl>
-
-            {rateByCourse.length > 1 && (
-                <div>
-                    <h3 className="mb-1 text-xs font-semibold text-muted-foreground">Par cours</h3>
-                    <ul className="divide-y divide-border/40 text-sm">
+            {!isSingleCourse && rateByCourse.length > 1 && (
+                <div className="space-y-2">
+                    <h3 className="text-xs font-medium text-foreground/50">Par cours</h3>
+                    <ul className="divide-y divide-foreground/15 border-t border-foreground/15 text-sm">
                         {rateByCourse.map((course) => (
-                            <li key={course.courseId} className="flex justify-between gap-4 py-2">
-                                <span className="truncate">{course.courseName}</span>
-                                <span className="shrink-0 font-medium tabular-nums">
+                            <li key={course.courseId} className="flex items-center justify-between gap-4 py-2.5">
+                                <span className="min-w-0 truncate text-foreground/90">
+                                    {course.courseName}
+                                </span>
+                                <span className="shrink-0 font-mono text-xs tabular-nums text-foreground/60">
                                     {formatRate(course.rate)}
                                 </span>
                             </li>
@@ -121,14 +139,18 @@ function AttendanceContent({ attendance }: { attendance: Attendance }) {
                 </div>
             )}
 
-            <div>
-                <h3 className="mb-1 text-xs font-semibold text-muted-foreground">Dernières séances</h3>
-                <ul className="divide-y divide-border/40 text-sm">
-                    {sessions.map(({ id, startTime, courseName, status, isJustified }) => (
-                        <li key={id} className="flex items-center justify-between gap-4 py-2">
+            <div className="space-y-2">
+                <h3 className="text-xs font-medium text-foreground/50">Dernières séances</h3>
+                <ul className="divide-y divide-foreground/15 border-t border-foreground/15 text-sm">
+                    {sessions.map(({ id, startTime, courseName, status }) => (
+                        <li key={id} className="flex items-center justify-between gap-4 py-2.5">
                             <div className="min-w-0">
-                                <p className="truncate font-medium">{courseName}</p>
-                                <p className="text-xs text-muted-foreground">
+                                {!isSingleCourse && (
+                                    <p className="truncate font-medium text-foreground/90">
+                                        {courseName}
+                                    </p>
+                                )}
+                                <p className={isSingleCourse ? "text-foreground/90" : "text-xs text-foreground/50"}>
                                     {new Date(startTime).toLocaleDateString("fr-FR", {
                                         weekday: "short",
                                         day: "numeric",
@@ -136,12 +158,9 @@ function AttendanceContent({ attendance }: { attendance: Attendance }) {
                                     })}
                                 </p>
                             </div>
-                            <div className="shrink-0 text-right">
-                                <p>{STATUS_LABELS[status]}</p>
-                                {isJustified && (
-                                    <p className="text-xs text-muted-foreground">Justifiée</p>
-                                )}
-                            </div>
+                            <span className="shrink-0 text-xs text-foreground/75">
+                                {STATUS_LABELS[status]}
+                            </span>
                         </li>
                     ))}
                 </ul>
@@ -152,8 +171,8 @@ function AttendanceContent({ attendance }: { attendance: Attendance }) {
 
 function Alert({ children }: { children: React.ReactNode }) {
     return (
-        <li className="flex items-center gap-2">
-            <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+        <li className="flex items-start gap-2">
+            <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span>{children}</span>
         </li>
     );

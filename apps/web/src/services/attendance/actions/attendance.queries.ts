@@ -141,7 +141,7 @@ export async function getTeacherStudentAttendanceAction(input: GetTeacherStudent
   try {
     // return { data: await getStudentTeacherAttendances({ ...parsed.output, orgId, teacherId }) };
     const coursesRes = await getTeacherCoursesAction({ classId: parsed.output.classId });
-    const courseIds = "data" in coursesRes ? coursesRes.data.map((c) => c.id) : [];
+    const courseIds = "error" in coursesRes ? [] : coursesRes.data.map((c) => c.id);
     return { data: mockGetStudentTeacherAttendances(courseIds) };
   } catch (error) {
     console.error("[getTeacherStudentAttendanceAction]", error);
