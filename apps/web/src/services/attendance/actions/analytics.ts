@@ -59,7 +59,7 @@ export async function getTeacherAttendanceOverviewAction() {
  
   try {
     const overview = await getTeacherAttendanceOverview(user.id, orgId)
-    return {data:mockGetTeacherAttendanceOverview()}
+    // return {data:mockGetTeacherAttendanceOverview()}
     return { data: overview }
   } catch (e) {
     return { error: e instanceof Error ? e.message : ERRORS.SERVER }

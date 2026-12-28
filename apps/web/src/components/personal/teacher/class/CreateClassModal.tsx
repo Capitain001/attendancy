@@ -15,7 +15,7 @@ const CLASS_TYPES = [
   {
     value: "COHORT",
     label: "Cohorte",
-    hint: "Une promotion d'élèves",
+    hint: "Une promotion d'étudiants (plusieurs cours)",
     title: "Nouvelle cohorte",
     peer: "peer/cohort",
     titleClass: "hidden peer-checked/cohort:block",
@@ -23,8 +23,8 @@ const CLASS_TYPES = [
   {
     value: "THEMATIC",
     label: "Thématique",
-    hint: "Un groupe autour d'une matière",
-    title: "Nouvelle classe thématique",
+    hint: "Un groupe hors maquette (atelier, rattrapage)",
+    title: "Nouveau groupe thématique",
     peer: "peer/thematic",
     titleClass: "hidden peer-checked/thematic:block",
   },
@@ -38,7 +38,8 @@ const CLASS_TYPES = [
 }[];
 
 // Préfixe distinct de tous les ids de popover (pas de collision d'id).
-const radioId = (modalId: string, value: ClassType) => `radio-${modalId}-${value.toLowerCase()}`;
+const radioId = (modalId: string, value: ClassType) =>
+  `radio-${modalId}-${value.toLowerCase()}`;
 
 // ═══ LOGIQUE (technique : ne pas toucher pour un changement visuel) ═════
 //
@@ -84,12 +85,12 @@ const modal =
   "m-0 h-dvh w-dvw max-h-none max-w-none overflow-y-auto border-0 bg-background p-0 text-foreground";
 
 const content =
-  "group/form mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-6 px-5 py-16";
+  "group/form mx-auto flex min-h-full w-full max-w-lg flex-col justify-center gap-6 px-5 py-16";
 
 const title = "text-2xl font-bold tracking-tight";
 
 const typeOption =
-  "grid cursor-pointer gap-0.5 rounded-md border border-foreground/25 p-3 transition-colors hover:border-primary/50 hover:bg-primary/5";
+  "grid cursor-pointer gap-1 rounded-md border border-foreground/25 p-4 transition-colors hover:border-primary/50 hover:bg-primary/5";
 
 const secondaryButton =
   "h-10 cursor-pointer rounded-md px-4 text-sm font-medium text-foreground/80 transition-colors hover:text-foreground";
@@ -116,9 +117,13 @@ function TypeStep({ modalId }: { modalId: string }) {
   return (
     <div className={`grid gap-6 ${showWhenUnchosen}`}>
       <h2 className={title}>Quel type de classe ?</h2>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         {CLASS_TYPES.map((option) => (
-          <label key={option.value} htmlFor={radioId(modalId, option.value)} className={typeOption}>
+          <label
+            key={option.value}
+            htmlFor={radioId(modalId, option.value)}
+            className={typeOption}
+          >
             <span className="text-sm font-medium">{option.label}</span>
             <span className="text-xs text-foreground/75">{option.hint}</span>
           </label>
@@ -132,15 +137,14 @@ function TypeStep({ modalId }: { modalId: string }) {
 // Type connu (raccourci) : « Annuler » ferme. Sinon : « Retour » ramène à la vue 1.
 function NameStep({ modalId, type }: { modalId: string; type?: ClassType }) {
   return (
-    <div className={`gap-12 ${showWhenChosen}`}>
+    <div className={`gap-8 ${showWhenChosen}`}>
       <label className="grid gap-1.5 text-xs font-medium text-foreground/80">
         Nom de la classe
         <input
           name="name"
           required
           maxLength={100}
-          autoFocus
-          placeholder="Ex. Terminale S1"
+          placeholder="Ex. L1 Informatique — Groupe A"
           className="h-11 w-full rounded-md border border-foreground/20 bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-foreground/50 focus:border-primary/50"
         />
       </label>
@@ -181,7 +185,7 @@ export function CreateClassTrigger() {
       <button
         type="button"
         popoverTarget={createClassModalId()}
-        className={"inline-flex h-10 w-full items-center justify-center gap-2 rounded-xs bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"}
+        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
       >
         <Plus aria-hidden="true" className="size-4" />
         Ajouter une classe
