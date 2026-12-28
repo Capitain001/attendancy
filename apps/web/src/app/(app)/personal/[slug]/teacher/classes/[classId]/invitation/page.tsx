@@ -1,8 +1,8 @@
 // src/app/(app)/personal/[slug]/teacher/classes/[classId]/invitation/page.tsx
-// apps/web/src/app/(app)/personal/[slug]/teacher/classes/[id]/invitation/page.tsx
 import { notFound } from "next/navigation";
 
-import { TClassInvitationScreen } from "@/components/users/list/TClassInvitationScreen";
+import { TClassRosterScreen } from "@/components/users/list/TClassRosterScreen";
+import { personal } from "@/modules/personal/paths";
 import { getClassAction } from "@/services/class";
 
 export default async function CourseInvitationPage({
@@ -17,10 +17,10 @@ export default async function CourseInvitationPage({
   if (!classData) notFound();
 
   return (
-    <TClassInvitationScreen
+    <TClassRosterScreen
       classId={classId}
       classLabel={classData.name}
-      slug={slug}
+      backHref={`${personal.classes(slug)}/${classId}`}
     />
   );
 }
