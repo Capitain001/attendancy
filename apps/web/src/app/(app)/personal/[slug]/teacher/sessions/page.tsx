@@ -34,6 +34,7 @@ export default async function PersonalTeacherSessionsPage({
       <header>
         <h1 className="text-lg font-semibold">Sessions passées</h1>
       </header>
+      <pre>{JSON.stringify(response.data.sessions, null, 2)}</pre>
       <TeacherPastSessionList
         sessions={response.data.sessions}
         basePath={base}

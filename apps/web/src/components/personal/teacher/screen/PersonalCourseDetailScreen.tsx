@@ -23,6 +23,8 @@ import { buildDraftEvent } from '@/components/planning/helpers/buildDraftEvent'
 import { PersonalPlanningDrawer } from '@/components/teacher/planning/ui/PersonalPlanningDrawer'
 import { TeacherPlanningEdit } from '@/components/teacher/planning/ui/TeacherPlanningEdit'
 import { ERRORS } from '@/config'
+import { PersonalCourseSessionView } from '@/components/personal/teacher/section/PersonalCourseSessionView'
+import { isScheduleEditable } from '@/services/planning/policy'
 import { PerfProfiler } from '@/components/tools/perf/PerfProfiler'
 import { toast } from '@/lib/toast/custom-toast'
 import type { GetCourseDetailDto } from '@/services/course'
@@ -168,6 +170,19 @@ export function PersonalCourseDetailScreen({
                 >
                     {view.kind === 'day' ? (
                         <PersonalCourseDayPicker scheduledDays={scheduledDays} onSelect={handlePickDay} />
+                    ) : view.event.id && !isScheduleEditable({
+                        status: view.event.meta.status ?? 'PENDING',
+                        isLocked: Boolean(view.event.meta.isLocked),
+                        start: view.event.start,
+                        end: view.event.end,
+                    }) ? (
+                        <PersonalCourseSessionView
+                            event={view.event}
+                            className={course.class.name}
+                            courseName={course.name}
+                            groupName={resources.groups.find((g) => g.id === view.event.meta.groupId)?.name}
+                            onClose={() => setIsDrawerOpen(false)}
+                        />
                     ) : (
                         // La classe est fixée (une seule entrée) : pas de sélecteur de classe.
                         <PerfProfiler id="planning:edit">

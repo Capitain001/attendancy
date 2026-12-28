@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Clock, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { input } from "@attendancy/ui/styles";
 
 import { personal } from "@/modules/personal/paths";
@@ -64,7 +64,7 @@ export function CourseSearchList({ courses, slug }: { courses: Course[]; slug: s
               </span> */}
             </h2>
 
-   <ul className="divide-y divide-foreground/15 border-t border-foreground/15">
+            <ul className="divide-y divide-foreground/15 border-t border-foreground/15">
               {group.courses.map((course, index) => (
                 <li key={course.id}>
                   <Link
@@ -77,8 +77,7 @@ export function CourseSearchList({ courses, slug }: { courses: Course[]; slug: s
                     <span className="min-w-0 flex-1 truncate font-medium text-foreground/90 group-hover/row:text-foreground">
                       {course.name}
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums text-foreground/50">
-                      <Clock aria-hidden="true" className="size-3.5" />
+                    <span className="shrink-0 font-mono text-xs tabular-nums text-foreground/50">
                       {course.durationDone ?? 0}/{course.durationTotal ?? 0}h
                     </span>
                   </Link>

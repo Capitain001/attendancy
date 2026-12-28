@@ -4,7 +4,7 @@ import * as v from 'valibot'
 import { startOfDay, endOfDay } from 'date-fns'
 import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
-import { getTeacherNextSchedule, getActiveSessions, getOrgDaySchedulesWithSession, getSessionReport , getTeacherPastSessions} from '../database'
+import { getTeacherNextSchedule, getActiveSessions, getOrgDaySchedulesWithSession, getSessionReport , getTeacherPastSessions, getSessionIdBySchedule} from '../database'
 import { getTeacherPastSessionsSchema } from '../validation'
 import type { GetTeacherPastSessionsInput } from '../validation'
 import { mockGetTeacherPastSessions } from '@/data/mocks/mock.session'
@@ -105,6 +105,20 @@ export async function getSessionReportAction(sessionId: string) {
     }
 
     return { data: report }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+  }
+}
+
+// Même rapport que getSessionReportAction (et mêmes droits), à partir de la séance planifiée.
+export async function getScheduleReportAction(scheduleId: string) {
+  const auth = await authAccess({ requiredRole: ['TEACHER', 'DIRECTION', 'ADMIN'] })
+  if (!auth.data) return { error: auth.error }
+
+  try {
+    const session = await getSessionIdBySchedule(scheduleId, auth.data.orgId)
+    if (!session) return { error: 'Aucune présence enregistrée pour cette séance' }
+    return getSessionReportAction(session.id)
   } catch (e) {
     return { error: e instanceof Error ? e.message : ERRORS.SERVER }
   }

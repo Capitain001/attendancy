@@ -373,3 +373,10 @@ export async function getSessionReport(sessionId: string, orgId: string) {
     })),
   }
 }
+
+export async function getSessionIdBySchedule(scheduleId: string, orgId: string) {
+  return prisma.session.findFirst({
+    where: { scheduleId, schedule: { orgId, deletedAt: null } },
+    select: { id: true },
+  })
+}
