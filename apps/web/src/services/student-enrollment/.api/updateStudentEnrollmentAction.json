@@ -1,7 +1,7 @@
 {
   "name": "updateStudentEnrollmentAction",
   "file": "src/services/student-enrollment/actions/student-enrollment.mutations.ts",
-  "sig": "(input: UpdateStudentEnrollmentInput) => Promise<{ error: string; data?: undefined; } | { data: { id: string; classId: string; }; error?: undefined; }>",
+  "sig": "(input: UpdateStudentEnrollmentInput) => Promise<{ error: string; data?: undefined; } | { data: unknown; error?: undefined; }>",
   "calls": [
     "updateStudentEnrollment"
   ],

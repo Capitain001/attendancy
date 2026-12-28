@@ -1,8 +1,10 @@
 {
   "name": "upsertGrades",
   "file": "src/services/evaluation/database/evaluation.mutations.ts",
-  "sig": "(evaluationId: string, orgId: string, grades: GradeEntryOutput[]) => Promise<{ id: string; status: GradeStatus; enrollmentId: string; score: number | null; }[]>",
-  "composes": [],
+  "sig": "(evaluationId: string, orgId: string, grades: GradeEntryOutput[]) => Promise<any>",
+  "composes": [
+    "countOrgEnrollments"
+  ],
   "rules": [],
   "why_ref": ""
 }

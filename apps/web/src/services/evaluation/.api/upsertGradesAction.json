@@ -1,8 +1,9 @@
 {
   "name": "upsertGradesAction",
   "file": "src/services/evaluation/actions/evaluation.mutations.ts",
-  "sig": "(input: UpsertGradesInput) => Promise<{ error: string; data?: undefined; } | { data: { id: string; status: GradeStatus; enrollmentId: string; score: number | null; }[]; error?: undefined; }>",
+  "sig": "(input: UpsertGradesInput) => Promise<{ error: string; data?: undefined; } | { data: any; error?: undefined; }>",
   "calls": [
+    "getEvaluation",
     "upsertGrades"
   ],
   "auth": {},

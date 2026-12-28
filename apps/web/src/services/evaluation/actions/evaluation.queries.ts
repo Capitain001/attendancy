@@ -1,13 +1,20 @@
 // src/services/evaluation/actions/evaluation.queries.ts
 "use server";
 
+import * as v from "valibot";
 import { authEvaluationAccess, canAccessCourse } from "../access";
+import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
 import {
   getCourseEvaluations,
   getEvaluationDetail,
   getEvaluation,
+  getTeacherStudentEvaluations,
 } from "../database";
+import {
+  getTeacherStudentEvaluationsSchema,
+  type GetTeacherStudentEvaluationsInput,
+} from "../validation";
 
 const FORBIDDEN = "Vous n'avez pas accès à ce cours.";
 
@@ -54,6 +61,26 @@ export async function getEvaluationAction(evaluationId: string) {
     }
     return { data: evaluation };
   } catch (error) {
+    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+  }
+}
+
+/** Évaluations et notes d'un étudiant, limitées aux cours de l'enseignant courant. */
+export async function getTeacherStudentEvaluationsAction(input: GetTeacherStudentEvaluationsInput) {
+  const auth = await authAccess({ requiredRole: "TEACHER" });
+  if (!auth.data) return { error: auth.error };
+  const { orgId, user } = auth.data;
+
+  const teacherId = user.organization?.teacherId;
+  if (!teacherId) return { error: "Profil enseignant introuvable." };
+
+  const parsed = v.safeParse(getTeacherStudentEvaluationsSchema, input);
+  if (!parsed.success) return { error: parsed.issues[0]?.message ?? "Données invalides" };
+
+  try {
+    return { data: await getTeacherStudentEvaluations({ ...parsed.output, orgId, teacherId }) };
+  } catch (error) {
+    console.error("[getTeacherStudentEvaluationsAction]", error);
     return { error: error instanceof Error ? error.message : ERRORS.SERVER };
   }
 }

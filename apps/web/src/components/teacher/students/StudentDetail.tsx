@@ -5,10 +5,13 @@ import { useMemo, useState } from "react";
 
 import type { getStudentsEnrollmentsAction } from "@/services/student-enrollment";
 import { useTeacherStudentAttendance } from "@/hooks/data/attendances/use-teacher-student-attendance";
+import { useTeacherStudentEvaluations } from "@/hooks/data/evaluation/use-teacher-student-evaluations";
 import { useTeacherClassCourses } from "@/hooks/data/courses/use-teacher-class-courses";
 import { useLocalStorage } from "@/hooks/utils/use-local-storage";
 import { buildTeacherStudentAttendance } from "@/services/attendance/utils";
+import { buildTeacherStudentEvaluations } from "@/services/evaluation/utils";
 import { StudentAttendanceSection } from "./StudentAttendanceSection";
+import { StudentEvaluationsSection } from "./StudentEvaluationsSection";
 import { StudentContactView } from "./StudentContactView";
 import { StudentNoteEditor } from "./StudentNoteEditor";
 import { StudentNotesSection, type StudentNote } from "./StudentNotesSection";
@@ -27,7 +30,7 @@ export type StudentEnrollment = Pick<
 >;
 
 type View =
-    | { name: "contact" | "attendance" | "notes" }
+    | { name: "contact" | "attendance" | "evaluations" | "notes" }
     /** `note: null` = nouvelle note. */
     | { name: "editor"; note: StudentNote | null };
 
@@ -59,6 +62,14 @@ export function StudentDetail({
     const attendance = useMemo(
         () => buildTeacherStudentAttendance(studentAttendance.rows, selectedCourseId),
         [studentAttendance.rows, selectedCourseId],
+    );
+
+    const studentEvaluations = useTeacherStudentEvaluations(enrollment.id, classId, {
+        enabled: Boolean(selectedCourseId),
+    });
+    const evaluationSummary = useMemo(
+        () => buildTeacherStudentEvaluations(studentEvaluations.rows, selectedCourseId),
+        [studentEvaluations.rows, selectedCourseId],
     );
 
     const openNote = (note: StudentNote | null) => {
@@ -115,10 +126,23 @@ export function StudentDetail({
                     isAttendancePending={studentAttendance.isPending}
                     attendanceError={studentAttendance.error}
                     onOpenAttendance={() => setView({ name: "attendance" })}
+                    evaluationAverage={evaluationSummary.average}
+                    isAverageBelowPassing={evaluationSummary.isBelow}
+                    isEvaluationsPending={studentEvaluations.isPending}
+                    evaluationsError={studentEvaluations.error}
+                    onOpenEvaluations={() => setView({ name: "evaluations" })}
                     lastNoteDate={studentNotes.notes[0]?.createdAt ?? null}
                     isNotesPending={studentNotes.isPending}
                     notesError={studentNotes.error}
                     onOpenNotes={() => setView({ name: "notes" })}
+                />
+            ) : view.name === "evaluations" ? (
+                <StudentEvaluationsSection
+                    summary={evaluationSummary}
+                    isPending={studentEvaluations.isPending}
+                    error={studentEvaluations.error}
+                    onRetry={() => void studentEvaluations.refetch()}
+                    onBack={() => setView({ name: "contact" })}
                 />
             ) : (
                 <StudentAttendanceSection

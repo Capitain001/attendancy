@@ -10,6 +10,9 @@ export const CACHE_KEYS = {
     BY_SCHEDULE: subKey("attendances", "by-schedule"),
     TEACHER_STUDENT: subKey("attendances", "teacher-student"),
   },
+  EVALUATIONS: {
+    TEACHER_STUDENT: subKey("evaluations", "teacher-student"),
+  },
   NOTES: {
     BY_STUDENT: subKey("notes", "by-student"),
   },

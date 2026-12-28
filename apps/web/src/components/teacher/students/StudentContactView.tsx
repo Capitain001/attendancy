@@ -6,6 +6,7 @@ import { getStudentName } from "@/components/personal/teacher/utils";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatAverage } from "@/services/evaluation/utils";
 import { formatNoteDate } from "./note-date";
 import type { StudentEnrollment } from "./StudentDetail";
 
@@ -22,6 +23,11 @@ export function StudentContactView({
     isAttendancePending,
     attendanceError,
     onOpenAttendance,
+    evaluationAverage,
+    isAverageBelowPassing,
+    isEvaluationsPending,
+    evaluationsError,
+    onOpenEvaluations,
     lastNoteDate,
     isNotesPending,
     notesError,
@@ -40,6 +46,12 @@ export function StudentContactView({
     isAttendancePending: boolean;
     attendanceError: string | null;
     onOpenAttendance: () => void;
+    /** null = aucune note comptée. */
+    evaluationAverage: number | null;
+    isAverageBelowPassing: boolean;
+    isEvaluationsPending: boolean;
+    evaluationsError: string | null;
+    onOpenEvaluations: () => void;
     lastNoteDate: Date | null;
     isNotesPending: boolean;
     notesError: string | null;
@@ -146,6 +158,30 @@ export function StudentContactView({
                                         className={`font-medium tabular-nums ${hasAttendanceAlert ? "text-destructive" : ""}`}
                                     >
                                         {attendanceRate} %
+                                    </span>
+                                )}
+                                <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={onOpenEvaluations}
+                            className="flex w-full items-center justify-between gap-4 py-3 text-left transition-opacity hover:opacity-75"
+                        >
+                            <span className="text-muted-foreground">Évaluations</span>
+                            <span className="flex items-center gap-1.5">
+                                {isEvaluationsPending ? (
+                                    <Skeleton aria-label="Chargement des évaluations" className="h-4 w-14" />
+                                ) : evaluationsError ? (
+                                    <span className="text-muted-foreground">Indisponible</span>
+                                ) : evaluationAverage === null ? (
+                                    <span className="text-muted-foreground">Aucune note</span>
+                                ) : (
+                                    <span
+                                        className={`font-medium tabular-nums ${isAverageBelowPassing ? "text-destructive" : ""}`}
+                                    >
+                                        {formatAverage(evaluationAverage)}
                                     </span>
                                 )}
                                 <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />

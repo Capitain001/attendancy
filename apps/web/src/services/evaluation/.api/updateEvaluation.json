@@ -1,7 +1,7 @@
 {
   "name": "updateEvaluation",
   "file": "src/services/evaluation/database/evaluation.mutations.ts",
-  "sig": "(evaluationId: string, orgId: string, data: UpdateEvaluationDataOutput) => Promise<{ id: string; courseId: string; title: string; }>",
+  "sig": "(evaluationId: string, orgId: string, data: UpdateEvaluationDataOutput) => Promise<unknown>",
   "composes": [],
   "rules": [],
   "why_ref": ""

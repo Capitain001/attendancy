@@ -2,6 +2,7 @@
 import { cacheTag, cacheLife } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { CACHE } from "@/cache/server/key";
+import type { GetTeacherStudentEvaluationsOutput } from "../validation";
 
 export async function getCourseEvaluations(courseId: string, orgId: string) {
   "use cache";
@@ -130,6 +131,39 @@ export async function getEvaluation(evaluationId: string, orgId: string) {
       datedAt: true,
       createdAt: true,
       updatedAt: true,
+    },
+  });
+}
+
+/**
+ * Évaluations des cours de l'enseignant dans une classe, avec la seule note de
+ * cette inscription (0 ou 1 par évaluation).
+ * Sans "use cache" : l'affectation au cours filtre la lecture et son retrait
+ * n'invalide pas les tags EVALUATION.
+ */
+export async function getTeacherStudentEvaluations(
+  params: GetTeacherStudentEvaluationsOutput & { orgId: string; teacherId: string },
+) {
+  const { enrollmentId, classId, orgId, teacherId } = params;
+
+  return prisma.evaluation.findMany({
+    where: {
+      orgId,
+      course: { orgId, classId, deletedAt: null, teachers: { some: { teacherId } } },
+    },
+    orderBy: { datedAt: "desc" },
+    select: {
+      id: true,
+      courseId: true,
+      type: true,
+      title: true,
+      coefficient: true,
+      maxScore: true,
+      datedAt: true,
+      grades: {
+        where: { enrollmentId },
+        select: { status: true, score: true, comment: true },
+      },
     },
   });
 }

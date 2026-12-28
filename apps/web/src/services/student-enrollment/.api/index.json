@@ -2,9 +2,14 @@
   "service": "student-enrollment",
   "path": "src/services/student-enrollment/",
   "claude_md": "./CLAUDE.md",
-  "derived_at": "4da135c",
+  "derived_at": "0594700c",
   "utils_dir": null,
   "fns": {
+    "createStudentEnrollmentRaw": {
+      "f": ".api/createStudentEnrollmentRaw.json",
+      "layer": "db",
+      "kind": "mutation"
+    },
     "createStudentEnrollment": {
       "f": ".api/createStudentEnrollment.json",
       "layer": "db",
@@ -47,6 +52,11 @@
     },
     "searchStudentsForEnrollment": {
       "f": ".api/searchStudentsForEnrollment.json",
+      "layer": "db",
+      "kind": "query"
+    },
+    "countOrgEnrollments": {
+      "f": ".api/countOrgEnrollments.json",
       "layer": "db",
       "kind": "query"
     },
@@ -97,6 +107,11 @@
     }
   },
   "edges": {
+    "createStudentEnrollmentRaw": [
+      "createStudentEnrollment",
+      "transferStudentEnrollment",
+      "enrollStudentsInClass"
+    ],
     "createStudentEnrollment": [
       "createStudentEnrollmentAction"
     ],
@@ -124,6 +139,7 @@
     "searchStudentsForEnrollment": [
       "searchStudentsForEnrollmentAction"
     ],
+    "countOrgEnrollments": [],
     "createStudentEnrollmentAction": [],
     "removeStudentEnrollmentAction": [],
     "updateStudentEnrollmentAction": [],

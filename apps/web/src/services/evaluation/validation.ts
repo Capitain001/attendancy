@@ -51,3 +51,11 @@ export const upsertGradesSchema = validateWithId("evaluationId", upsertGradesDat
 
 export type UpsertGradesInput = InferInput<typeof upsertGradesSchema>;
 export type UpsertGradesOutput = InferOutput<typeof upsertGradesSchema>;
+
+export const getTeacherStudentEvaluationsSchema = v.object({
+  enrollmentId: v.pipe(v.string(), v.uuid("Inscription invalide")),
+  classId: v.pipe(v.string(), v.uuid("Classe invalide")),
+});
+
+export type GetTeacherStudentEvaluationsInput = InferInput<typeof getTeacherStudentEvaluationsSchema>;
+export type GetTeacherStudentEvaluationsOutput = InferOutput<typeof getTeacherStudentEvaluationsSchema>;

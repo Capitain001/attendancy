@@ -1,7 +1,7 @@
 {
   "name": "getCourseEvaluations",
   "file": "src/services/evaluation/database/evaluation.queries.ts",
-  "sig": "(courseId: string, orgId: string) => Promise<{ id: string; _count: { grades: number; }; type: EvaluationType; courseId: string; createdAt: Date; grades: { id: string; status: GradeStatus; score: number | null; }[]; title: string; coefficient: number; maxScore: number; datedAt: Date; }[]>",
+  "sig": "(courseId: string, orgId: string) => Promise<any>",
   "composes": [],
   "rules": [],
   "why_ref": ""

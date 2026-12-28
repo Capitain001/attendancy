@@ -9,11 +9,12 @@ Gestion des évaluations de cours (`Evaluation`) et de la saisie des notes (`Gra
 Régime de suppression : **hard delete** (`delete*`). Cascade sur les notes lors de la suppression d'une évaluation.
 
 ## Fichiers
-- `database/evaluation.queries.ts` — lectures Prisma (`"use cache"`) : `getCourseEvaluations`, `getEvaluationDetail`, `getEvaluation`
+- `database/evaluation.queries.ts` — lectures Prisma (`"use cache"`) : `getCourseEvaluations`, `getEvaluationDetail`, `getEvaluation` ; `getTeacherStudentEvaluations` (sans cache)
 - `database/evaluation.mutations.ts` — écritures Prisma (`tryConstraint` + `invalidateEvent`) : `createEvaluation`, `updateEvaluation`, `deleteEvaluation`, `upsertGrades`
 - `cache.ts` — graphe d'invalidation (`EVALUATION_GRAPH`)
 - `validation.ts` — schémas Valibot (`createEvaluationSchema`, `updateEvaluationSchema`, `upsertGradesSchema`)
-- `actions/evaluation.queries.ts` — queries exposées au frontend (`getCourseEvaluationsAction`, `getEvaluationDetailAction`, `getEvaluationAction`)
+- `actions/evaluation.queries.ts` — queries exposées au frontend (`getCourseEvaluationsAction`, `getEvaluationDetailAction`, `getEvaluationAction`, `getTeacherStudentEvaluationsAction`)
+- `utils.ts` — calcul et mise en forme purs du suivi d'un étudiant (fiche enseignant)
 - `actions/evaluation.mutations.ts` — mutations `"use server"` (`createEvaluationAction`, `updateEvaluationAction`, `deleteEvaluationAction`, `upsertGradesAction`)
 - `constants.ts`, `types.ts`, `generated.types.ts` — enums + DTOs inférés
 
