@@ -11,23 +11,24 @@ Règles métier
 Seules tes séances avec l'étudiant, dans la classe et l'organisation courantes, sont prises en compte. L'enseignant est déduit du token.
 Seules les séances clôturées et validées comptent (completedScheduleWhere).
 Le taux suit computeAttendanceRate : un retard compte comme présent, une absence excusée reste au dénominateur.
-Une séance est justifiée s'il existe une justification approuvée de l'étudiant, avec ou sans motif (take: 1 côté requête).
+Une absence justifiée porte le statut EXCUSED : aucune lecture des justifications.
 Deux signaux sont conservés : isAbsenteeism (moins de 75 % sur au moins 4 séances) et 3 absences consécutives par cours. Un autre statut, dont « excusé », interrompt la série.
 
 Contenu et affichage
 Accueil (Contact) : le taux s'affiche à côté de « Présence ».
 En-tête de section : chevron de retour et nom de la section, en justify-between.
-Sélecteur de cours : sur l'accueil, visible à partir de 2 cours. (La présélection à l'ouverture depuis un cours sera ajoutée quand un écran de cours ouvrira StudentDetail.)
-Section : taux et alertes, compteurs (présences, retards, absences, excusées), détail par cours s'il y en a plusieurs, puis dernières séances (date, cours, statut, justifiée ou non).
+Sélecteur de cours : sur l'accueil, visible à partir de 2 cours. Un cours est toujours sélectionné : le dernier choisi dans la classe (localStorage), sinon le premier. Pas d'option « Tous les cours ».
+Sans cours : aucune section accessible (Présence) ; message « Aucun cours dans cette classe ».
+Section : taux et nombre de séances, compteurs (présences, retards, absences, excusées), puis dernières séances (date, statut). Les alertes sont signalées en rouge.
 États : chargement, erreur (avec Réessayer), aucune séance.
 
 Données
-Une seule lecture DB légère (getStudentTeacherAttendances) charge les présences validées de l'étudiant pour cet enseignant dans cette classe (volume borné : 1 étudiant × 1 enseignant × 1 classe), triées de la plus récente à la plus ancienne, avec justification approuvée (take: 1). Le calcul pur (buildTeacherStudentAttendance) en déduit compteurs, taux, 3 absences consécutives par cours et dernières séances.
-Les dernières séances affichées sont limitées à RECENT_SESSIONS_LIMIT (6) sur la vue active (tous les cours confondus ou cours sélectionné).
+Une seule lecture DB légère (getStudentTeacherAttendances) charge les présences validées de l'étudiant pour cet enseignant dans cette classe (volume borné : 1 étudiant × 1 enseignant × 1 classe), triées de la plus récente à la plus ancienne. Le calcul pur (buildTeacherStudentAttendance) en déduit compteurs, taux, 3 absences consécutives (hasConsecutiveAbsences) et dernières séances.
+Les dernières séances affichées sont limitées à RECENT_SESSIONS_LIMIT (6) sur la vue active (cours sélectionné).
 La liste des cours vient des cours de l'enseignant, pas des séances, via l'action existante getTeacherCoursesAction({ teacherId?, classId? }) (aucune nouvelle action getTeacherClassCoursesAction). Si teacherId est omis, il est déduit du token (rôle TEACHER) ; s'il diffère du token, rôle DIRECTION ou ADMIN requis.
 getTeacherCourses filtre directement sur course.classId et pose aussi le tag cache CACHE.COURSE(orgId, classId) (ou CACHE.COURSE(orgId)) pour rester synchronisé avec COURSE_TEACHER_GRAPH.
 Tous les cours sont chargés ensemble : changer de cours ne relance rien.
-« Tous les cours » additionne les compteurs, puis calcule le taux sur ce total.
+Compteurs, taux et alertes portent sur le cours sélectionné uniquement.
 
 Types et hooks
 Le DTO est généré automatiquement dans services/attendance/generated.types.ts via generate:types:svc -- attendance (GetStudentTeacherAttendancesDto), sans typage manuel.

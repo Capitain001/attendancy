@@ -9,33 +9,35 @@ const row = (
 ): TeacherStudentAttendanceRowDto => ({
   id: String(id),
   status,
-  schedule: { courseId, startTime: new Date(2026, 0, 30 - id), justifications: [] },
+  schedule: { courseId, startTime: new Date(2026, 0, 30 - id) },
 });
 
 describe("buildTeacherStudentAttendance", () => {
-  const courses = [
-    { id: "maths", name: "Maths" },
-    { id: "info", name: "Info" },
-  ];
   const rows = [
     row(1, "info", "ABSENT"),
     row(2, "maths", "PRESENT"),
     row(3, "info", "ABSENT"),
     row(4, "info", "ABSENT"),
     row(5, "info", "PRESENT"),
-    row(6, "autre", "ABSENT"),
   ];
 
-  it("sums the teacher's courses only and flags consecutive absences per course", () => {
-    const result = buildTeacherStudentAttendance(rows, courses, null);
-    expect(result.total).toBe(5);
-    expect(result.rate).toBe(40);
-    expect(result.coursesWithConsecutiveAbsences).toEqual([{ courseId: "info", courseName: "Info" }]);
+  it("counts the selected course only and flags its consecutive absences", () => {
+    const result = buildTeacherStudentAttendance(rows, "info");
+    expect(result.total).toBe(4);
+    expect(result.rate).toBe(25);
+    expect(result.hasConsecutiveAbsences).toBe(true);
   });
 
-  it("restricts everything to the selected course", () => {
-    const result = buildTeacherStudentAttendance(rows, courses, "maths");
+  it("ignores the other courses", () => {
+    const result = buildTeacherStudentAttendance(rows, "maths");
     expect(result.rate).toBe(100);
     expect(result.sessions.map((s) => s.id)).toEqual(["2"]);
+    expect(result.hasConsecutiveAbsences).toBe(false);
+  });
+
+  it("counts nothing without a course", () => {
+    const result = buildTeacherStudentAttendance(rows, null);
+    expect(result.total).toBe(0);
+    expect(result.sessions).toEqual([]);
   });
 });

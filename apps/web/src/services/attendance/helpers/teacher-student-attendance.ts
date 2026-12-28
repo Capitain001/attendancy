@@ -18,23 +18,13 @@ function countByStatus(rows: readonly TeacherStudentAttendanceRowDto[]) {
 
 /**
  * @param rows triées de la plus récente à la plus ancienne
- * @param courses cours de l'enseignant dans la classe : seuls ceux-là sont comptés
- * @param selectedCourseId null = tous les cours
+ * @param selectedCourseId cours affiché ; null = aucun cours, rien n'est compté
  */
 export function buildTeacherStudentAttendance(
   rows: readonly TeacherStudentAttendanceRowDto[],
-  courses: readonly { id: string; name: string }[],
   selectedCourseId: string | null,
 ) {
-  const byCourse = courses
-    .filter(({ id }) => !selectedCourseId || id === selectedCourseId)
-    .map(({ id, name }) => ({
-      courseId: id,
-      courseName: name,
-      rows: rows.filter(({ schedule }) => schedule.courseId === id),
-    }));
-  const names = new Map(byCourse.map(({ courseId, courseName }) => [courseId, courseName]));
-  const selected = rows.filter(({ schedule }) => names.has(schedule.courseId));
+  const selected = rows.filter(({ schedule }) => schedule.courseId === selectedCourseId);
 
   const counts = countByStatus(selected);
   const { rate, total } = computeAttendanceRate(counts);
@@ -44,24 +34,12 @@ export function buildTeacherStudentAttendance(
     rate,
     total,
     isAbsentee: isAbsenteeism({ rate, denominator: total }),
-    coursesWithConsecutiveAbsences: byCourse
-      .filter(
-        (course) =>
-          countTrailingAbsences(course.rows.map((row) => row.status)) >=
-          CONSECUTIVE_ABSENCES_THRESHOLD,
-      )
-      .map(({ courseId, courseName }) => ({ courseId, courseName })),
-    rateByCourse: byCourse.map(({ courseId, courseName, rows }) => ({
-      courseId,
-      courseName,
-      rate: computeAttendanceRate(countByStatus(rows)).rate,
-    })),
+    hasConsecutiveAbsences:
+      countTrailingAbsences(selected.map((row) => row.status)) >= CONSECUTIVE_ABSENCES_THRESHOLD,
     sessions: selected.slice(0, RECENT_SESSIONS_LIMIT).map(({ id, status, schedule }) => ({
       id,
       status,
-      courseName: names.get(schedule.courseId) ?? "",
       startTime: schedule.startTime,
-      isJustified: schedule.justifications.length > 0,
     })),
   };
 }

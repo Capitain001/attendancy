@@ -1,11 +1,10 @@
 // src/components/teacher/students/StudentAttendanceSection.tsx
-import { ArrowLeft, TriangleAlert } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AttendanceStatus } from "@/generated/prisma/browser";
 import type { buildTeacherStudentAttendance } from "@/services/attendance/helpers/teacher-student-attendance";
-import { CONSECUTIVE_ABSENCES_THRESHOLD } from "@/services/attendance/policy";
 
 type Attendance = ReturnType<typeof buildTeacherStudentAttendance>;
 
@@ -78,10 +77,8 @@ export function StudentAttendanceSection({
 }
 
 function AttendanceContent({ attendance }: { attendance: Attendance }) {
-    const { rate, counts, total, isAbsentee, coursesWithConsecutiveAbsences, rateByCourse, sessions } =
+    const { rate, counts, total, isAbsentee, hasConsecutiveAbsences, sessions } =
         attendance;
-    const hasConsecutiveAbsences = coursesWithConsecutiveAbsences.length > 0;
-    const isSingleCourse = rateByCourse.length === 1;
 
     return (
         <>
@@ -121,43 +118,18 @@ function AttendanceContent({ attendance }: { attendance: Attendance }) {
                 </dl>
             </div>
 
-            {!isSingleCourse && rateByCourse.length > 1 && (
-                <div className="space-y-2">
-                    <h3 className="text-xs font-medium text-foreground/50">Par cours</h3>
-                    <ul className="divide-y divide-foreground/15 border-t border-foreground/15 text-sm">
-                        {rateByCourse.map((course) => (
-                            <li key={course.courseId} className="flex items-center justify-between gap-4 py-2.5">
-                                <span className="min-w-0 truncate text-foreground/90">
-                                    {course.courseName}
-                                </span>
-                                <span className="shrink-0 font-mono text-xs tabular-nums text-foreground/60">
-                                    {formatRate(course.rate)}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
-
             <div className="space-y-2">
                 <h3 className="text-xs font-medium text-foreground/50">Dernières séances</h3>
                 <ul className="divide-y divide-foreground/15 border-t border-foreground/15 text-sm">
-                    {sessions.map(({ id, startTime, courseName, status }) => (
+                    {sessions.map(({ id, startTime, status }) => (
                         <li key={id} className="flex items-center justify-between gap-4 py-2.5">
-                            <div className="min-w-0">
-                                {!isSingleCourse && (
-                                    <p className="truncate font-medium text-foreground/90">
-                                        {courseName}
-                                    </p>
-                                )}
-                                <p className={isSingleCourse ? "text-foreground/90" : "text-xs text-foreground/50"}>
-                                    {new Date(startTime).toLocaleDateString("fr-FR", {
-                                        weekday: "short",
-                                        day: "numeric",
-                                        month: "short",
-                                    })}
-                                </p>
-                            </div>
+                            <p className="text-foreground/90">
+                                {new Date(startTime).toLocaleDateString("fr-FR", {
+                                    weekday: "short",
+                                    day: "numeric",
+                                    month: "short",
+                                })}
+                            </p>
                             <span className="shrink-0 text-xs text-foreground/75">
                                 {STATUS_LABELS[status]}
                             </span>
@@ -166,14 +138,5 @@ function AttendanceContent({ attendance }: { attendance: Attendance }) {
                 </ul>
             </div>
         </>
-    );
-}
-
-function Alert({ children }: { children: React.ReactNode }) {
-    return (
-        <li className="flex items-start gap-2">
-            <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-            <span>{children}</span>
-        </li>
     );
 }

@@ -2,7 +2,7 @@
   "service": "attendance",
   "path": "src/services/attendance/",
   "claude_md": "./CLAUDE.md",
-  "derived_at": "55050066",
+  "derived_at": "09c79a23",
   "utils_dir": null,
   "fns": {
     "getOrgTodayAbsences": {
@@ -221,9 +221,7 @@
     "getScheduleClosingRoster": [
       "getScheduleClosingRosterAction"
     ],
-    "getStudentTeacherAttendances": [
-      "getTeacherStudentAttendanceAction"
-    ],
+    "getStudentTeacherAttendances": [],
     "getClassAttendanceRatesAction": [],
     "getOrgTodayAbsencesAction": [],
     "getTeacherAttendanceOverviewAction": [],
@@ -241,9 +239,13 @@
     "getTeacherAttendanceFicheAction": [],
     "validateSessionToken": [
       "recordAttendanceAction"
+    ],
+    "getTeacherCoursesAction": [
+      "getTeacherStudentAttendanceAction"
     ]
   },
   "deps": {
-    "validateSessionToken": "session"
+    "validateSessionToken": "session",
+    "getTeacherCoursesAction": "course-teacher"
   }
 }

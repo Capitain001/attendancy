@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { getStudentsEnrollmentsAction } from "@/services/student-enrollment";
 import { useTeacherStudentAttendance } from "@/hooks/data/attendances/use-teacher-student-attendance";
 import { useTeacherClassCourses } from "@/hooks/data/courses/use-teacher-class-courses";
+import { useLocalStorage } from "@/hooks/utils/use-local-storage";
 import { buildTeacherStudentAttendance } from "@/services/attendance/helpers/teacher-student-attendance";
 import { StudentAttendanceSection } from "./StudentAttendanceSection";
 import { StudentContactView } from "./StudentContactView";
@@ -30,35 +31,42 @@ export function StudentDetail({
     classId: string;
 }) {
     const [view, setView] = useState<"contact" | "attendance">("contact");
-    const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+    const [storedCourseId, setStoredCourseId] = useLocalStorage<string | null>(
+        `attendancy-teacher-student-course:${classId}`,
+        null,
+    );
     const teacherCourses = useTeacherClassCourses(classId);
+    // Cours mémorisé s'il existe toujours, sinon le premier. null = aucun cours.
+    const selectedCourseId =
+        teacherCourses.courses.find(({ id }) => id === storedCourseId)?.id ??
+        teacherCourses.courses[0]?.id ??
+        null;
     const studentAttendance = useTeacherStudentAttendance(enrollment.student.id, classId);
     const attendance = buildTeacherStudentAttendance(
         studentAttendance.rows,
-        teacherCourses.courses,
         selectedCourseId,
     );
 
     return (
         <div className="flex h-full flex-col overflow-y-auto">
-            {view === "contact" ? (
+            {view === "contact" || !selectedCourseId ? (
                 <StudentContactView
                     enrollment={enrollment}
                     courses={teacherCourses.courses}
                     selectedCourseId={selectedCourseId}
-                    onSelectCourse={setSelectedCourseId}
+                    onSelectCourse={setStoredCourseId}
+                    isCoursesPending={teacherCourses.isPending}
+                    coursesError={teacherCourses.error}
+                    onRetryCourses={() => void teacherCourses.refetch()}
                     attendanceRate={attendance.rate}
                     onOpenAttendance={() => setView("attendance")}
                 />
             ) : (
                 <StudentAttendanceSection
                     attendance={attendance}
-                    isPending={teacherCourses.isPending || studentAttendance.isPending}
-                    error={teacherCourses.error ?? studentAttendance.error}
-                    onRetry={() => {
-                        void teacherCourses.refetch();
-                        void studentAttendance.refetch();
-                    }}
+                    isPending={studentAttendance.isPending}
+                    error={studentAttendance.error}
+                    onRetry={() => void studentAttendance.refetch()}
                     onBack={() => setView("contact")}
                 />
             )}

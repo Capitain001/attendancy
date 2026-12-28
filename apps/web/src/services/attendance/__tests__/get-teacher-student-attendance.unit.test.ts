@@ -90,7 +90,7 @@ describe("getTeacherStudentAttendanceAction & getStudentTeacherAttendances", () 
     expect(attendanceFindManyMock).not.toHaveBeenCalled();
   });
 
-  it("exclut les séances non validées (completedScheduleWhere) et limite justifications à take: 1", async () => {
+  it("exclut les séances non validées (completedScheduleWhere)", async () => {
     await getStudentTeacherAttendances({
       studentId: STUDENT_ID,
       classId: CLASS_ID,
@@ -116,11 +116,6 @@ describe("getTeacherStudentAttendanceAction & getStudentTeacherAttendances", () 
           select: {
             courseId: true,
             startTime: true,
-            justifications: {
-              where: { studentId: STUDENT_ID, status: "APPROVED" },
-              select: { id: true },
-              take: 1,
-            },
           },
         },
       },

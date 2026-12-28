@@ -228,7 +228,6 @@ function makeStudentSession(
   courseId: string,
   daysAgo: number,
   status: StatusValue,
-  justified = false,
 ): StudentTeacherRow {
   const startTime = new Date();
   startTime.setDate(startTime.getDate() - daysAgo);
@@ -239,7 +238,6 @@ function makeStudentSession(
     schedule: {
       courseId,
       startTime,
-      justifications: justified ? [{ id: `just-${id}` }] : [],
     },
   };
 }
@@ -247,8 +245,8 @@ function makeStudentSession(
 /**
  * Mock UI pour `getTeacherStudentAttendanceAction`.
  * Utilise les `courseIds` réels de l'enseignant dans la classe pour que
- * `buildTeacherStudentAttendance` affiche taux, alertes, compteurs, détail par
- * cours et dernières séances (dont une absence justifiée).
+ * `buildTeacherStudentAttendance` affiche taux, alertes, compteurs, et dernières
+ * séances (dont une absence excusée).
  */
 export function mockGetStudentTeacherAttendances(
   courseIds: readonly string[],
@@ -261,7 +259,7 @@ export function mockGetStudentTeacherAttendances(
       makeStudentSession("mock-st-1", c0, 1, AttendanceStatus.ABSENT),
       makeStudentSession("mock-st-2", c0, 3, AttendanceStatus.ABSENT),
       makeStudentSession("mock-st-3", c0, 6, AttendanceStatus.ABSENT),
-      makeStudentSession("mock-st-4", c0, 9, AttendanceStatus.EXCUSED, true),
+      makeStudentSession("mock-st-4", c0, 9, AttendanceStatus.EXCUSED),
       makeStudentSession("mock-st-5", c0, 12, AttendanceStatus.LATE),
       makeStudentSession("mock-st-6", c0, 15, AttendanceStatus.PRESENT),
       makeStudentSession("mock-st-7", c0, 18, AttendanceStatus.PRESENT),
@@ -275,8 +273,8 @@ export function mockGetStudentTeacherAttendances(
     // Cours 1 : présent
     makeStudentSession("mock-st-2", c0, 2, AttendanceStatus.PRESENT),
     makeStudentSession("mock-st-3", c1, 4, AttendanceStatus.ABSENT),
-    // Cours 1 : absence excusée & justifiée
-    makeStudentSession("mock-st-4", c0, 5, AttendanceStatus.EXCUSED, true),
+    // Cours 1 : absence justifiée
+    makeStudentSession("mock-st-4", c0, 5, AttendanceStatus.EXCUSED),
     makeStudentSession("mock-st-5", c1, 7, AttendanceStatus.ABSENT),
     // Cours 1 : retard (compté présent dans le taux)
     makeStudentSession("mock-st-6", c0, 9, AttendanceStatus.LATE),
@@ -292,7 +290,7 @@ export function mockGetStudentTeacherAttendances(
     rows.push(
       makeStudentSession(`mock-st-r-${index}-1`, courseId, base, AttendanceStatus.PRESENT),
       makeStudentSession(`mock-st-r-${index}-2`, courseId, base + 2, AttendanceStatus.LATE),
-      makeStudentSession(`mock-st-r-${index}-3`, courseId, base + 4, AttendanceStatus.EXCUSED, true),
+      makeStudentSession(`mock-st-r-${index}-3`, courseId, base + 4, AttendanceStatus.EXCUSED),
       makeStudentSession(`mock-st-r-${index}-4`, courseId, base + 6, AttendanceStatus.PRESENT),
     );
   });

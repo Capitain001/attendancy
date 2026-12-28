@@ -3,23 +3,29 @@ import { ChevronRight, Mail, Phone } from "lucide-react";
 
 import { StudentAvatar } from "@/components/personal/teacher/student/StudentAvatar";
 import { getStudentName } from "@/components/personal/teacher/utils";
+import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { StudentEnrollment } from "./StudentDetail";
-
-const ALL_COURSES = "all";
 
 export function StudentContactView({
     enrollment,
     courses,
     selectedCourseId,
     onSelectCourse,
+    isCoursesPending,
+    coursesError,
+    onRetryCourses,
     attendanceRate,
     onOpenAttendance,
 }: {
     enrollment: StudentEnrollment;
     courses: { id: string; name: string }[];
     selectedCourseId: string | null;
-    onSelectCourse: (courseId: string | null) => void;
+    onSelectCourse: (courseId: string) => void;
+    isCoursesPending: boolean;
+    coursesError: string | null;
+    onRetryCourses: () => void;
     attendanceRate: number | null;
     onOpenAttendance: () => void;
 }) {
@@ -77,50 +83,66 @@ export function StudentContactView({
             </dl>
 
             <div className="mt-3 px-4 pb-6 text-sm">
-                <div className="divide-y divide-border/40 border-t border-border/40">
-                    {courses.length > 1 && (
-                        <div>
-                            <Select
-                                value={selectedCourseId ?? ALL_COURSES}
-                                onValueChange={(value) => onSelectCourse(value === ALL_COURSES ? null : value)}
-                            >
-                                <SelectTrigger
-                                    aria-label="Cours"
-                                    className="h-auto w-full justify-between gap-1.5 border-0 bg-transparent px-0 py-3 font-medium shadow-none focus-visible:ring-0 data-[size=default]:h-auto dark:bg-transparent dark:hover:bg-transparent"
+                {courses.length > 0 ? (
+                    <div className="divide-y divide-border/40 border-t border-border/40">
+                        {courses.length > 1 && (
+                            <div>
+                                <Select
+                                    value={selectedCourseId ?? ""}
+                                    onValueChange={onSelectCourse}
                                 >
-                                    <span className="font-normal text-muted-foreground">Cours</span>
-                                    <span className="ml-auto truncate">
-                                        <SelectValue />
-                                    </span>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={ALL_COURSES}>Tous les cours</SelectItem>
-                                    {courses.map(({ id, name }) => (
-                                        <SelectItem key={id} value={id}>
-                                            {name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    )}
+                                    <SelectTrigger
+                                        aria-label="Cours"
+                                        className="h-auto w-full justify-between gap-1.5 border-0 bg-transparent px-0 py-3 font-medium shadow-none focus-visible:ring-0 data-[size=default]:h-auto dark:bg-transparent dark:hover:bg-transparent"
+                                    >
+                                        <span className="font-normal text-muted-foreground">Cours</span>
+                                        <span className="ml-auto truncate">
+                                            <SelectValue />
+                                        </span>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {courses.map(({ id, name }) => (
+                                            <SelectItem key={id} value={id}>
+                                                {name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
 
-                    <button
-                        type="button"
-                        onClick={onOpenAttendance}
-                        className="flex w-full items-center justify-between gap-4 py-3 text-left transition-opacity hover:opacity-75"
-                    >
-                        <span className="text-muted-foreground">Présence</span>
-                        <span className="flex items-center gap-1.5">
-                            {attendanceRate !== null ? (
-                                <span className="font-medium tabular-nums">{attendanceRate} %</span>
-                            ) : (
-                                <span className="text-muted-foreground">—</span>
-                            )}
-                            <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
-                        </span>
-                    </button>
-                </div>
+                        <button
+                            type="button"
+                            onClick={onOpenAttendance}
+                            className="flex w-full items-center justify-between gap-4 py-3 text-left transition-opacity hover:opacity-75"
+                        >
+                            <span className="text-muted-foreground">Présence</span>
+                            <span className="flex items-center gap-1.5">
+                                {attendanceRate !== null ? (
+                                    <span className="font-medium tabular-nums">{attendanceRate} %</span>
+                                ) : (
+                                    <span className="text-muted-foreground">—</span>
+                                )}
+                                <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+                            </span>
+                        </button>
+                    </div>
+                ) : (
+                    <div className="border-t border-border/40 py-4 text-center text-muted-foreground">
+                        {isCoursesPending ? (
+                            <Skeleton aria-label="Chargement des cours" className="h-6" />
+                        ) : coursesError ? (
+                            <div role="alert" className="flex flex-col items-center gap-3">
+                                <p>{coursesError}</p>
+                                <Button type="button" variant="outline" onClick={onRetryCourses}>
+                                    Réessayer
+                                </Button>
+                            </div>
+                        ) : (
+                            <p>Aucun cours dans cette classe.</p>
+                        )}
+                    </div>
+                )}
             </div>
         </>
     );

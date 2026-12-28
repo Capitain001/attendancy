@@ -328,7 +328,8 @@ export async function getScheduleClosingRoster(
 
 /**
  * Présences validées d'un étudiant aux séances d'un enseignant dans une classe,
- * de la plus récente à la plus ancienne. `justifications` non vide = approuvée.
+ * de la plus récente à la plus ancienne.
+ * Une absence justifiée porte le statut `EXCUSED`.
  * Volume borné (un étudiant, un enseignant, une classe) : pas de pagination.
  */
 export async function getStudentTeacherAttendances(
@@ -347,11 +348,6 @@ export async function getStudentTeacherAttendances(
         select: {
           courseId: true,
           startTime: true,
-          justifications: {
-            where: { studentId, status: "APPROVED" },
-            select: { id: true },
-            take: 1,
-          },
         },
       },
     },
