@@ -3,27 +3,22 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, RotateCw, X, XCircle } from "lucide-react";
+import { ChevronLeft, Loader2, RotateCw, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer";
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import type { InvitationListItem } from "@/modules/invitation";
-import {
-  INVITATION_BADGE_CLASSES,
-  getStatusBadgeInfo,
-} from "@/modules/invitation/status";
+import { getStatusBadgeInfo } from "@/modules/invitation/status";
 import { resolveInvitationUiStatus } from "@/modules/invitation/policy";
 
 const invitationDateTimeFormat = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "long",
+  dateStyle: "medium",
   timeStyle: "short",
 });
 
@@ -65,138 +60,91 @@ export function InvitationDrawer({
   };
 
   return (
-    <Drawer
+    <Sheet
       open={invitation !== null}
       onOpenChange={(isOpen) => {
         if (!isOpen) close();
       }}
     >
-      <DrawerContent className="mt-0 flex h-dvh min-h-dvh max-h-none flex-col rounded-none border-0 p-0">
+      {/* [&>button]:hidden masque la croix intégrée : le retour est à gauche, le titre à droite. */}
+      <SheetContent
+        side="right"
+        className="flex w-full flex-col gap-0 p-0 sm:max-w-md [&>button]:hidden"
+      >
         {invitation && badge && (
           <>
-            <DrawerHeader className="shrink-0 flex-row items-start justify-between border-b p-6 text-left group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left">
-              <div className="min-w-0 space-y-2">
-                {invitation.details?.name && (
-                  <p className="truncate text-sm text-muted-foreground">
-                    {invitation.details.name}
-                  </p>
-                )}
-                <DrawerTitle className="break-all">
-                  {invitation.email}
-                </DrawerTitle>
-                <DrawerDescription>
-                  Invitation pour {classLabel}
-                </DrawerDescription>
-                <span
-                  className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${INVITATION_BADGE_CLASSES[badge.variant]}`}
-                >
-                  {badge.label}
-                </span>
-              </div>
-              <DrawerClose
-                aria-label="Fermer les détails de l’invitation"
-                className="shrink-0 rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <header className="flex items-center justify-between gap-4 px-6 pt-4">
+              <SheetClose
+                aria-label="Retour"
+                className="inline-flex min-h-9 shrink-0 cursor-pointer items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="size-4" />
-              </DrawerClose>
-            </DrawerHeader>
+                <ChevronLeft aria-hidden="true" className="size-4" />
+              </SheetClose>
+              <SheetTitle className="text-xl font-semibold text-foreground">
+                Invitation en attente
+              </SheetTitle>
+              <SheetDescription className="sr-only">
+                Détails de l’invitation pour {classLabel}
+              </SheetDescription>
+            </header>
 
-            <dl className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
-              <div className="space-y-1">
-                <dt className="text-sm text-muted-foreground">Classe</dt>
-                <dd className="text-sm font-medium">{classLabel}</dd>
-              </div>
-
-              {invitation.details?.enrollment?.parentEmail && (
-                <div className="space-y-1">
-                  <dt className="text-sm text-muted-foreground">
-                    E-mail du parent
-                  </dt>
-                  <dd className="break-all text-sm font-medium">
-                    {invitation.details.enrollment.parentEmail}
-                  </dd>
-                </div>
+            <dl className="min-h-0 flex-1 divide-y divide-border overflow-y-auto px-6 pt-10 text-sm">
+              {invitation.details?.name && (
+                <Row label="Nom">{invitation.details.name}</Row>
               )}
-
-              <div className="space-y-1">
-                <dt className="text-sm text-muted-foreground">Statut</dt>
-                <dd className="text-sm font-medium">
-                  {badge.label}
-                  {badge.description && (
-                    <span className="ml-2 font-normal text-muted-foreground">
-                      · {badge.description}
-                    </span>
-                  )}
-                </dd>
-              </div>
-
-              <div className="space-y-1">
-                <dt className="text-sm text-muted-foreground">Envoyée le</dt>
-                <dd className="text-sm font-medium">
-                  <time dateTime={invitation.createdAt.toISOString()}>
-                    {invitationDateTimeFormat.format(invitation.createdAt)}
-                  </time>
-                </dd>
-              </div>
-
-              <div className="space-y-1">
-                <dt className="text-sm text-muted-foreground">Expire le</dt>
-                <dd className="text-sm font-medium">
-                  {invitation.expiresAt ? (
-                    <time dateTime={invitation.expiresAt.toISOString()}>
-                      {invitationDateTimeFormat.format(invitation.expiresAt)}
-                    </time>
-                  ) : (
-                    "Aucune échéance"
-                  )}
-                </dd>
-              </div>
-
+              <Row label="E-mail">{invitation.email}</Row>
+              {invitation.details?.enrollment?.parentEmail && (
+                <Row label="E-mail du parent">
+                  {invitation.details.enrollment.parentEmail}
+                </Row>
+              )}
+              <Row label="Classe">{classLabel}</Row>
+              <Row label="Statut">{badge.label}</Row>
+              <Row label="Envoyée le">
+                <DateValue date={invitation.createdAt} />
+              </Row>
+              <Row label="Expire le">
+                {invitation.expiresAt ? (
+                  <DateValue date={invitation.expiresAt} />
+                ) : (
+                  "Aucune échéance"
+                )}
+              </Row>
               {invitation.usedAt && (
-                <div className="space-y-1">
-                  <dt className="text-sm text-muted-foreground">
-                    Date de réponse
-                  </dt>
-                  <dd className="text-sm font-medium">
-                    <time dateTime={invitation.usedAt.toISOString()}>
-                      {invitationDateTimeFormat.format(invitation.usedAt)}
-                    </time>
-                  </dd>
-                </div>
+                <Row label="Réponse le">
+                  <DateValue date={invitation.usedAt} />
+                </Row>
               )}
             </dl>
 
             {canManageInvitation && (
-              <DrawerFooter className="mt-0 shrink-0 border-t p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+              <div className="flex shrink-0 flex-col gap-3 px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
                 {isConfirmingRevoke ? (
                   <>
-                    <p className="text-sm text-muted-foreground">
-                      Révoquer cette invitation ? Son lien ne sera plus
-                      utilisable.
+                    <p className="text-center text-sm text-muted-foreground">
+                      Le lien de cette invitation ne sera plus utilisable.
                     </p>
                     <div className="flex gap-2">
                       <Button
                         type="button"
-                        variant="outline"
-                        className="flex-1"
+                        variant="ghost"
+                        className="h-11 flex-1 rounded-xs"
                         onClick={() => setIsConfirmingRevoke(false)}
                         disabled={isPending}
                       >
-                        Garder l’invitation
+                        Annuler
                       </Button>
                       <Button
                         type="button"
                         variant="destructive"
-                        className="flex-1"
+                        className="h-11 flex-1 rounded-xs"
                         onClick={() => onRevoke(invitation, close)}
                         disabled={isPending}
                       >
-                        {revokePending ? (
+                        {revokePending && (
                           <Loader2 className="size-4 animate-spin" />
-                        ) : (
-                          <XCircle className="size-4" />
                         )}
-                        Confirmer la révocation
+                        Confirmer
                       </Button>
                     </div>
                   </>
@@ -204,7 +152,7 @@ export function InvitationDrawer({
                   <div className="flex gap-2">
                     <Button
                       type="button"
-                      className="flex-1"
+                      className="h-11 flex-1 rounded-xs"
                       onClick={() => onResend(invitation)}
                       disabled={isPending}
                     >
@@ -213,12 +161,12 @@ export function InvitationDrawer({
                       ) : (
                         <RotateCw className="size-4" />
                       )}
-                      Relancer l’invitation
+                      Relancer
                     </Button>
                     <Button
                       type="button"
-                      variant="outline"
-                      className="flex-1"
+                      variant="ghost"
+                      className="h-11 flex-1 rounded-xs text-destructive hover:text-destructive"
                       onClick={() => setIsConfirmingRevoke(true)}
                       disabled={isPending}
                     >
@@ -227,11 +175,30 @@ export function InvitationDrawer({
                     </Button>
                   </div>
                 )}
-              </DrawerFooter>
+              </div>
             )}
           </>
         )}
-      </DrawerContent>
-    </Drawer>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-3">
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-right font-medium break-words text-foreground [overflow-wrap:anywhere]">
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+function DateValue({ date }: { date: Date }) {
+  return (
+    <time dateTime={date.toISOString()}>
+      {invitationDateTimeFormat.format(date)}
+    </time>
   );
 }

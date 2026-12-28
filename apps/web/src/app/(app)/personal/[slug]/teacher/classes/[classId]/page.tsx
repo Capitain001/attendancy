@@ -38,12 +38,12 @@ export default async function PersonalTeacherClassPage({ params }: PageProps) {
 
   const cards = [
     {
-      title: "Étudiants & Invitations",
+      title: "Étudiants",
       href: `${personal.classes(slug)}/${classId}/invitation`,
       icon: UserPlus,
     },
     {
-      title: "Cours & Matières",
+      title: "Cours",
       href: `${personal.classes(slug)}/${classId}/courses`,
       icon: BookOpen,
     },

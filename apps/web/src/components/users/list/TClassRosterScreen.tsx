@@ -41,7 +41,7 @@ export function TClassRosterScreen({
       </header>
 
       <HorizontalNavigator
-        labels={["Étudiants", "Historique des invitations"]}
+        labels={["Étudiants", "Invitations en attente"]}
         panels={[
           <ClassStudentsPanel key="students" classId={classId} />,
           <ClassInvitationsPanel
