@@ -5,12 +5,20 @@ import { computeAttendanceRate, type AttendanceCounts } from "../policy";
 import { completedScheduleWhere } from "./filter";
 import type { GetTeacherStudentAttendanceOutput } from "../validation";
 
+/**
+ * Présences d'une séance, cloisonnées par organisation.
+ * `teacherId` limite en plus la lecture aux séances de cet enseignant.
+ */
 export async function getScheduleAttendances(
-    scheduleId: string
+    scheduleId: string,
+    { orgId, teacherId }: { orgId: string; teacherId?: string }
   ) {
     return prisma.attendance.findMany({
       where: {
         scheduleId,
+        orgId,
+        // Attendance et Schedule sont cloisonnés chacun de leur côté
+        schedule: { orgId, ...(teacherId ? { teacherId } : {}) },
       },
   
       select: {

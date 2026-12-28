@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTeacherStudentAttendance } from "../helpers/teacher-student-attendance";
+import { buildTeacherStudentAttendance } from "../utils";
 import type { TeacherStudentAttendanceRowDto } from "../types";
 
 const row = (

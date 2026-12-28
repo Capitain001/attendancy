@@ -7,7 +7,7 @@ import type { getStudentsEnrollmentsAction } from "@/services/student-enrollment
 import { useTeacherStudentAttendance } from "@/hooks/data/attendances/use-teacher-student-attendance";
 import { useTeacherClassCourses } from "@/hooks/data/courses/use-teacher-class-courses";
 import { useLocalStorage } from "@/hooks/utils/use-local-storage";
-import { buildTeacherStudentAttendance } from "@/services/attendance/helpers/teacher-student-attendance";
+import { buildTeacherStudentAttendance } from "@/services/attendance/utils";
 import { StudentAttendanceSection } from "./StudentAttendanceSection";
 import { StudentContactView } from "./StudentContactView";
 
@@ -63,6 +63,11 @@ export function StudentDetail({
                     coursesError={teacherCourses.error}
                     onRetryCourses={() => void teacherCourses.refetch()}
                     attendanceRate={attendance.rate}
+                    hasAttendanceAlert={
+                        attendance.isAbsentee || attendance.hasConsecutiveAbsences
+                    }
+                    isAttendancePending={studentAttendance.isPending}
+                    attendanceError={studentAttendance.error}
                     onOpenAttendance={() => setView("attendance")}
                 />
             ) : (

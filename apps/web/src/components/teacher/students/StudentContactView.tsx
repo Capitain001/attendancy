@@ -17,6 +17,9 @@ export function StudentContactView({
     coursesError,
     onRetryCourses,
     attendanceRate,
+    hasAttendanceAlert,
+    isAttendancePending,
+    attendanceError,
     onOpenAttendance,
 }: {
     enrollment: StudentEnrollment;
@@ -27,6 +30,10 @@ export function StudentContactView({
     coursesError: string | null;
     onRetryCourses: () => void;
     attendanceRate: number | null;
+    /** Taux sous le seuil ou absences consécutives. */
+    hasAttendanceAlert: boolean;
+    isAttendancePending: boolean;
+    attendanceError: string | null;
     onOpenAttendance: () => void;
 }) {
     const { student, createdAt } = enrollment;
@@ -118,10 +125,19 @@ export function StudentContactView({
                         >
                             <span className="text-muted-foreground">Présence</span>
                             <span className="flex items-center gap-1.5">
-                                {attendanceRate !== null ? (
-                                    <span className="font-medium tabular-nums">{attendanceRate} %</span>
+                                {isAttendancePending ? (
+                                    <Skeleton aria-label="Chargement de la présence" className="h-4 w-10" />
+                                ) : attendanceError ? (
+                                    // Le détail et « Réessayer » sont dans la section
+                                    <span className="text-muted-foreground">Indisponible</span>
+                                ) : attendanceRate === null ? (
+                                    <span className="text-muted-foreground">Aucune séance</span>
                                 ) : (
-                                    <span className="text-muted-foreground">—</span>
+                                    <span
+                                        className={`font-medium tabular-nums ${hasAttendanceAlert ? "text-destructive" : ""}`}
+                                    >
+                                        {attendanceRate} %
+                                    </span>
                                 )}
                                 <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
                             </span>

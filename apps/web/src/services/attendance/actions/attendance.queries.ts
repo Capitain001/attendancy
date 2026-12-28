@@ -4,7 +4,7 @@
 import * as v from "valibot";
 
 import { ERRORS } from "@/config";
-import { authAccess } from "@/services/auth";
+import { authAccess, getAuthorization } from "@/services/auth";
 import {
   getScheduleAttendances,
   getScheduleClosingRoster,
@@ -95,8 +95,17 @@ export async function getScheduleAttendancesAction({ scheduleId }: { scheduleId:
   try {
     const auth = await authAccess({ requiredRole: ["TEACHER", "DIRECTION"] });
     if (!auth.data) return { error: auth.error };
+    const { orgId, user } = auth.data;
 
-    const data = await getScheduleAttendances(scheduleId);
+    // La direction lit toute l'organisation, l'enseignant seulement ses séances
+    const isDirection = !getAuthorization(user, "DIRECTION").error;
+    const teacherId = isDirection ? undefined : user.organization?.teacherId;
+    if (!isDirection && !teacherId) return { error: "Profil enseignant introuvable." };
+
+    const data = await getScheduleAttendances(scheduleId, {
+      orgId,
+      teacherId: teacherId ?? undefined,
+    });
     return { data };
     // return {data: mockGetScheduleAttendances}
   } catch (error) {

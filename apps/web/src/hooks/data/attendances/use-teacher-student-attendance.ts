@@ -25,7 +25,8 @@ export function useTeacherStudentAttendance(
   return {
     rows: data ?? [],
     isPending,
-    error: error instanceof Error ? error.message : null,
+    // Un rafraîchissement raté ne doit pas masquer des données déjà chargées
+    error: data === undefined && error instanceof Error ? error.message : null,
     refetch,
   };
 }

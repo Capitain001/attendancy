@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AttendanceStatus } from "@/generated/prisma/browser";
-import type { buildTeacherStudentAttendance } from "@/services/attendance/helpers/teacher-student-attendance";
+import type { buildTeacherStudentAttendance } from "@/services/attendance/utils";
 
 type Attendance = ReturnType<typeof buildTeacherStudentAttendance>;
 

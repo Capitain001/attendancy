@@ -22,7 +22,6 @@ Rôle : Gestion du domaine `attendance`.
 | `actions/attendance.mutations.ts` | Écritures serveur (Validation + AuthGuard) |
 | `actions/attendance.queries.ts` | Lectures serveur exposées au frontend |
 | `actions/index.ts` | Barrel exports des actions |
-| `helpers/teacher-student-attendance.ts` | Mapping pur de la fiche enseignant (cours sélectionné) |
 | `server.ts` | Point d'entrée serveur cross-service pour les calculs et lectures autorisés |
 | `cache.ts` | <SERVICE>_GRAPH : événement → tags à invalider |
 | `database/analytics.ts` | Fichier interne |
@@ -34,7 +33,7 @@ Rôle : Gestion du domaine `attendance`.
 | `index.ts` | Point d'entrée du service (export actions + types) |
 | `policy.ts` | Statuts et calculs partagés du taux de présence |
 | `types.ts` | DTOs et types du domaine |
-| `utils.ts` | Utilitaires internes |
+| `utils.ts` | Transformations pures (clôture, fiche enseignant) |
 | `validation.ts` | Schémas Valibot |
 
 Les calculs de taux ne comptent que les schedules non supprimés dont la session est clôturée.
@@ -56,4 +55,8 @@ Règles de clôture : `planClosingStatuses` (`utils.ts`). Retraits gardés sur l
 
 - `getTeacherStudentAttendanceAction` (via `getTeacherStudentAttendance`) renvoie les lignes brutes : rôle `TEACHER`, enseignant déduit du token, séances validées.
 - Les cours viennent de `getTeacherCoursesAction({ classId })` (service `course-teacher`), partagés par les sections de la fiche. Aucune dépendance entre les deux actions.
-- `buildTeacherStudentAttendance` (pur) filtre par cours et calcule compteurs, taux, signaux et dernières séances.
+- `buildTeacherStudentAttendance` (pur, `utils.ts`) filtre par cours et calcule compteurs, taux, signaux et dernières séances.
+
+## Présences d'une séance
+
+- `getScheduleAttendancesAction` : filtrée par `orgId` ; un enseignant ne lit que ses séances, la direction toute l'organisation. Séance hors périmètre : liste vide.
