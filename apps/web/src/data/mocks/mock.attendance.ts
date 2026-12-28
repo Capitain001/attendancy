@@ -87,7 +87,10 @@ export async function mockGetTeacherAttendanceOverviewAction(
 }
 // src/data/mocks/mock.attendance.ts
 import { AttendanceStatus } from "@/generated/prisma/browser";
-import type { GetScheduleAttendancesDto } from "@/services/attendance";
+import type {
+  GetScheduleAttendancesDto,
+  GetStudentTeacherAttendancesDto,
+} from "@/services/attendance";
 
 type AttendanceItem = GetScheduleAttendancesDto[number];
 type StatusValue = (typeof AttendanceStatus)[keyof typeof AttendanceStatus];
@@ -213,3 +216,86 @@ export const mockConfirmedAttendances = generateScheduleAttendances({
   seed: 11,
   forceStatus: AttendanceStatus.PRESENT,
 });
+
+/* -------------------------------------------------------------------------- */
+/*  Fiche présence étudiant (vue enseignant)                                  */
+/* -------------------------------------------------------------------------- */
+
+type StudentTeacherRow = GetStudentTeacherAttendancesDto[number];
+
+function makeStudentSession(
+  id: string,
+  courseId: string,
+  daysAgo: number,
+  status: StatusValue,
+  justified = false,
+): StudentTeacherRow {
+  const startTime = new Date();
+  startTime.setDate(startTime.getDate() - daysAgo);
+  startTime.setHours(10, 0, 0, 0);
+  return {
+    id,
+    status,
+    schedule: {
+      courseId,
+      startTime,
+      justifications: justified ? [{ id: `just-${id}` }] : [],
+    },
+  };
+}
+
+/**
+ * Mock UI pour `getTeacherStudentAttendanceAction`.
+ * Utilise les `courseIds` réels de l'enseignant dans la classe pour que
+ * `buildTeacherStudentAttendance` affiche taux, alertes, compteurs, détail par
+ * cours et dernières séances (dont une absence justifiée).
+ */
+export function mockGetStudentTeacherAttendances(
+  courseIds: readonly string[],
+): GetStudentTeacherAttendancesDto {
+  if (courseIds.length === 0) return [];
+
+  if (courseIds.length === 1) {
+    const [c0] = courseIds;
+    return [
+      makeStudentSession("mock-st-1", c0, 1, AttendanceStatus.ABSENT),
+      makeStudentSession("mock-st-2", c0, 3, AttendanceStatus.ABSENT),
+      makeStudentSession("mock-st-3", c0, 6, AttendanceStatus.ABSENT),
+      makeStudentSession("mock-st-4", c0, 9, AttendanceStatus.EXCUSED, true),
+      makeStudentSession("mock-st-5", c0, 12, AttendanceStatus.LATE),
+      makeStudentSession("mock-st-6", c0, 15, AttendanceStatus.PRESENT),
+      makeStudentSession("mock-st-7", c0, 18, AttendanceStatus.PRESENT),
+    ];
+  }
+
+  const [c0, c1, ...rest] = courseIds;
+  const rows: GetStudentTeacherAttendancesDto = [
+    // Cours 2 : 3 absences d'affilée (déclenche l'alerte absences consécutives)
+    makeStudentSession("mock-st-1", c1, 1, AttendanceStatus.ABSENT),
+    // Cours 1 : présent
+    makeStudentSession("mock-st-2", c0, 2, AttendanceStatus.PRESENT),
+    makeStudentSession("mock-st-3", c1, 4, AttendanceStatus.ABSENT),
+    // Cours 1 : absence excusée & justifiée
+    makeStudentSession("mock-st-4", c0, 5, AttendanceStatus.EXCUSED, true),
+    makeStudentSession("mock-st-5", c1, 7, AttendanceStatus.ABSENT),
+    // Cours 1 : retard (compté présent dans le taux)
+    makeStudentSession("mock-st-6", c0, 9, AttendanceStatus.LATE),
+    makeStudentSession("mock-st-7", c1, 11, AttendanceStatus.PRESENT),
+    makeStudentSession("mock-st-8", c0, 13, AttendanceStatus.PRESENT),
+    makeStudentSession("mock-st-9", c1, 15, AttendanceStatus.LATE),
+    makeStudentSession("mock-st-10", c0, 17, AttendanceStatus.PRESENT),
+    makeStudentSession("mock-st-11", c0, 20, AttendanceStatus.PRESENT),
+  ];
+
+  rest.forEach((courseId, index) => {
+    const base = 22 + index * 6;
+    rows.push(
+      makeStudentSession(`mock-st-r-${index}-1`, courseId, base, AttendanceStatus.PRESENT),
+      makeStudentSession(`mock-st-r-${index}-2`, courseId, base + 2, AttendanceStatus.LATE),
+      makeStudentSession(`mock-st-r-${index}-3`, courseId, base + 4, AttendanceStatus.EXCUSED, true),
+      makeStudentSession(`mock-st-r-${index}-4`, courseId, base + 6, AttendanceStatus.PRESENT),
+    );
+  });
+
+  return rows.sort((a, b) => b.schedule.startTime.getTime() - a.schedule.startTime.getTime());
+}

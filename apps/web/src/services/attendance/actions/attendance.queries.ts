@@ -18,7 +18,11 @@ import {
   getTeacherStudentAttendanceSchema,
   type GetTeacherStudentAttendanceInput,
 } from "../validation";
-import { mockGetScheduleAttendances } from "@/data/mocks/mock.attendance";
+import {
+  mockGetScheduleAttendances,
+  mockGetStudentTeacherAttendances,
+} from "@/data/mocks/mock.attendance";
+import { getTeacherCoursesAction } from "@/services/course-teacher";
 
 /** Historique de présence de l'étudiant courant (lecture de son propre dossier). */
 export async function getStudentAttendancesAction() {
@@ -135,7 +139,10 @@ export async function getTeacherStudentAttendanceAction(input: GetTeacherStudent
   if (!parsed.success) return { error: parsed.issues[0].message };
 
   try {
-    return { data: await getStudentTeacherAttendances({ ...parsed.output, orgId, teacherId }) };
+    // return { data: await getStudentTeacherAttendances({ ...parsed.output, orgId, teacherId }) };
+    const coursesRes = await getTeacherCoursesAction({ classId: parsed.output.classId });
+    const courseIds = "data" in coursesRes ? coursesRes.data.map((c) => c.id) : [];
+    return { data: mockGetStudentTeacherAttendances(courseIds) };
   } catch (error) {
     console.error("[getTeacherStudentAttendanceAction]", error);
     return { error: error instanceof Error ? error.message : ERRORS.SERVER };
