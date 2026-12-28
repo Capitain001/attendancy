@@ -332,12 +332,13 @@ export async function getScheduleClosingRoster(
  * Une absence justifiée porte le statut `EXCUSED`.
  * Volume borné (un étudiant, un enseignant, une classe) : pas de pagination.
  */
-export async function getStudentTeacherAttendances(
+export async function getTeacherStudentAttendance(
   params: GetTeacherStudentAttendanceOutput & { orgId: string; teacherId: string },
 ) {
   const { studentId, classId, orgId, teacherId } = params;
   return prisma.attendance.findMany({
     where: {
+      orgId,
       studentId,
       schedule: { orgId, classId, teacherId, ...completedScheduleWhere },
     },

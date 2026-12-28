@@ -2,7 +2,7 @@
 // actions/course-teacher.queries.ts
 'use server'
 import { safeParse } from 'valibot'
-import { authAccess } from '@/services/auth'
+import { authAccess, getAuthorization } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getCourseTeachers, getCourseTeachersIds, getTeacherCourses } from '../database'
 import { getTeacherCoursesSchema, type GetTeacherCoursesInput } from '../validation'
@@ -37,19 +37,22 @@ export async function getCourseTeachersIdAction(courseId: string) {
  * - `teacherId` différent du token → rôle `DIRECTION` ou `ADMIN` requis.
  */
 export async function getTeacherCoursesAction(input: GetTeacherCoursesInput = {}) {
-  const parsed = safeParse(getTeacherCoursesSchema, input)
-  if (!parsed.success) return { error: parsed.issues[0].message }
-
-  const requestedTeacherId = parsed.output.teacherId
-  const auth = await authAccess(requestedTeacherId ? {} : { requiredRole: 'TEACHER' })
+  const auth = await authAccess()
   if (!auth.data) return { error: auth.error }
   const { orgId, user } = auth.data
 
+  const parsed = safeParse(getTeacherCoursesSchema, input)
+  if (!parsed.success) return { error: parsed.issues[0]?.message ?? 'Données invalides' }
+
+  const requestedTeacherId = parsed.output.teacherId
   const ownTeacherId = user.organization?.teacherId
 
   if (requestedTeacherId && requestedTeacherId !== ownTeacherId) {
-    const elevated = await authAccess({ requiredRole: ['DIRECTION', 'ADMIN'] })
-    if (!elevated.data) return { error: elevated.error }
+    const elevated = getAuthorization(user, ['DIRECTION', 'ADMIN'])
+    if (elevated.error) return { error: elevated.error }
+  } else if (!requestedTeacherId) {
+    const teacherAuth = getAuthorization(user, 'TEACHER')
+    if (teacherAuth.error) return { error: teacherAuth.error }
   }
 
   const teacherId = requestedTeacherId ?? ownTeacherId

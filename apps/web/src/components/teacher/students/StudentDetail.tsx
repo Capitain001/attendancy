@@ -1,7 +1,7 @@
 // src/components/teacher/students/StudentDetail.tsx
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { getStudentsEnrollmentsAction } from "@/services/student-enrollment";
 import { useTeacherStudentAttendance } from "@/hooks/data/attendances/use-teacher-student-attendance";
@@ -41,10 +41,14 @@ export function StudentDetail({
         teacherCourses.courses.find(({ id }) => id === storedCourseId)?.id ??
         teacherCourses.courses[0]?.id ??
         null;
-    const studentAttendance = useTeacherStudentAttendance(enrollment.student.id, classId);
-    const attendance = buildTeacherStudentAttendance(
-        studentAttendance.rows,
-        selectedCourseId,
+    const studentAttendance = useTeacherStudentAttendance(
+        enrollment.student.id,
+        classId,
+        { enabled: Boolean(selectedCourseId) },
+    );
+    const attendance = useMemo(
+        () => buildTeacherStudentAttendance(studentAttendance.rows, selectedCourseId),
+        [studentAttendance.rows, selectedCourseId],
     );
 
     return (

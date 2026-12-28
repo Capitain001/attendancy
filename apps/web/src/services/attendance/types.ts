@@ -1,6 +1,6 @@
 // src/services/attendance/types.ts
-import type { GetStudentTeacherAttendancesDto } from './generated.types'
+import type { GetTeacherStudentAttendanceDto } from './generated.types'
 export * from './generated.types'
 
-/** Ligne brute renvoyée par `getStudentTeacherAttendances` / `getTeacherStudentAttendanceAction`. */
-export type TeacherStudentAttendanceRowDto = GetStudentTeacherAttendancesDto[number]
+/** Ligne brute renvoyée par `getTeacherStudentAttendance` / `getTeacherStudentAttendanceAction`. */
+export type TeacherStudentAttendanceRowDto = GetTeacherStudentAttendanceDto[number]

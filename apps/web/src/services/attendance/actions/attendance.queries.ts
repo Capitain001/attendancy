@@ -12,17 +12,13 @@ import {
   getStudentAttendanceSummary,
   getOrgStudentAttendanceRates,
   getAttendanceReport,
-  getStudentTeacherAttendances,
+  getTeacherStudentAttendance,
 } from "../database";
 import {
   getTeacherStudentAttendanceSchema,
   type GetTeacherStudentAttendanceInput,
 } from "../validation";
-import {
-  mockGetScheduleAttendances,
-  mockGetStudentTeacherAttendances,
-} from "@/data/mocks/mock.attendance";
-import { getTeacherCoursesAction } from "@/services/course-teacher";
+import { mockGetScheduleAttendances } from "@/data/mocks/mock.attendance";
 
 /** Historique de présence de l'étudiant courant (lecture de son propre dossier). */
 export async function getStudentAttendancesAction() {
@@ -136,13 +132,10 @@ export async function getTeacherStudentAttendanceAction(input: GetTeacherStudent
   if (!teacherId) return { error: "Profil enseignant introuvable." };
 
   const parsed = v.safeParse(getTeacherStudentAttendanceSchema, input);
-  if (!parsed.success) return { error: parsed.issues[0].message };
+  if (!parsed.success) return { error: parsed.issues[0]?.message ?? "Données invalides" };
 
   try {
-    // return { data: await getStudentTeacherAttendances({ ...parsed.output, orgId, teacherId }) };
-    const coursesRes = await getTeacherCoursesAction({ classId: parsed.output.classId });
-    const courseIds = "error" in coursesRes ? [] : coursesRes.data.map((c) => c.id);
-    return { data: mockGetStudentTeacherAttendances(courseIds) };
+    return { data: await getTeacherStudentAttendance({ ...parsed.output, orgId, teacherId }) };
   } catch (error) {
     console.error("[getTeacherStudentAttendanceAction]", error);
     return { error: error instanceof Error ? error.message : ERRORS.SERVER };

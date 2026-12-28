@@ -89,7 +89,7 @@ export async function mockGetTeacherAttendanceOverviewAction(
 import { AttendanceStatus } from "@/generated/prisma/browser";
 import type {
   GetScheduleAttendancesDto,
-  GetStudentTeacherAttendancesDto,
+  GetTeacherStudentAttendanceDto,
 } from "@/services/attendance";
 
 type AttendanceItem = GetScheduleAttendancesDto[number];
@@ -221,7 +221,7 @@ export const mockConfirmedAttendances = generateScheduleAttendances({
 /*  Fiche présence étudiant (vue enseignant)                                  */
 /* -------------------------------------------------------------------------- */
 
-type StudentTeacherRow = GetStudentTeacherAttendancesDto[number];
+type StudentTeacherRow = GetTeacherStudentAttendanceDto[number];
 
 function makeStudentSession(
   id: string,
@@ -248,9 +248,9 @@ function makeStudentSession(
  * `buildTeacherStudentAttendance` affiche taux, alertes, compteurs, et dernières
  * séances (dont une absence excusée).
  */
-export function mockGetStudentTeacherAttendances(
+export function mockGetTeacherStudentAttendance(
   courseIds: readonly string[],
-): GetStudentTeacherAttendancesDto {
+): GetTeacherStudentAttendanceDto {
   if (courseIds.length === 0) return [];
 
   if (courseIds.length === 1) {
@@ -267,7 +267,7 @@ export function mockGetStudentTeacherAttendances(
   }
 
   const [c0, c1, ...rest] = courseIds;
-  const rows: GetStudentTeacherAttendancesDto = [
+  const rows: GetTeacherStudentAttendanceDto = [
     // Cours 2 : 3 absences d'affilée (déclenche l'alerte absences consécutives)
     makeStudentSession("mock-st-1", c1, 1, AttendanceStatus.ABSENT),
     // Cours 1 : présent

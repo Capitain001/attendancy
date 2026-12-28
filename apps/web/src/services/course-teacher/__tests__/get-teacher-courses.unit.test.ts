@@ -1,13 +1,15 @@
 // src/services/course-teacher/__tests__/get-teacher-courses.unit.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { authAccessMock, getTeacherCoursesMock } = vi.hoisted(() => ({
+const { authAccessMock, getAuthorizationMock, getTeacherCoursesMock } = vi.hoisted(() => ({
   authAccessMock: vi.fn(),
+  getAuthorizationMock: vi.fn(),
   getTeacherCoursesMock: vi.fn(),
 }));
 
 vi.mock("@/services/auth", () => ({
   authAccess: authAccessMock,
+  getAuthorization: getAuthorizationMock,
 }));
 
 vi.mock("../database", () => ({
@@ -27,20 +29,17 @@ describe("getTeacherCoursesAction", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getTeacherCoursesMock.mockResolvedValue([]);
+    getAuthorizationMock.mockReturnValue({ error: null });
   });
 
   it("déduit teacherId du token (rôle TEACHER) et transmet classId optionnel", async () => {
-    const authResult = {
-      data: {
-        orgId: ORG_ID,
-        user: { id: "u-1", role: "TEACHER", organization: { teacherId: TEACHER_1_ID } },
-      },
-    };
-    authAccessMock.mockResolvedValue(authResult);
+    const user = { id: "u-1", role: "TEACHER", organization: { teacherId: TEACHER_1_ID } };
+    authAccessMock.mockResolvedValue({ data: { orgId: ORG_ID, user } });
 
     const res = await getTeacherCoursesAction({ classId: CLASS_ID });
 
-    expect(authAccessMock).toHaveBeenCalledWith({ requiredRole: "TEACHER" });
+    expect(authAccessMock).toHaveBeenCalledTimes(1);
+    expect(getAuthorizationMock).toHaveBeenCalledWith(user, "TEACHER");
     expect(getTeacherCoursesMock).toHaveBeenCalledWith(TEACHER_1_ID, ORG_ID, {
       classId: CLASS_ID,
     });
@@ -48,45 +47,50 @@ describe("getTeacherCoursesAction", () => {
   });
 
   it("bloque un enseignant qui demande les cours d'un autre enseignant", async () => {
-    authAccessMock
-      .mockResolvedValueOnce({
-        data: {
-          orgId: ORG_ID,
-          user: { id: "u-1", role: "TEACHER", organization: { teacherId: TEACHER_1_ID } },
-        },
-      })
-      .mockResolvedValueOnce({ error: "Accès refusé" });
+    const user = { id: "u-1", role: "TEACHER", organization: { teacherId: TEACHER_1_ID } };
+    authAccessMock.mockResolvedValue({ data: { orgId: ORG_ID, user } });
+    getAuthorizationMock.mockReturnValue({ error: "Accès refusé" });
 
     const res = await getTeacherCoursesAction({ teacherId: TEACHER_2_ID });
 
-    expect(authAccessMock).toHaveBeenLastCalledWith({ requiredRole: ["DIRECTION", "ADMIN"] });
+    expect(authAccessMock).toHaveBeenCalledTimes(1);
+    expect(getAuthorizationMock).toHaveBeenCalledWith(user, ["DIRECTION", "ADMIN"]);
     expect(res).toEqual({ error: "Accès refusé" });
     expect(getTeacherCoursesMock).not.toHaveBeenCalled();
   });
 
   it("autorise DIRECTION/ADMIN à lire les cours d'un autre enseignant", async () => {
-    const dirAuth = {
-      data: {
-        orgId: ORG_ID,
-        user: { id: "u-dir", role: "DIRECTION", organization: {} },
-      },
-    };
-    authAccessMock.mockResolvedValue(dirAuth);
+    const user = { id: "u-dir", role: "DIRECTION", organization: {} };
+    authAccessMock.mockResolvedValue({ data: { orgId: ORG_ID, user } });
 
     const res = await getTeacherCoursesAction({ teacherId: TEACHER_2_ID });
 
-    expect(authAccessMock).toHaveBeenLastCalledWith({ requiredRole: ["DIRECTION", "ADMIN"] });
+    expect(authAccessMock).toHaveBeenCalledTimes(1);
+    expect(getAuthorizationMock).toHaveBeenCalledWith(user, ["DIRECTION", "ADMIN"]);
     expect(getTeacherCoursesMock).toHaveBeenCalledWith(TEACHER_2_ID, ORG_ID, {
       classId: undefined,
     });
     expect(res).toEqual({ data: [] });
   });
 
-  it("rejette un classId invalide avant tout appel auth/DB", async () => {
+  it("vérifie l'authentification avant la validation des entrées", async () => {
+    authAccessMock.mockResolvedValue({ error: "Non authentifié" });
+
+    const res = await getTeacherCoursesAction({ classId: "not-a-uuid" });
+
+    expect(res).toEqual({ error: "Non authentifié" });
+    expect(getAuthorizationMock).not.toHaveBeenCalled();
+    expect(getTeacherCoursesMock).not.toHaveBeenCalled();
+  });
+
+  it("rejette un classId invalide après authentification avant tout appel DB", async () => {
+    const user = { id: "u-1", role: "TEACHER", organization: { teacherId: TEACHER_1_ID } };
+    authAccessMock.mockResolvedValue({ data: { orgId: ORG_ID, user } });
+
     const res = await getTeacherCoursesAction({ classId: "not-a-uuid" });
 
     expect("error" in res).toBe(true);
-    expect(authAccessMock).not.toHaveBeenCalled();
+    expect(getAuthorizationMock).not.toHaveBeenCalled();
     expect(getTeacherCoursesMock).not.toHaveBeenCalled();
   });
 });

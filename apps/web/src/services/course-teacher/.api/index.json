@@ -2,7 +2,7 @@
   "service": "course-teacher",
   "path": "src/services/course-teacher/",
   "claude_md": "./CLAUDE.md",
-  "derived_at": "55050066",
+  "derived_at": "1c24ddef",
   "utils_dir": null,
   "fns": {
     "assignTeacher": {

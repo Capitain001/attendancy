@@ -19,7 +19,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 import { getTeacherStudentAttendanceAction } from "../actions/attendance.queries";
-import { getStudentTeacherAttendances } from "../database/attendance.queries";
+import { getTeacherStudentAttendance } from "../database/attendance.queries";
 import { completedScheduleWhere } from "../database/filter";
 
 const ORG_ID = "11111111-1111-4111-8111-111111111111";
@@ -27,7 +27,7 @@ const CLASS_ID = "22222222-2222-4222-8222-222222222222";
 const STUDENT_ID = "33333333-3333-4333-8333-333333333333";
 const TEACHER_ID = "44444444-4444-4444-8444-444444444444";
 
-describe("getTeacherStudentAttendanceAction & getStudentTeacherAttendances", () => {
+describe("getTeacherStudentAttendanceAction & getTeacherStudentAttendance", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     attendanceFindManyMock.mockResolvedValue([]);
@@ -51,6 +51,7 @@ describe("getTeacherStudentAttendanceAction & getStudentTeacherAttendances", () 
     expect(attendanceFindManyMock).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          orgId: ORG_ID,
           studentId: STUDENT_ID,
           schedule: {
             orgId: ORG_ID,
@@ -91,7 +92,7 @@ describe("getTeacherStudentAttendanceAction & getStudentTeacherAttendances", () 
   });
 
   it("exclut les séances non validées (completedScheduleWhere)", async () => {
-    await getStudentTeacherAttendances({
+    await getTeacherStudentAttendance({
       studentId: STUDENT_ID,
       classId: CLASS_ID,
       orgId: ORG_ID,
@@ -100,6 +101,7 @@ describe("getTeacherStudentAttendanceAction & getStudentTeacherAttendances", () 
 
     expect(attendanceFindManyMock).toHaveBeenCalledWith({
       where: {
+        orgId: ORG_ID,
         studentId: STUDENT_ID,
         schedule: {
           orgId: ORG_ID,

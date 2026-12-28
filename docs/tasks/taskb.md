@@ -23,7 +23,7 @@ Section : taux et nombre de séances, compteurs (présences, retards, absences, 
 États : chargement, erreur (avec Réessayer), aucune séance.
 
 Données
-Une seule lecture DB légère (getStudentTeacherAttendances) charge les présences validées de l'étudiant pour cet enseignant dans cette classe (volume borné : 1 étudiant × 1 enseignant × 1 classe), triées de la plus récente à la plus ancienne. Le calcul pur (buildTeacherStudentAttendance) en déduit compteurs, taux, 3 absences consécutives (hasConsecutiveAbsences) et dernières séances.
+Une seule lecture DB légère (getTeacherStudentAttendance) charge les présences validées de l'étudiant pour cet enseignant dans cette classe (volume borné : 1 étudiant × 1 enseignant × 1 classe), triées de la plus récente à la plus ancienne. Le calcul pur (buildTeacherStudentAttendance) en déduit compteurs, taux, 3 absences consécutives (hasConsecutiveAbsences) et dernières séances.
 Les dernières séances affichées sont limitées à RECENT_SESSIONS_LIMIT (6) sur la vue active (cours sélectionné).
 La liste des cours vient des cours de l'enseignant, pas des séances, via l'action existante getTeacherCoursesAction({ teacherId?, classId? }) (aucune nouvelle action getTeacherClassCoursesAction). Si teacherId est omis, il est déduit du token (rôle TEACHER) ; s'il diffère du token, rôle DIRECTION ou ADMIN requis.
 getTeacherCourses filtre directement sur course.classId et pose aussi le tag cache CACHE.COURSE(orgId, classId) (ou CACHE.COURSE(orgId)) pour rester synchronisé avec COURSE_TEACHER_GRAPH.
@@ -31,11 +31,11 @@ Tous les cours sont chargés ensemble : changer de cours ne relance rien.
 Compteurs, taux et alertes portent sur le cours sélectionné uniquement.
 
 Types et hooks
-Le DTO est généré automatiquement dans services/attendance/generated.types.ts via generate:types:svc -- attendance (GetStudentTeacherAttendancesDto), sans typage manuel.
+Le DTO est généré automatiquement dans services/attendance/generated.types.ts via generate:types:svc -- attendance (GetTeacherStudentAttendanceDto), sans typage manuel.
 Les hooks React Query importent depuis @/services/*/actions et font un narrowing strict (if ('error' in res) throw new Error(res.error)) pour ne jamais mettre en cache une erreur.
 
 Étapes
-Lecture DB : getStudentTeacherAttendances (attendance) + classId optionnel et cacheTag sur getTeacherCourses (course-teacher).
+Lecture DB : getTeacherStudentAttendance (attendance) + classId optionnel et cacheTag sur getTeacherCourses (course-teacher).
 Actions : getTeacherStudentAttendanceAction (rôle TEACHER, enseignant déduit du token) + évolution de getTeacherCoursesAction({ teacherId?, classId? }) et adaptation de ses appelants.
 Règle des absences consécutives (countTrailingAbsences) dans policy.ts et mapping pur buildTeacherStudentAttendance.
 Hooks useTeacherStudentAttendance et useTeacherClassCourses, appelés par StudentDetail pour avoir le taux dès l'accueil.

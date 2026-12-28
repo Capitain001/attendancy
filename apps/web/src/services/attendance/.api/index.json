@@ -2,7 +2,7 @@
   "service": "attendance",
   "path": "src/services/attendance/",
   "claude_md": "./CLAUDE.md",
-  "derived_at": "09c79a23",
+  "derived_at": "1c24ddef",
   "utils_dir": null,
   "fns": {
     "getOrgTodayAbsences": {
@@ -90,8 +90,8 @@
       "layer": "db",
       "kind": "query"
     },
-    "getStudentTeacherAttendances": {
-      "f": ".api/getStudentTeacherAttendances.json",
+    "getTeacherStudentAttendance": {
+      "f": ".api/getTeacherStudentAttendance.json",
       "layer": "db",
       "kind": "query"
     },
@@ -221,7 +221,9 @@
     "getScheduleClosingRoster": [
       "getScheduleClosingRosterAction"
     ],
-    "getStudentTeacherAttendances": [],
+    "getTeacherStudentAttendance": [
+      "getTeacherStudentAttendanceAction"
+    ],
     "getClassAttendanceRatesAction": [],
     "getOrgTodayAbsencesAction": [],
     "getTeacherAttendanceOverviewAction": [],
@@ -239,13 +241,9 @@
     "getTeacherAttendanceFicheAction": [],
     "validateSessionToken": [
       "recordAttendanceAction"
-    ],
-    "getTeacherCoursesAction": [
-      "getTeacherStudentAttendanceAction"
     ]
   },
   "deps": {
-    "validateSessionToken": "session",
-    "getTeacherCoursesAction": "course-teacher"
+    "validateSessionToken": "session"
   }
 }

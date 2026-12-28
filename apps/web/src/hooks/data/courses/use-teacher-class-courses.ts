@@ -6,7 +6,10 @@ import { useQuery } from "@tanstack/react-query";
 import { getTeacherCoursesAction } from "@/services/course-teacher/actions";
 import { CACHE_KEYS, CACHE_TIME } from "@/config/client_cache";
 
-export function useTeacherClassCourses(classId: string) {
+export function useTeacherClassCourses(
+  classId: string,
+  options?: { enabled?: boolean },
+) {
   const { data, isPending, error, refetch } = useQuery({
     queryKey: CACHE_KEYS.COURSES.TEACHER_CLASS(classId),
     queryFn: async () => {
@@ -15,6 +18,7 @@ export function useTeacherClassCourses(classId: string) {
       return res.data;
     },
     staleTime: CACHE_TIME.LONG,
+    enabled: options?.enabled,
   });
 
   return {
