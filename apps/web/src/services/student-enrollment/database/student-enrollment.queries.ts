@@ -144,3 +144,10 @@ export async function searchStudentsForEnrollment(orgId: string, classId: string
     take: 20,
   });
 }
+
+/** Nombre d'inscriptions, parmi `enrollmentIds`, appartenant à cette organisation. */
+export async function countOrgEnrollments(enrollmentIds: string[], orgId: string) {
+  return prisma.studentEnrollment.count({
+    where: { id: { in: enrollmentIds }, student: { orgId } },
+  })
+}

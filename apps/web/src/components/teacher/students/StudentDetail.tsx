@@ -10,6 +10,9 @@ import { useLocalStorage } from "@/hooks/utils/use-local-storage";
 import { buildTeacherStudentAttendance } from "@/services/attendance/utils";
 import { StudentAttendanceSection } from "./StudentAttendanceSection";
 import { StudentContactView } from "./StudentContactView";
+import { StudentNoteEditor } from "./StudentNoteEditor";
+import { StudentNotesSection, type StudentNote } from "./StudentNotesSection";
+import { useStudentNotes } from "@/hooks/data/notes/use-student-notes";
 
 export type EnrollmentDTO = NonNullable<
     Extract<
@@ -23,6 +26,11 @@ export type StudentEnrollment = Pick<
     "id" | "createdAt" | "student" | "studentGroups"
 >;
 
+type View =
+    | { name: "contact" | "attendance" | "notes" }
+    /** `note: null` = nouvelle note. */
+    | { name: "editor"; note: StudentNote | null };
+
 export function StudentDetail({
     enrollment,
     classId,
@@ -30,7 +38,9 @@ export function StudentDetail({
     enrollment: StudentEnrollment;
     classId: string;
 }) {
-    const [view, setView] = useState<"contact" | "attendance">("contact");
+    const [view, setView] = useState<View>({ name: "contact" });
+    // Le suivi concerne l'étudiant : indépendant du cours sélectionné
+    const studentNotes = useStudentNotes(enrollment.student.id);
     const [storedCourseId, setStoredCourseId] = useLocalStorage<string | null>(
         `attendancy-teacher-student-course:${classId}`,
         null,
@@ -51,9 +61,45 @@ export function StudentDetail({
         [studentAttendance.rows, selectedCourseId],
     );
 
+    const openNote = (note: StudentNote | null) => {
+        // Efface l'erreur d'une saisie précédente
+        studentNotes.save.reset();
+        studentNotes.remove.reset();
+        setView({ name: "editor", note });
+    };
+    const closeEditor = () => setView({ name: "notes" });
+    const editorError = studentNotes.save.error ?? studentNotes.remove.error;
+
     return (
         <div className="flex h-full flex-col overflow-y-auto">
-            {view === "contact" || !selectedCourseId ? (
+            {view.name === "editor" ? (
+                <StudentNoteEditor
+                    key={view.note?.id ?? "new"}
+                    note={view.note}
+                    isSaving={studentNotes.save.isPending}
+                    isRemoving={studentNotes.remove.isPending}
+                    error={editorError?.message ?? null}
+                    onSave={(content) =>
+                        studentNotes.save.mutate(
+                            { noteId: view.note?.id ?? null, content },
+                            { onSuccess: closeEditor },
+                        )
+                    }
+                    onRemove={(noteId) =>
+                        studentNotes.remove.mutate(noteId, { onSuccess: closeEditor })
+                    }
+                    onClose={closeEditor}
+                />
+            ) : view.name === "notes" ? (
+                <StudentNotesSection
+                    notes={studentNotes.notes}
+                    isPending={studentNotes.isPending}
+                    error={studentNotes.error}
+                    onRetry={() => void studentNotes.refetch()}
+                    onBack={() => setView({ name: "contact" })}
+                    onOpenNote={openNote}
+                />
+            ) : view.name === "contact" || !selectedCourseId ? (
                 <StudentContactView
                     enrollment={enrollment}
                     courses={teacherCourses.courses}
@@ -68,7 +114,11 @@ export function StudentDetail({
                     }
                     isAttendancePending={studentAttendance.isPending}
                     attendanceError={studentAttendance.error}
-                    onOpenAttendance={() => setView("attendance")}
+                    onOpenAttendance={() => setView({ name: "attendance" })}
+                    lastNoteDate={studentNotes.notes[0]?.createdAt ?? null}
+                    isNotesPending={studentNotes.isPending}
+                    notesError={studentNotes.error}
+                    onOpenNotes={() => setView({ name: "notes" })}
                 />
             ) : (
                 <StudentAttendanceSection
@@ -76,7 +126,7 @@ export function StudentDetail({
                     isPending={studentAttendance.isPending}
                     error={studentAttendance.error}
                     onRetry={() => void studentAttendance.refetch()}
-                    onBack={() => setView("contact")}
+                    onBack={() => setView({ name: "contact" })}
                 />
             )}
         </div>

@@ -63,3 +63,11 @@ export async function getTeacherCourses(
     hours: r.hours,
   }))
 }
+
+/** Cet enseignant est-il affecté à ce cours, dans cette organisation ? (contrôle d'accès, sans cache) */
+export async function isCourseTeacher(courseId: string, teacherId: string, orgId: string) {
+  const count = await prisma.courseTeacher.count({
+    where: { teacherId, course: { id: courseId, orgId, deletedAt: null } },
+  })
+  return count > 0
+}

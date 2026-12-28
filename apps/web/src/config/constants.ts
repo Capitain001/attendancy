@@ -105,6 +105,7 @@ const UNIQUE_CONSTRAINT_ERROR = {
   [SCHEMA.UNIQUES.ORGANIZATION_USAGE_ORG_ID_KEY]: "Les statistiques d'usage de cette organisation existent déjà",
   [SCHEMA.UNIQUES.USER_ORGANIZATION_USER_ID_ORG_ID_KEY]: 'Cet utilisateur est déjà membre de cette organisation',
   [SCHEMA.UNIQUES.USER_DEVICE_USER_ID_DEVICE_ID_KEY]: 'Cet appareil est déjà enregistré pour cet utilisateur',
+  [SCHEMA.UNIQUES.USER_DEVICE_PUSH_TOKEN_KEY]: 'Ce jeton de notification est déjà associé à un appareil',
   [SCHEMA.UNIQUES.PUSH_SUBSCRIPTION_ENDPOINT_KEY]: 'Cet abonnement push existe déjà',
   [SCHEMA.UNIQUES.PUSH_SUBSCRIPTION_ENDPOINT_USER_ID_KEY]: 'Cet abonnement push est déjà lié à cet utilisateur',
 
@@ -173,6 +174,7 @@ const UNIQUE_CONSTRAINT_ERROR = {
   [SCHEMA.UNIQUES.CHANNEL_GROUP_ID_TYPE_KEY]: 'Un canal de ce type existe déjà pour ce groupe',
   [SCHEMA.UNIQUES.EVENT_PARTICIPANT_EVENT_ID_USER_ID_KEY]: 'Cet utilisateur participe déjà à cet événement',
   [SCHEMA.UNIQUES.REALTIME_ITEM_ITEM_ID_CHANNEL_ID_KEY]: 'Cet élément est déjà présent dans ce canal',
+  [SCHEMA.UNIQUES.NOTIFICATION_DEDUPE_KEY_KEY]: 'Cette notification a déjà été enregistrée',
 } as const satisfies Record<UniqueConstraintName, string>
 
 const FK_CONSTRAINT_ERROR = {

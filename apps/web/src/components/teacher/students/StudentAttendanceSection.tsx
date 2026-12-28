@@ -1,10 +1,9 @@
 // src/components/teacher/students/StudentAttendanceSection.tsx
-import { ArrowLeft } from "lucide-react";
-
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AttendanceStatus } from "@/generated/prisma/browser";
 import type { buildTeacherStudentAttendance } from "@/services/attendance/utils";
+import { StudentSectionHeader } from "./StudentSectionHeader";
 
 type Attendance = ReturnType<typeof buildTeacherStudentAttendance>;
 
@@ -40,17 +39,7 @@ export function StudentAttendanceSection({
 }) {
     return (
         <section className="flex flex-col gap-6 px-4 pt-2 pb-6">
-            <header className="flex items-center justify-between gap-4">
-                <button
-                    type="button"
-                    onClick={onBack}
-                    aria-label="Retour"
-                    className="inline-flex min-h-9 shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                    <ArrowLeft aria-hidden="true" className="size-4" />
-                </button>
-                <h2 className="text-lg font-semibold text-foreground">Présence</h2>
-            </header>
+            <StudentSectionHeader title="Présence" onBack={onBack} />
 
             {isPending ? (
                 <div aria-busy="true" aria-label="Chargement" className="flex flex-col gap-3">

@@ -34,3 +34,13 @@ npx tsx scripts/generate/types/types.ts evaluation
 # résumé
 npx tsx scripts/generate/summary/summary.ts evaluation
 ```
+
+## Règles métier (`policy.ts`)
+- Moyenne pondérée par les coefficients, notes ramenées sur 20, par cours.
+- Absent = 0 ; Dispensé (dont absence justifiée) et En attente : exclus.
+- Signal sous 10/20. Évaluation à venir sans note : masquée du suivi étudiant.
+- Saisie : note entre 0 et le barème si « Noté », sinon aucune note ; barème jamais sous une note saisie.
+
+## Accès (`access.ts`)
+- Rôles `TEACHER`, `DIRECTION`, `ADMIN` ; un enseignant ne touche que les cours auxquels il est affecté.
+- Les inscriptions notées doivent appartenir à l'organisation (pas forcément à la classe : rattrapage).

@@ -19,6 +19,7 @@ import { key } from "./engine";
 export const CACHE = {
   ORG: key("org"),
   ROOM: key("room"),
+  NOTE: key("note"),
   CLASS: key("class"),
   GROUP: key("group"),
   ACADEMIC_YEAR: key("academic-year"),

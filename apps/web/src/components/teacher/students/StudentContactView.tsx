@@ -6,6 +6,7 @@ import { getStudentName } from "@/components/personal/teacher/utils";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatNoteDate } from "./note-date";
 import type { StudentEnrollment } from "./StudentDetail";
 
 export function StudentContactView({
@@ -21,6 +22,10 @@ export function StudentContactView({
     isAttendancePending,
     attendanceError,
     onOpenAttendance,
+    lastNoteDate,
+    isNotesPending,
+    notesError,
+    onOpenNotes,
 }: {
     enrollment: StudentEnrollment;
     courses: { id: string; name: string }[];
@@ -35,6 +40,10 @@ export function StudentContactView({
     isAttendancePending: boolean;
     attendanceError: string | null;
     onOpenAttendance: () => void;
+    lastNoteDate: Date | null;
+    isNotesPending: boolean;
+    notesError: string | null;
+    onOpenNotes: () => void;
 }) {
     const { student, createdAt } = enrollment;
     const { user } = student;
@@ -89,7 +98,7 @@ export function StudentContactView({
                 </div>
             </dl>
 
-            <div className="mt-3 px-4 pb-6 text-sm">
+            <div className="mt-3 px-4 text-sm">
                 {courses.length > 0 ? (
                     <div className="divide-y divide-border/40 border-t border-border/40">
                         {courses.length > 1 && (
@@ -159,6 +168,29 @@ export function StudentContactView({
                         )}
                     </div>
                 )}
+            </div>
+
+            {/* Bloc à part : le suivi ne dépend pas du sélecteur de cours */}
+            <div className="mt-4 px-4 pb-6 text-sm">
+                <button
+                    type="button"
+                    onClick={onOpenNotes}
+                    className="flex w-full items-center justify-between gap-4 border-t border-border/40 py-3 text-left transition-opacity hover:opacity-75"
+                >
+                    <span className="text-muted-foreground">Suivi</span>
+                    <span className="flex items-center gap-1.5">
+                        {isNotesPending ? (
+                            <Skeleton aria-label="Chargement du suivi" className="h-4 w-16" />
+                        ) : notesError ? (
+                            <span className="text-muted-foreground">Indisponible</span>
+                        ) : lastNoteDate === null ? (
+                            <span className="text-muted-foreground">Aucune note</span>
+                        ) : (
+                            <span className="font-medium">{formatNoteDate(lastNoteDate)}</span>
+                        )}
+                        <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+                    </span>
+                </button>
             </div>
         </>
     );

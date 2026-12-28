@@ -10,6 +10,9 @@ export const CACHE_KEYS = {
     BY_SCHEDULE: subKey("attendances", "by-schedule"),
     TEACHER_STUDENT: subKey("attendances", "teacher-student"),
   },
+  NOTES: {
+    BY_STUDENT: subKey("notes", "by-student"),
+  },
   SCHEDULES: {
     PLANNING: (filters: Record<string, unknown>) => ["schedules", "planning", filters] as const,
     DAYS: (month: string, filters?: Record<string, unknown>) =>

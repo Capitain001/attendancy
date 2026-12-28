@@ -158,3 +158,7 @@ export async function getCourses(orgId: string, classId?: string, limit?: number
   })
 }
 
+/** Le cours existe-t-il, non supprimé, dans cette organisation ? */
+export async function isCourseInOrg(courseId: string, orgId: string) {
+  return (await prisma.course.count({ where: { id: courseId, orgId, deletedAt: null } })) > 0
+}

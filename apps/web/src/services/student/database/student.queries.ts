@@ -478,3 +478,11 @@ export async function getStudents(orgId: string) {
     orderBy: [{ user: { lastName: 'asc' } }, { user: { firstName: 'asc' } }],
   })
 }
+
+/** L'étudiant existe-t-il, non supprimé, dans cette organisation ? */
+export async function isStudentInOrg(studentId: string, orgId: string) {
+  const count = await prisma.student.count({
+    where: { id: studentId, orgId, deletedAt: null },
+  })
+  return count > 0
+}

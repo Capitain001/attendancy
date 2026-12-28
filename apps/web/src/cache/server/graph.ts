@@ -34,6 +34,7 @@ import { CACHE } from "./key";
 // les tags à invalider. Importer ici uniquement les services concernés.
 import { ORG_GRAPH } from "@/services/organization/cache";
 import { ROOM_GRAPH } from "@/services/room/cache";
+import { NOTE_GRAPH } from "@/services/note/cache";
 import { TERM_GRAPH } from "@/services/term/cache";
 import { ACADEMIC_YEAR_GRAPH } from "@/services/academic-year/cache";
 import { DEPARTMENT_GRAPH } from "@/services/department/cache";
@@ -80,6 +81,7 @@ export { CACHE };
 export const CACHE_GRAPH = {
   ...ORG_GRAPH,
   ...ROOM_GRAPH,
+  ...NOTE_GRAPH,
   ...TERM_GRAPH,
   ...ACADEMIC_YEAR_GRAPH,
   ...DEPARTMENT_GRAPH,

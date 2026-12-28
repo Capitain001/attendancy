@@ -2,6 +2,8 @@
 import { prisma } from "@/lib/prisma";
 import { tryConstraint } from "@/utils/server/prisma";
 import { invalidateEvent } from "@/cache/server/graph";
+import { countOrgEnrollments } from "@/services/student-enrollment/server";
+import { getGradeError, isMaxScoreAllowed, normalizeScore } from "../policy";
 import type {
   CreateEvaluationOutput,
   UpdateEvaluationDataOutput,
@@ -24,6 +26,16 @@ export async function updateEvaluation(
   orgId: string,
   data: UpdateEvaluationDataOutput,
 ) {
+  if (data.maxScore !== undefined) {
+    const { _max } = await prisma.grade.aggregate({
+      where: { evaluationId, evaluation: { orgId } },
+      _max: { score: true },
+    });
+    if (!isMaxScoreAllowed(data.maxScore, _max.score)) {
+      throw new Error(`Une note de ${_max.score} est déjà saisie : le barème ne peut pas être inférieur.`);
+    }
+  }
+
   const result = await tryConstraint(
     prisma.evaluation.update({
       where: { id: evaluationId, orgId },
@@ -53,10 +65,22 @@ export async function upsertGrades(
 ) {
   const evaluation = await prisma.evaluation.findFirst({
     where: { id: evaluationId, orgId },
-    select: { id: true },
+    select: { id: true, maxScore: true },
   });
   if (!evaluation) {
     throw new Error("Évaluation introuvable");
+  }
+
+  // Tout est refusé si une seule saisie est invalide : pas d'enregistrement partiel
+  for (const grade of grades) {
+    const error = getGradeError(grade, evaluation.maxScore);
+    if (error) throw new Error(error);
+  }
+
+  // Même organisation exigée ; pas la même classe (un rattrapage peut viser une autre classe)
+  const enrollmentIds = [...new Set(grades.map((g) => g.enrollmentId))];
+  if ((await countOrgEnrollments(enrollmentIds, orgId)) !== enrollmentIds.length) {
+    throw new Error("Inscription introuvable");
   }
 
   const result = await prisma.$transaction(
@@ -72,12 +96,12 @@ export async function upsertGrades(
           evaluationId,
           enrollmentId: g.enrollmentId,
           status: g.status,
-          score: g.score,
+          score: normalizeScore(g),
           comment: g.comment,
         },
         update: {
           status: g.status,
-          score: g.score,
+          score: normalizeScore(g),
           comment: g.comment,
         },
         select: { id: true, enrollmentId: true, status: true, score: true },
