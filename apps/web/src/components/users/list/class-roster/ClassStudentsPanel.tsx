@@ -131,8 +131,9 @@ export function ClassStudentsPanel({ classId }: { classId: string }) {
       >
         {selectedEnrollment && (
           <StudentDetail
+            key={selectedEnrollment.id}
+            classId={classId}
             enrollment={selectedEnrollment}
-            onClose={() => setSelectedEnrollment(null)}
           />
         )}
       </ResponsiveDrawer>

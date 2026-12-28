@@ -25,6 +25,7 @@ export default async function ClassStudentsPage({ params }: PageProps) {
 
   return (
     <TClassStudentsScreen
+      classId={classId}
       enrollments={hasError ? [] : (res.data ?? [])}
       invitationHref={invitationHref}
       loadError={hasError}

@@ -1,7 +1,7 @@
 {
   "name": "getTeacherAttendanceOverviewAction",
   "file": "src/services/attendance/actions/analytics.ts",
-  "sig": "() => Promise<{ error: string; data?: undefined; } | { data: { totals: { present: number; late: number; absent: number; excused: number; denominator: number; rate: number | null; sessions: number; }; byCourse: { ...; }[]; absentees: { ...; }[]; }; error?: undefined; }>",
+  "sig": "() => Promise<{ error: string; data?: undefined; } | { data: { totals: { present: number; late: number; absent: number; excused: number; denominator: AttendanceStatus; rate: number | null; sessions: number; }; byCourse: { present: number; ... 9 more ...; className: string; }[]; absentees: { ...; }[]; }; error?: undefined;...",
   "calls": [
     "getTeacherAttendanceOverview"
   ],

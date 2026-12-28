@@ -11,3 +11,13 @@ export const getTeacherAttendanceOverviewSchema = v.object({
 
 export type GetTeacherAttendanceOverviewInput = v.InferInput<typeof getTeacherAttendanceOverviewSchema>
 export type GetTeacherAttendanceOverviewOutput = v.InferOutput<typeof getTeacherAttendanceOverviewSchema>
+
+// ─── Présence d'un étudiant (fiche enseignant) ───────────────────────────────
+
+export const getTeacherStudentAttendanceSchema = v.object({
+  studentId: v.pipe(v.string(), v.uuid('Étudiant invalide')),
+  classId: v.pipe(v.string(), v.uuid('Classe invalide')),
+})
+
+export type GetTeacherStudentAttendanceInput = v.InferInput<typeof getTeacherStudentAttendanceSchema>
+export type GetTeacherStudentAttendanceOutput = v.InferOutput<typeof getTeacherStudentAttendanceSchema>

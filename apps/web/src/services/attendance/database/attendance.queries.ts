@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { AttendanceStatus } from "@/generated/prisma/browser";
 import { computeAttendanceRate, type AttendanceCounts } from "../policy";
 import { completedScheduleWhere } from "./filter";
+import type { GetTeacherStudentAttendanceOutput } from "../validation";
 
 export async function getScheduleAttendances(
     scheduleId: string
@@ -323,4 +324,37 @@ export async function getScheduleClosingRoster(
   });
 
   return { schedule, students: roster };
+}
+
+/**
+ * Présences validées d'un étudiant aux séances d'un enseignant dans une classe,
+ * de la plus récente à la plus ancienne. `justifications` non vide = approuvée.
+ * Volume borné (un étudiant, un enseignant, une classe) : pas de pagination.
+ */
+export async function getStudentTeacherAttendances(
+  params: GetTeacherStudentAttendanceOutput & { orgId: string; teacherId: string },
+) {
+  const { studentId, classId, orgId, teacherId } = params;
+  return prisma.attendance.findMany({
+    where: {
+      studentId,
+      schedule: { orgId, classId, teacherId, ...completedScheduleWhere },
+    },
+    select: {
+      id: true,
+      status: true,
+      schedule: {
+        select: {
+          courseId: true,
+          startTime: true,
+          justifications: {
+            where: { studentId, status: "APPROVED" },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      },
+    },
+    orderBy: { schedule: { startTime: "desc" } },
+  });
 }

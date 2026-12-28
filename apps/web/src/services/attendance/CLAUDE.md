@@ -22,6 +22,7 @@ Rôle : Gestion du domaine `attendance`.
 | `actions/attendance.mutations.ts` | Écritures serveur (Validation + AuthGuard) |
 | `actions/attendance.queries.ts` | Lectures serveur exposées au frontend |
 | `actions/index.ts` | Barrel exports des actions |
+| `helpers/teacher-student-attendance.ts` | Mapping pur de la fiche enseignant (un cours ou tous) |
 | `server.ts` | Point d'entrée serveur cross-service pour les calculs et lectures autorisés |
 | `cache.ts` | <SERVICE>_GRAPH : événement → tags à invalider |
 | `database/analytics.ts` | Fichier interne |
@@ -50,3 +51,9 @@ Règles de clôture : `planClosingStatuses` (`utils.ts`). Retraits gardés sur l
 - `closeOverdueSessions` (service session) clôture la séance sans toucher aux présences.
 - `Session.attendanceValidatedAt = null` : « à valider ». Exclue des taux (`completedScheduleWhere`).
 - Seul `finalizeSession` (prof) fige les présences.
+
+## Présence d'un étudiant (fiche enseignant)
+
+- `getTeacherStudentAttendanceAction` renvoie les lignes brutes : rôle `TEACHER`, enseignant déduit du token, séances validées.
+- Les cours viennent de `getTeacherCoursesAction({ classId })` (service `course-teacher`), partagés par les sections de la fiche. Aucune dépendance entre les deux actions.
+- `buildTeacherStudentAttendance` (pur) filtre par cours et calcule compteurs, taux, signaux et dernières séances.

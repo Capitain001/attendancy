@@ -1,7 +1,7 @@
 {
   "name": "assignTeacher",
   "file": "src/services/course-teacher/database/course-teacher.mutations.ts",
-  "sig": "(data: AssignTeacherOutput & { orgId: string }) => Promise<{ id: string; isMain: boolean; }>",
+  "sig": "(data: AssignTeacherOutput & { orgId: string }) => Promise<unknown>",
   "composes": [
     "getCourseClassId"
   ],

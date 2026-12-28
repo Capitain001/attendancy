@@ -23,3 +23,11 @@ export const syncCourseTeachersSchema = object({
 
 export type SyncCourseTeachersInput  = InferInput<typeof syncCourseTeachersSchema>
 export type SyncCourseTeachersOutput = InferOutput<typeof syncCourseTeachersSchema>
+
+export const getTeacherCoursesSchema = object({
+  teacherId: optional(pipe(string(), uuid('ID enseignant invalide'))),
+  classId:   optional(pipe(string(), uuid('ID classe invalide'))),
+})
+
+export type GetTeacherCoursesInput  = InferInput<typeof getTeacherCoursesSchema>
+export type GetTeacherCoursesOutput = InferOutput<typeof getTeacherCoursesSchema>

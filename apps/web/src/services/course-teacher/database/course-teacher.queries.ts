@@ -4,6 +4,7 @@
 import { cacheTag, cacheLife } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { CACHE } from '@/cache/server/key';;;
+import type { GetTeacherCoursesOutput } from '../validation'
 
 export async function getCourseTeachers(courseId: string, orgId: string) {
   'use cache'
@@ -33,15 +34,20 @@ export async function getCourseTeachersIds(courseId: string, orgId: string) {
   })
 }
 
-export async function getTeacherCourses(teacherId: string, orgId: string) {
+export async function getTeacherCourses(
+  teacherId: string,
+  orgId: string,
+  { classId }: Pick<GetTeacherCoursesOutput, 'classId'> = {},
+) {
   'use cache'
   cacheTag(CACHE.TEACHER(orgId, teacherId))
+  cacheTag(classId ? CACHE.COURSE(orgId, classId) : CACHE.COURSE(orgId))
   cacheLife(CACHE.TEACHER.life)
 
   const rows = await prisma.courseTeacher.findMany({
     where: {
       teacherId,
-      course: { orgId, deletedAt: null },
+      course: { orgId, deletedAt: null, ...(classId ? { classId } : {}) },
     },
     select: {
       isMain: true,

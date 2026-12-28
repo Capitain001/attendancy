@@ -2,7 +2,7 @@
   "service": "attendance",
   "path": "src/services/attendance/",
   "claude_md": "./CLAUDE.md",
-  "derived_at": "1d1dee3",
+  "derived_at": "55050066",
   "utils_dir": null,
   "fns": {
     "getOrgTodayAbsences": {
@@ -85,6 +85,16 @@
       "layer": "db",
       "kind": "query"
     },
+    "getScheduleClosingRoster": {
+      "f": ".api/getScheduleClosingRoster.json",
+      "layer": "db",
+      "kind": "query"
+    },
+    "getStudentTeacherAttendances": {
+      "f": ".api/getStudentTeacherAttendances.json",
+      "layer": "db",
+      "kind": "query"
+    },
     "getClassAttendanceRatesAction": {
       "f": ".api/getClassAttendanceRatesAction.json",
       "layer": "action",
@@ -145,6 +155,16 @@
       "layer": "action",
       "kind": "server-action"
     },
+    "getScheduleClosingRosterAction": {
+      "f": ".api/getScheduleClosingRosterAction.json",
+      "layer": "action",
+      "kind": "server-action"
+    },
+    "getTeacherStudentAttendanceAction": {
+      "f": ".api/getTeacherStudentAttendanceAction.json",
+      "layer": "action",
+      "kind": "server-action"
+    },
     "getTeacherAttendanceFicheAction": {
       "f": ".api/getTeacherAttendanceFicheAction.json",
       "layer": "action",
@@ -195,7 +215,14 @@
       "getStudentAttendanceSummaryAction"
     ],
     "getExpectedAttendees": [
-      "markScheduleAbsences"
+      "markScheduleAbsences",
+      "getScheduleClosingRoster"
+    ],
+    "getScheduleClosingRoster": [
+      "getScheduleClosingRosterAction"
+    ],
+    "getStudentTeacherAttendances": [
+      "getTeacherStudentAttendanceAction"
     ],
     "getClassAttendanceRatesAction": [],
     "getOrgTodayAbsencesAction": [],
@@ -209,6 +236,8 @@
     "getOrgStudentAttendanceRatesAction": [],
     "getAttendanceReportAction": [],
     "getScheduleAttendancesAction": [],
+    "getScheduleClosingRosterAction": [],
+    "getTeacherStudentAttendanceAction": [],
     "getTeacherAttendanceFicheAction": [],
     "validateSessionToken": [
       "recordAttendanceAction"

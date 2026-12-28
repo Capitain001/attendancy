@@ -1,7 +1,7 @@
 {
   "name": "confirmAllAttendances",
   "file": "src/services/attendance/database/attendance.mutations.ts",
-  "sig": "(scheduleId: string) => Promise<{ confirmed: number; userIds: string[]; }>",
+  "sig": "(scheduleId: string) => Promise<{ confirmed: any; userIds: any; }>",
   "composes": [],
   "rules": [],
   "why_ref": ""

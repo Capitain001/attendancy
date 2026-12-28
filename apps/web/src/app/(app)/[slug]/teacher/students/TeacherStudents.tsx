@@ -44,7 +44,9 @@ function matchesQuery(enrollment: StudentEnrollment, query: string) {
 
 export function TeacherStudents({ groups }: TeacherStudentsProps) {
   const [query, setQuery] = useState('')
-  const [selectedEnrollment, setSelectedEnrollment] = useState<StudentEnrollment | null>(null)
+  const [selected, setSelected] = useState<{ enrollment: StudentEnrollment; classId: string } | null>(
+    null,
+  )
 
   // Un étudiant présent dans plusieurs classes est répété dans chacune d'elles.
   const visibleGroups = useMemo(
@@ -94,7 +96,10 @@ export function TeacherStudents({ groups }: TeacherStudentsProps) {
                       Aucun étudiant inscrit.
                     </p>
                   ) : (
-                    <StudentList students={g.students} onSelect={setSelectedEnrollment} />
+                    <StudentList
+                      students={g.students}
+                      onSelect={(enrollment) => setSelected({ enrollment, classId: g.classId })}
+                    />
                   )}
                 </ClassSection>
               ))}
@@ -106,17 +111,18 @@ export function TeacherStudents({ groups }: TeacherStudentsProps) {
       )}
 
       <ResponsiveDrawer
-        open={selectedEnrollment !== null}
+        open={selected !== null}
         onOpenChange={(open) => {
-          if (!open) setSelectedEnrollment(null)
+          if (!open) setSelected(null)
         }}
-        title={selectedEnrollment ? studentName(selectedEnrollment.student.user) : 'Étudiant'}
+        title={selected ? studentName(selected.enrollment.student.user) : 'Étudiant'}
         description="Détail de l'étudiant"
       >
-        {selectedEnrollment && (
+        {selected && (
           <StudentDetail
-            enrollment={selectedEnrollment}
-            onClose={() => setSelectedEnrollment(null)}
+            key={selected.enrollment.id}
+            enrollment={selected.enrollment}
+            classId={selected.classId}
           />
         )}
       </ResponsiveDrawer>

@@ -11,7 +11,7 @@ export default async function PersonalTeacherStudentsPage() {
   const teacherId = await getCurrentTeacherId();
   if (!teacherId) return <div />;
 
-  const coursesResult = await getTeacherCoursesAction(teacherId);
+  const coursesResult = await getTeacherCoursesAction({ teacherId });
   const courses = "data" in coursesResult ? coursesResult.data ?? [] : [];
   const classMap = new Map<string, string>();
 

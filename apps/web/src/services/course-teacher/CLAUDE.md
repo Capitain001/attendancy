@@ -38,6 +38,10 @@ pas de `deletedAt` sur le modèle.
   recreate) — `principalId` vide = aucun principal.
 - Ownership : `deleteTeacherFromCourse` scope via `course: { orgId }` (le modèle
   n'a pas d'`orgId` direct).
+- `getTeacherCoursesAction({ teacherId?, classId? })` : `teacherId` omis → déduit du
+  token (rôle `TEACHER`) ; `teacherId` différent du token → rôle `DIRECTION` / `ADMIN`
+  requis. `getTeacherCourses` filtre optionnellement par `classId` et pose le tag
+  `CACHE.COURSE` en plus de `CACHE.TEACHER`.
 
 ## Questions ouvertes
 - `hours` non exposé par `syncCourseTeachers` (co-enseignement fin) — à ajouter si besoin.

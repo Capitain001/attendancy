@@ -8,6 +8,7 @@ import type { InvitationStatus } from "@/types/invitation";
 export const CACHE_KEYS = {
   ATTENDANCES: {
     BY_SCHEDULE: subKey("attendances", "by-schedule"),
+    TEACHER_STUDENT: subKey("attendances", "teacher-student"),
   },
   SCHEDULES: {
     PLANNING: (filters: Record<string, unknown>) => ["schedules", "planning", filters] as const,
@@ -34,6 +35,10 @@ export const CACHE_KEYS = {
   PLANNING: {
     RESOURCES_ALL: ["planning", "resources"] as const,
     RESOURCES: (classId: string) => ["planning", "resources", classId] as const,
+  },
+
+  COURSES: {
+    TEACHER_CLASS: subKey("courses", "teacher-class"),
   },
 
   SESSIONS: {

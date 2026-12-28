@@ -1,7 +1,7 @@
 {
   "name": "markScheduleAbsences",
   "file": "src/services/attendance/database/attendance.mutations.ts",
-  "sig": "(scheduleId: string, tx: Prisma.TransactionClient = prisma) => Promise<{ absentUserIds: string[]; absentStudentIds: string[]; audience: number; }>",
+  "sig": "(scheduleId: string, tx: Prisma.TransactionClient = prisma, closing: { excludedIds?: readonly string[]; presentStudentIds?: readonly string[]; notes?: readonly { studentId: string; note: string }[] } = {}) => Promise<{ presentUserIds: any[]; absentUserIds: any[]; excusedUserIds: any; absentStudentIds: string[]; audience: any; }>",
   "composes": [
     "getExpectedAttendees"
   ],

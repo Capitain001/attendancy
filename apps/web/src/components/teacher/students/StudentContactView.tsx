@@ -1,0 +1,127 @@
+// src/components/teacher/students/StudentContactView.tsx
+import { ChevronRight, Mail, Phone } from "lucide-react";
+
+import { StudentAvatar } from "@/components/personal/teacher/student/StudentAvatar";
+import { getStudentName } from "@/components/personal/teacher/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { StudentEnrollment } from "./StudentDetail";
+
+const ALL_COURSES = "all";
+
+export function StudentContactView({
+    enrollment,
+    courses,
+    selectedCourseId,
+    onSelectCourse,
+    attendanceRate,
+    onOpenAttendance,
+}: {
+    enrollment: StudentEnrollment;
+    courses: { id: string; name: string }[];
+    selectedCourseId: string | null;
+    onSelectCourse: (courseId: string | null) => void;
+    attendanceRate: number | null;
+    onOpenAttendance: () => void;
+}) {
+    const { student, createdAt } = enrollment;
+    const { user } = student;
+
+    return (
+        <>
+            <div className="flex flex-col items-center gap-2 px-6 pb-6 pt-4 text-center">
+                <StudentAvatar user={user} className="size-20" />
+                <h2 className="text-lg font-semibold leading-tight">{getStudentName(user)}</h2>
+                <p className="text-xs text-muted-foreground">
+                    Inscrit depuis le{" "}
+                    {createdAt.toLocaleDateString("fr-FR", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                    })}
+                </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 px-4">
+                {user.phone ? (
+                    <a
+                        href={`tel:${user.phone}`}
+                        className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-medium text-primary-foreground"
+                    >
+                        <Phone className="size-4" />
+                        Appeler
+                    </a>
+                ) : (
+                    <span className="flex h-11 items-center justify-center gap-2 rounded-xl bg-muted text-sm text-muted-foreground">
+                        <Phone className="size-4" />
+                        Indisponible
+                    </span>
+                )}
+                <a
+                    href={`mailto:${user.email}`}
+                    className="flex h-11 items-center justify-center gap-2 rounded-xl border border-border text-sm font-medium"
+                >
+                    <Mail className="size-4" />
+                    Mail
+                </a>
+            </div>
+
+            <dl className="mt-6 divide-y divide-border/40 px-4 text-sm">
+                <div className="flex justify-between gap-4 py-3">
+                    <dt className="text-muted-foreground">Email</dt>
+                    <dd className="truncate font-medium">{user.email}</dd>
+                </div>
+                <div className="flex justify-between gap-4 py-3">
+                    <dt className="text-muted-foreground">Téléphone</dt>
+                    <dd className="font-medium">{user.phone || "Non renseigné"}</dd>
+                </div>
+            </dl>
+
+            <div className="mt-3 px-4 pb-6 text-sm">
+                <div className="divide-y divide-border/40 border-t border-border/40">
+                    {courses.length > 1 && (
+                        <div>
+                            <Select
+                                value={selectedCourseId ?? ALL_COURSES}
+                                onValueChange={(value) => onSelectCourse(value === ALL_COURSES ? null : value)}
+                            >
+                                <SelectTrigger
+                                    aria-label="Cours"
+                                    className="h-auto w-full justify-between gap-1.5 border-0 bg-transparent px-0 py-3 font-medium shadow-none focus-visible:ring-0 data-[size=default]:h-auto dark:bg-transparent dark:hover:bg-transparent"
+                                >
+                                    <span className="font-normal text-muted-foreground">Cours</span>
+                                    <span className="ml-auto truncate">
+                                        <SelectValue />
+                                    </span>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={ALL_COURSES}>Tous les cours</SelectItem>
+                                    {courses.map(({ id, name }) => (
+                                        <SelectItem key={id} value={id}>
+                                            {name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={onOpenAttendance}
+                        className="flex w-full items-center justify-between gap-4 py-3 text-left transition-opacity hover:opacity-75"
+                    >
+                        <span className="text-muted-foreground">Présence</span>
+                        <span className="flex items-center gap-1.5">
+                            {attendanceRate !== null ? (
+                                <span className="font-medium tabular-nums">{attendanceRate} %</span>
+                            ) : (
+                                <span className="text-muted-foreground">—</span>
+                            )}
+                            <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </>
+    );
+}

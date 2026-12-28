@@ -12,7 +12,7 @@ export default async function Page() {
   const teacherId = await getCurrentTeacherId()
   if (!teacherId) return <div />
 
-  const coursesRes = await getTeacherCoursesAction(teacherId)
+  const coursesRes = await getTeacherCoursesAction({ teacherId })
   const courses = 'data' in coursesRes ? (coursesRes.data ?? []) : []
 
   const classMap = new Map<string, string>()

@@ -20,14 +20,14 @@ export default async function TeacherDetailRoute({ params }: Props) {
 
   const [teacherResult, coursesResult, schedulesResult, unavailResult] = await Promise.all([
     getTeacherAction(teacherId),
-    getTeacherCoursesAction(teacherId),
+    getTeacherCoursesAction({ teacherId }),
     getTeacherSchedulesAction({teacherId, rangeStart, rangeEnd}),
     getTeacherUnavailabilitiesAction(teacherId),
   ])
 
   if ('error' in teacherResult) notFound()
 
-  const courses         = Array.isArray(coursesResult) ? coursesResult : []
+  const courses          = 'error' in coursesResult ? [] : (coursesResult.data ?? [])
   const schedules       = 'error' in schedulesResult ? [] : schedulesResult.data
   const unavailabilities = 'error' in unavailResult   ? [] : unavailResult.data
 

@@ -2,7 +2,7 @@
 // Régénérer : npx tsx scripts/generate/types/types.ts attendance
 // Pour surcharger un type, définissez-le dans ./types.ts (jamais écrasé).
 
-import { getOrgTodayAbsences, getClassAttendanceRates, getAttendanceReport, getTeacherAttendanceOverview, recordAttendance, createAttendance, confirmAttendance, confirmAllAttendances, markScheduleAbsences, getScheduleAttendances, getStudentAttendances, getUserAttendance, getStudentAttendanceStatusCounts, getOrgStudentAttendanceRates, getStudentAttendanceSummary, getExpectedAttendees } from './database'
+import { getOrgTodayAbsences, getClassAttendanceRates, getAttendanceReport, getTeacherAttendanceOverview, recordAttendance, createAttendance, confirmAttendance, confirmAllAttendances, markScheduleAbsences, getScheduleAttendances, getStudentAttendances, getUserAttendance, getStudentAttendanceStatusCounts, getOrgStudentAttendanceRates, getStudentAttendanceSummary, getExpectedAttendees, getScheduleClosingRoster, getStudentTeacherAttendances } from './database'
 
 export type GetOrgTodayAbsencesDto = Awaited<ReturnType<typeof getOrgTodayAbsences>>
 export type GetClassAttendanceRatesDto = Awaited<ReturnType<typeof getClassAttendanceRates>>
@@ -20,3 +20,5 @@ export type GetStudentAttendanceStatusCountsDto = Awaited<ReturnType<typeof getS
 export type GetOrgStudentAttendanceRatesDto = Awaited<ReturnType<typeof getOrgStudentAttendanceRates>>
 export type GetStudentAttendanceSummaryDto = Awaited<ReturnType<typeof getStudentAttendanceSummary>>
 export type GetExpectedAttendeesDto = Awaited<ReturnType<typeof getExpectedAttendees>>
+export type GetScheduleClosingRosterDto = Awaited<ReturnType<typeof getScheduleClosingRoster>>
+export type GetStudentTeacherAttendancesDto = Awaited<ReturnType<typeof getStudentTeacherAttendances>>

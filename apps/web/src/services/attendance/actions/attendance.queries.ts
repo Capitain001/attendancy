@@ -1,6 +1,8 @@
 // src/services/attendance/actions/attendance.queries.ts
 "use server";
 
+import * as v from "valibot";
+
 import { ERRORS } from "@/config";
 import { authAccess } from "@/services/auth";
 import {
@@ -10,7 +12,12 @@ import {
   getStudentAttendanceSummary,
   getOrgStudentAttendanceRates,
   getAttendanceReport,
+  getStudentTeacherAttendances,
 } from "../database";
+import {
+  getTeacherStudentAttendanceSchema,
+  type GetTeacherStudentAttendanceInput,
+} from "../validation";
 import { mockGetScheduleAttendances } from "@/data/mocks/mock.attendance";
 
 /** Historique de présence de l'étudiant courant (lecture de son propre dossier). */
@@ -111,6 +118,26 @@ export async function getScheduleClosingRosterAction({ scheduleId }: { scheduleI
     return data ? { data } : { error: "Séance introuvable." };
   } catch (error) {
     console.error("[getScheduleClosingRosterAction]", error);
+    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+  }
+}
+
+/** Présences d'un étudiant aux séances de l'enseignant courant dans une classe. */
+export async function getTeacherStudentAttendanceAction(input: GetTeacherStudentAttendanceInput) {
+  const auth = await authAccess({ requiredRole: "TEACHER" });
+  if (!auth.data) return { error: auth.error };
+  const { orgId, user } = auth.data;
+
+  const teacherId = user.organization?.teacherId;
+  if (!teacherId) return { error: "Profil enseignant introuvable." };
+
+  const parsed = v.safeParse(getTeacherStudentAttendanceSchema, input);
+  if (!parsed.success) return { error: parsed.issues[0].message };
+
+  try {
+    return { data: await getStudentTeacherAttendances({ ...parsed.output, orgId, teacherId }) };
+  } catch (error) {
+    console.error("[getTeacherStudentAttendanceAction]", error);
     return { error: error instanceof Error ? error.message : ERRORS.SERVER };
   }
 }

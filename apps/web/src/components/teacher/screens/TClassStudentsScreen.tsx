@@ -18,12 +18,14 @@ import { StudentFilter } from "../students/StudentFilter";
 interface TClassStudentsScreenProps {
   enrollments: StudentEnrollment[];
   invitationHref: string;
+  classId: string;
   loadError?: boolean;
 }
 
 export function TClassStudentsScreen({
   enrollments,
   invitationHref,
+  classId,
   loadError = false,
 }: TClassStudentsScreenProps) {
   const router = useRouter();
@@ -137,7 +139,11 @@ export function TClassStudentsScreen({
         description="Détail de l'étudiant"
       >
         {selected && (
-          <StudentDetail enrollment={selected} onClose={() => setOpen(false)} />
+          <StudentDetail
+            key={selected.id}
+            enrollment={selected}
+            classId={classId}
+          />
         )}
       </ResponsiveDrawer>
     </div>

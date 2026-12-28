@@ -1,7 +1,7 @@
 {
   "name": "confirmAttendance",
   "file": "src/services/attendance/database/attendance.mutations.ts",
-  "sig": "(attendanceId: string) => Promise<{ id: string; status: AttendanceStatus; userId: string; confirmed: boolean; }>",
+  "sig": "(attendanceId: string) => Promise<{ id: any; status: any; userId: any; confirmed: boolean; }>",
   "composes": [],
   "rules": [],
   "why_ref": ""

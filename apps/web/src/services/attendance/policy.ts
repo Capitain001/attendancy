@@ -203,6 +203,22 @@ export function isAbsenteeism(input: {
 }
 
 // -----------------------------------------------------------------------------
+// ABSENCES CONSÉCUTIVES  signal de la fiche enseignant
+// -----------------------------------------------------------------------------
+
+export const CONSECUTIVE_ABSENCES_THRESHOLD = 3;
+
+/**
+ * Nombre d'ABSENT d'affilée en partant de la séance la plus récente.
+ * Tout autre statut (EXCUSED compris) interrompt la série.
+ * @param statuses triés du plus récent au plus ancien
+ */
+export function countTrailingAbsences(statuses: readonly AttendanceStatus[]) {
+  const firstOther = statuses.findIndex((status) => status !== "ABSENT");
+  return firstOther === -1 ? statuses.length : firstOther;
+}
+
+// -----------------------------------------------------------------------------
 // TOKEN QR  règles
 // -----------------------------------------------------------------------------
 //

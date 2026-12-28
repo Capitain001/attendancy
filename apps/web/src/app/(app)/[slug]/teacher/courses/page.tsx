@@ -11,7 +11,7 @@ export default async function Page() {
   const teacherId = await getCurrentTeacherId()
   if (!teacherId) return <div />
 
-  const res = await getTeacherCoursesAction(teacherId)
+  const res = await getTeacherCoursesAction({ teacherId })
   const courses = 'data' in res ? (res.data ?? []) : []
 
   return <TeacherCourses courses={courses} />

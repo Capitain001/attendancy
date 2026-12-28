@@ -1,0 +1,26 @@
+// src/hooks/data/attendances/use-teacher-student-attendance.ts
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+
+import { getTeacherStudentAttendanceAction } from "@/services/attendance/actions";
+import { CACHE_KEYS, CACHE_TIME } from "@/config/client_cache";
+
+export function useTeacherStudentAttendance(studentId: string, classId: string) {
+  const { data, isPending, error, refetch } = useQuery({
+    queryKey: CACHE_KEYS.ATTENDANCES.TEACHER_STUDENT(classId, studentId),
+    queryFn: async () => {
+      const res = await getTeacherStudentAttendanceAction({ studentId, classId });
+      if ("error" in res) throw new Error(res.error);
+      return res.data;
+    },
+    staleTime: CACHE_TIME.SHORT,
+  });
+
+  return {
+    rows: data ?? [],
+    isPending,
+    error: error instanceof Error ? error.message : null,
+    refetch,
+  };
+}
