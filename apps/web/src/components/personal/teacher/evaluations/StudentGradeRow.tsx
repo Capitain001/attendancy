@@ -12,13 +12,10 @@ type Props = {
 
 /** Résultat à droite du nom : la forme suffit, sans libellé de statut visible. */
 function RowResult({ row, maxScore }: Pick<Props, "row" | "maxScore">) {
-  const { status, score } = row.initial;
-
-  // Absent : rien à afficher (le texte reste pour les lecteurs d'écran)
-  if (status === "ABSENT") return <span className="sr-only">Absent</span>;
+  const { score, isExcused } = row.initial;
 
   // Dispensé : grisé, comme désactivé
-  if (status === "EXCUSED") {
+  if (isExcused) {
     return (
       <>
         <span aria-hidden="true" className="text-foreground/25">-/-</span>
@@ -27,7 +24,7 @@ function RowResult({ row, maxScore }: Pick<Props, "row" | "maxScore">) {
     );
   }
 
-  // Aucune donnée : placeholder estompé
+  // Aucune note : placeholder estompé
   if (!score) {
     return (
       <>
@@ -43,7 +40,7 @@ function RowResult({ row, maxScore }: Pick<Props, "row" | "maxScore">) {
 export function StudentGradeRow({ row, maxScore, onSelect }: Props) {
   return (
     <li>
-      {/* Toute la ligne ouvre le sheet, y compris pour un absent ou un dispensé */}
+      {/* Toute la ligne ouvre le sheet, y compris pour un dispensé */}
       <button
         type="button"
         onClick={onSelect}

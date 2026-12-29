@@ -10,7 +10,7 @@ const row = (
   id: string,
   courseId: string,
   datedAt: string,
-  grades: { status: "GRADED" | "ABSENT"; score: number | null }[],
+  grades: { score: number | null; isExcused: boolean }[],
 ) => ({
   id,
   courseId,
@@ -26,14 +26,14 @@ describe("suivi des évaluations d'un étudiant", () => {
   const rows = [
     row("future", "a", "2027-01-10", []),
     row("en-attente", "a", "2026-12-20", []),
-    row("absent", "a", "2026-12-10", [{ status: "ABSENT", score: null }]),
-    row("notee", "a", "2026-12-01", [{ status: "GRADED", score: 15 }]),
-    row("autre-cours", "b", "2026-12-01", [{ status: "GRADED", score: 2 }]),
+    row("zero", "a", "2026-12-10", [{ score: 0, isExcused: false }]),
+    row("notee", "a", "2026-12-01", [{ score: 15, isExcused: false }]),
+    row("autre-cours", "b", "2026-12-01", [{ score: 2, isExcused: false }]),
   ];
 
   it("ne garde que le cours choisi et masque les évaluations à venir", () => {
     const result = buildTeacherStudentEvaluations(rows, "a", now);
-    expect(result.evaluations.map(({ id }) => id)).toEqual(["en-attente", "absent", "notee"]);
+    expect(result.evaluations.map(({ id }) => id)).toEqual(["en-attente", "zero", "notee"]);
     expect(result).toMatchObject({ average: 7.5, counted: 2, isBelow: true });
   });
 
@@ -41,10 +41,10 @@ describe("suivi des évaluations d'un étudiant", () => {
     expect(buildTeacherStudentEvaluations(rows, null, now)).toMatchObject({ average: null, evaluations: [] });
   });
 
-  it("affiche le statut quand il n'y a pas de note", () => {
-    expect(formatGradeResult(null, 20)).toBe("En attente");
-    expect(formatGradeResult({ status: "ABSENT" }, 20)).toBe("Absent");
-    expect(formatGradeResult({ status: "GRADED", score: 7.5 }, 10)).toBe("7,5 / 10");
+  it("formate la note, l'absence de note et la dispense", () => {
+    expect(formatGradeResult(null, 20)).toBe("– / 20");
+    expect(formatGradeResult({ score: 12, isExcused: true }, 20)).toBe("-/-");
+    expect(formatGradeResult({ score: 7.5, isExcused: false }, 10)).toBe("7,5 / 10");
   });
 });
 
@@ -54,21 +54,22 @@ describe("liste et feuille de notes", () => {
   const later = new Date("2026-02-01");
 
   it("classe une évaluation selon sa date et sa saisie", () => {
-    const graded = (id: string) => ({ enrollmentId: id, status: "GRADED" as const });
+    const graded = (id: string) => ({ enrollmentId: id, score: 10, isExcused: false });
     expect(getEvaluationSection({ datedAt: later, grades: [], course }, now)).toBe("upcoming");
     expect(getEvaluationSection({ datedAt: later, grades: [graded("a")], course }, now)).toBe("toGrade");
     expect(getEvaluationSection({ datedAt: now, grades: [graded("a"), graded("b")], course }, now)).toBe("graded");
   });
 
-  it("compte un absent pour zéro dans la moyenne de classe", () => {
-    expect(computeClassAverage([{ status: "GRADED", score: 10 }, { status: "ABSENT" }], 10)).toBe(10);
+  it("ignore un dispensé dans la moyenne de classe", () => {
+    const grades = [{ score: 10, isExcused: false }, { score: 2, isExcused: true }];
+    expect(computeClassAverage(grades, 10)).toBe(20);
   });
 
-  it("lit la virgule et retire la note hors statut « Noté »", () => {
-    expect(toGradeEntry("a", { status: "GRADED", score: "12,5", comment: " " })).toMatchObject({
+  it("lit la virgule et conserve la note d'un dispensé", () => {
+    expect(toGradeEntry("a", { score: "12,5", isExcused: true, comment: " " })).toMatchObject({
       score: 12.5,
+      isExcused: true,
       comment: null,
     });
-    expect(toGradeEntry("a", { status: "ABSENT", score: "12", comment: "" }).score).toBeNull();
   });
 });

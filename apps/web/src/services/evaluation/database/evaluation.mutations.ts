@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { tryConstraint } from "@/utils/server/prisma";
 import { invalidateEvent } from "@/cache/server/graph";
 import { countOrgEnrollments } from "@/services/student-enrollment/server";
-import { getGradeError, isMaxScoreAllowed, normalizeScore } from "../policy";
+import { getGradeError, isMaxScoreAllowed } from "../policy";
 import type {
   CreateEvaluationOutput,
   UpdateEvaluationDataOutput,
@@ -95,16 +95,16 @@ export async function upsertGrades(
         create: {
           evaluationId,
           enrollmentId: g.enrollmentId,
-          status: g.status,
-          score: normalizeScore(g),
+          score: g.score,
+          isExcused: g.isExcused,
           comment: g.comment,
         },
         update: {
-          status: g.status,
-          score: normalizeScore(g),
+          score: g.score,
+          isExcused: g.isExcused,
           comment: g.comment,
         },
-        select: { id: true, enrollmentId: true, status: true, score: true },
+        select: { id: true, enrollmentId: true, score: true, isExcused: true },
       }),
     ),
   );

@@ -15,24 +15,20 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
 import { useWarnBeforeUnload } from "@/hooks/utils/use-warn-before-unload";
 import { getGradeError } from "@/services/evaluation/policy";
-import { GRADE_STATUS_LABELS } from "@/services/evaluation/constants";
 import {
   buildChangedGradeEntries,
-  formatEvaluationDate,
   toGradeEntry,
   type GradeDraft,
   type GradeSheetRow,
 } from "@/services/evaluation/utils";
 import type { GradeEntryInput } from "@/services/evaluation/validation";
 
-/** Seuls statuts choisis à la main : « Noté » et « En attente » se déduisent de la note. */
-const MANUAL_STATUSES = ["ABSENT", "EXCUSED"] as const;
-
 type Props = {
   row: GradeSheetRow;
-  evaluation: { title: string; datedAt: Date; maxScore: number };
+  evaluation: { maxScore: number };
   open: boolean;
   isSaving: boolean;
   onSave: (grades: GradeEntryInput[]) => Promise<void>;
@@ -48,7 +44,6 @@ export function StudentGradeSheet({ row, evaluation, open, isSaving, onSave, onC
   const changes = buildChangedGradeEntries([row], { [row.enrollmentId]: draft });
   const isDirty = changes.length > 0;
   const error = getGradeError(toGradeEntry(row.enrollmentId, draft), evaluation.maxScore);
-  const isScoreLocked = draft.status === "ABSENT" || draft.status === "EXCUSED";
   useWarnBeforeUnload(open && isDirty);
 
   const handleOpenChange = (next: boolean) => {
@@ -88,9 +83,6 @@ export function StudentGradeSheet({ row, evaluation, open, isSaving, onSave, onC
 
             {/* Liste d'informations épurée, saisie comprise */}
             <div className="flex flex-col divide-y divide-border text-sm">
-              <Row label="Évaluation" value={evaluation.title} />
-              <Row label="Date" value={formatEvaluationDate(evaluation.datedAt)} />
-
               <label className="flex items-center justify-between gap-4 py-3">
                 <span className="text-muted-foreground">Note</span>
                 <span className="flex items-center gap-2 font-mono tabular-nums">
@@ -98,43 +90,25 @@ export function StudentGradeSheet({ row, evaluation, open, isSaving, onSave, onC
                     inputMode="decimal"
                     placeholder="–"
                     value={draft.score}
-                    disabled={isScoreLocked}
-                    // Une note saisie donne « Noté », un champ vide « En attente »
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        score: e.target.value,
-                        status: e.target.value.trim() ? "GRADED" : "PENDING",
-                      })
-                    }
+                    disabled={draft.isExcused}
+                    onChange={(e) => setDraft({ ...draft, score: e.target.value })}
                     className="w-20 bg-transparent text-right text-xl font-medium text-foreground placeholder:text-foreground/35 focus:outline-none disabled:opacity-40"
                   />
                   <span className="text-muted-foreground">/ {evaluation.maxScore}</span>
                 </span>
               </label>
 
-              {/* Bascules exclusives : un second clic désactive le statut */}
-              <div className="flex justify-end gap-1.5 py-3">
-                {MANUAL_STATUSES.map((status) => {
-                  const isActive = draft.status === status;
-                  return (
-                    <button
-                      key={status}
-                      type="button"
-                      aria-pressed={isActive}
-                      // Activer ou désactiver un statut vide la note
-                      onClick={() => setDraft({ ...draft, status: isActive ? "PENDING" : status, score: "" })}
-                      className={`rounded-xs border px-3 py-1.5 text-xs font-medium transition-colors ${
-                        isActive
-                          ? "border-foreground bg-foreground text-background"
-                          : "border-foreground/15 text-foreground/65 hover:border-foreground/30 hover:text-foreground"
-                      }`}
-                    >
-                      {GRADE_STATUS_LABELS[status]}
-                    </button>
-                  );
-                })}
-              </div>
+              {/* La note est figée, pas effacée : elle revient si on désactive */}
+              <label className="flex items-center justify-between gap-4 py-3">
+                <span className="text-muted-foreground">Dispensé</span>
+                <Switch
+                  checked={draft.isExcused}
+                  // Une saisie illisible est abandonnée : le champ figé ne permettrait plus de la corriger
+                  onCheckedChange={(isExcused) =>
+                    setDraft({ ...draft, isExcused, score: isExcused && error ? row.initial.score : draft.score })
+                  }
+                />
+              </label>
 
               <textarea
                 aria-label="Commentaire"
@@ -180,14 +154,5 @@ export function StudentGradeSheet({ row, evaluation, open, isSaving, onSave, onC
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-4 py-3">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="min-w-0 truncate font-medium text-foreground">{value}</span>
-    </div>
   );
 }

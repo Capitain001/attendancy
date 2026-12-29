@@ -30,8 +30,8 @@ export async function getCourseEvaluations(courseId: string, orgId: string) {
         select: {
           id: true,
           enrollmentId: true,
-          status: true,
           score: true,
+          isExcused: true,
         },
       },
       course: {
@@ -97,8 +97,8 @@ export async function getEvaluationDetail(evaluationId: string, orgId: string) {
         select: {
           id: true,
           enrollmentId: true,
-          status: true,
           score: true,
+          isExcused: true,
           comment: true,
           enrollment: {
             select: {
@@ -173,7 +173,7 @@ export async function getTeacherStudentEvaluations(
       datedAt: true,
       grades: {
         where: { enrollmentId },
-        select: { status: true, score: true, comment: true },
+        select: { score: true, isExcused: true, comment: true },
       },
     },
   });
@@ -193,7 +193,7 @@ export async function getTeacherEvaluations(teacherId: string, orgId: string) {
       type: true,
       title: true,
       datedAt: true,
-      grades: { select: { enrollmentId: true, status: true } },
+      grades: { select: { enrollmentId: true, score: true, isExcused: true } },
       course: {
         select: {
           class: {

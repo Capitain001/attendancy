@@ -1,12 +1,11 @@
 // src/services/evaluation/utils.ts
 // Mise en forme des évaluations d'un étudiant. Pur : utilisable dans l'UI.
-import type { GradeStatus } from "@/generated/prisma/browser";
 import { getFullName } from "@/lib/utils";
-import { GRADE_STATUS_LABELS } from "./constants";
 import {
   AVERAGE_SCALE,
   computeWeightedAverage,
   isBelowPassing,
+  isHandled,
   isVisibleEvaluation,
   toAverageScale,
   type GradeValue,
@@ -42,11 +41,11 @@ const formatNumber = (value: number) => value.toLocaleString("fr-FR", { maximumF
 
 export const formatAverage = (average: number) => `${formatNumber(average)} / ${AVERAGE_SCALE}`;
 
-/** Note sur barème si « Noté », sinon le libellé du statut. */
+/** « -/- » si dispensé, « – / barème » sans note. */
 export function formatGradeResult(grade: GradeValue | null, maxScore: number) {
-  if (!grade) return GRADE_STATUS_LABELS.PENDING;
-  if (grade.status !== "GRADED" || grade.score == null) return GRADE_STATUS_LABELS[grade.status];
-  return `${formatNumber(grade.score)} / ${formatNumber(maxScore)}`;
+  if (grade?.isExcused) return "-/-";
+  const score = grade?.score ?? null;
+  return `${score === null ? "–" : formatNumber(score)} / ${formatNumber(maxScore)}`;
 }
 
 export const formatCoefficient = (coefficient: number) => `coef. ${formatNumber(coefficient)}`;
@@ -66,13 +65,13 @@ export const EVALUATION_SECTIONS = [
 
 type ProgressInput = {
   datedAt: Date;
-  grades: readonly { enrollmentId: string; status: GradeStatus }[];
+  grades: readonly (GradeValue & { enrollmentId: string })[];
   course: { class: { studentEnrollments: readonly { id: string }[] } };
 };
 
-/** Inscrits actifs, et combien ont un résultat (hors « En attente »). */
+/** Inscrits actifs, et combien sont traités (notés ou dispensés). */
 export function getGradingProgress({ grades, course }: ProgressInput) {
-  const entered = new Set(grades.filter((g) => g.status !== "PENDING").map((g) => g.enrollmentId));
+  const entered = new Set(grades.filter(isHandled).map((g) => g.enrollmentId));
   const students = course.class.studentEnrollments;
   return { done: students.filter(({ id }) => entered.has(id)).length, total: students.length };
 }
@@ -80,15 +79,12 @@ export function getGradingProgress({ grades, course }: ProgressInput) {
 export function getEvaluationSection(evaluation: ProgressInput, now = new Date()) {
   const { done, total } = getGradingProgress(evaluation);
   if (total > 0 && done === total) return "graded";
-  const started = evaluation.grades.some((g) => g.status !== "PENDING");
+  const started = evaluation.grades.some(isHandled);
   return !started && evaluation.datedAt.getTime() > now.getTime() ? "upcoming" : "toGrade";
 }
 
-/** Moyenne de la classe sur 20, mêmes règles que la moyenne étudiant (absent = 0). */
-export function computeClassAverage(
-  grades: readonly { status: GradeStatus; score?: number | null }[],
-  maxScore: number,
-) {
+/** Moyenne de la classe sur 20, mêmes règles que la moyenne étudiant. */
+export function computeClassAverage(grades: readonly GradeValue[], maxScore: number) {
   const values = grades.flatMap((grade) => toAverageScale(grade, maxScore) ?? []);
   if (values.length === 0) return null;
   return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 100) / 100;
@@ -96,7 +92,7 @@ export function computeClassAverage(
 
 // ─── Feuille de notes ───────────────────────────────────────────────────────
 
-export type GradeDraft = { status: GradeStatus; score: string; comment: string };
+export type GradeDraft = { score: string; isExcused: boolean; comment: string };
 export type GradeSheetRow = ReturnType<typeof buildGradeSheetRows>[number];
 
 /** Inscrits actifs, plus tout étudiant déjà noté (inscription terminée ou autre classe). */
@@ -116,8 +112,8 @@ export function buildGradeSheetRows({ grades, course }: NonNullable<GetEvaluatio
         user,
         name: getFullName(user.firstName, user.lastName) ?? user.email,
         initial: {
-          status: grade?.status ?? "PENDING",
           score: grade?.score?.toString() ?? "",
+          isExcused: grade?.isExcused ?? false,
           comment: grade?.comment ?? "",
         } satisfies GradeDraft as GradeDraft,
       };
@@ -125,12 +121,11 @@ export function buildGradeSheetRows({ grades, course }: NonNullable<GetEvaluatio
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
-export function toGradeEntry(enrollmentId: string, { status, score, comment }: GradeDraft) {
-  const value = score.trim() === "" ? null : Number(score.replace(",", "."));
+export function toGradeEntry(enrollmentId: string, { score, isExcused, comment }: GradeDraft) {
   return {
     enrollmentId,
-    status,
-    score: status === "GRADED" ? value : null,
+    score: score.trim() === "" ? null : Number(score.replace(",", ".")),
+    isExcused,
     comment: comment.trim() || null,
   } satisfies GradeEntryOutput;
 }
@@ -144,7 +139,7 @@ export function buildChangedGradeEntries(
     const draft = drafts[enrollmentId];
     if (!draft) return [];
     const changed =
-      draft.status !== initial.status ||
+      draft.isExcused !== initial.isExcused ||
       draft.score !== initial.score ||
       draft.comment !== initial.comment;
     return changed ? [toGradeEntry(enrollmentId, draft)] : [];

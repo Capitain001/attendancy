@@ -2,17 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useCourseEvaluations } from "@/hooks/data/evaluation/use-course-evaluations";
-import { EVALUATION_TYPE_LABELS } from "@/services/evaluation/constants";
 import {
   EVALUATION_SECTIONS,
   computeClassAverage,
   formatAverage,
-  formatCoefficient,
   formatEvaluationDate,
   getEvaluationSection,
   getGradingProgress,
@@ -24,18 +21,12 @@ import { EvaluationFormSheet } from "./EvaluationFormSheet";
 type Props = { courseId: string; courseName: string; courseHref: string; basePath: string };
 
 export function PersonalCourseEvaluationsScreen({ courseId, courseName, courseHref, basePath }: Props) {
-  const { evaluations, error, refetch, save, isSaving, remove } = useCourseEvaluations(courseId);
-  const [editing, setEditing] = useState<CourseEvaluation | null>(null);
+  const { evaluations, error, refetch, save, isSaving } = useCourseEvaluations(courseId);
   const [isFormOpen, setIsFormOpen] = useState(false);
 
-  const openForm = (evaluation: CourseEvaluation | null) => {
-    setEditing(evaluation);
-    setIsFormOpen(true);
-  };
-
-  const handleSubmit = async ({ courseId: id, ...data }: CreateEvaluationOutput) => {
+  const handleSubmit = async (data: CreateEvaluationOutput) => {
     try {
-      await save(editing ? { evaluationId: editing.id, data } : { courseId: id, ...data });
+      await save(data);
       setIsFormOpen(false);
     } catch {
       // Toast déjà affiché par le hook : la sheet reste ouverte
@@ -98,8 +89,6 @@ export function PersonalCourseEvaluationsScreen({ courseId, courseName, courseHr
                       key={evaluation.id}
                       evaluation={evaluation}
                       href={`${basePath}/${evaluation.id}`}
-                      onEdit={() => openForm(evaluation)}
-                      onDelete={() => remove(evaluation.id)}
                     />
                   ))}
                 </ul>
@@ -109,7 +98,7 @@ export function PersonalCourseEvaluationsScreen({ courseId, courseName, courseHr
         )}
 
         <div className="flex justify-end">
-          <Button onClick={() => openForm(null)} className="rounded-xs">
+          <Button onClick={() => setIsFormOpen(true)} className="rounded-xs">
             <Plus aria-hidden="true" className="size-4" />
             Nouvelle évaluation
           </Button>
@@ -118,7 +107,7 @@ export function PersonalCourseEvaluationsScreen({ courseId, courseName, courseHr
 
       <EvaluationFormSheet
         courseId={courseId}
-        evaluation={editing}
+        evaluation={null}
         open={isFormOpen}
         onOpenChange={setIsFormOpen}
         isSaving={isSaving}
@@ -128,65 +117,27 @@ export function PersonalCourseEvaluationsScreen({ courseId, courseName, courseHr
   );
 }
 
-function EvaluationRow({
-  evaluation,
-  href,
-  onEdit,
-  onDelete,
-}: {
-  evaluation: CourseEvaluation;
-  href: string;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
+/** Juste de quoi choisir : le reste est dans le détail. */
+function EvaluationRow({ evaluation, href }: { evaluation: CourseEvaluation; href: string }) {
+  const section = getEvaluationSection(evaluation);
   const { done, total } = getGradingProgress(evaluation);
   const average = computeClassAverage(evaluation.grades, evaluation.maxScore);
-  const lost = evaluation.grades.length;
 
   return (
-    <li className="group/row flex items-center gap-2 px-1 py-3 transition-colors hover:bg-foreground/[0.03] sm:px-2">
-      <Link href={href} className="min-w-0 flex-1 space-y-0.5 focus-visible:outline-none">
-        <p className="truncate text-sm font-medium text-foreground/90 group-hover/row:text-foreground">
-          {evaluation.title}
-        </p>
-        <p className="text-xs text-foreground/50">
-          {EVALUATION_TYPE_LABELS[evaluation.type]} · {formatEvaluationDate(evaluation.datedAt)} ·{" "}
-          {formatCoefficient(evaluation.coefficient)}
-        </p>
-        <p className="font-mono text-xs tabular-nums text-foreground/50">
-          {done}/{total} saisies{average !== null && ` · moy. ${formatAverage(average)}`}
-        </p>
+    <li>
+      <Link
+        href={href}
+        className="flex items-center justify-between gap-3 px-1 py-3 transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:px-2"
+      >
+        <span className="min-w-0 space-y-0.5">
+          <span className="block truncate text-sm font-medium text-foreground/90">{evaluation.title}</span>
+          <span className="block text-xs text-foreground/50">{formatEvaluationDate(evaluation.datedAt)}</span>
+        </span>
+        <span className="shrink-0 font-mono text-xs tabular-nums text-foreground/50">
+          {section === "toGrade" && `${done}/${total}`}
+          {section === "graded" && average !== null && `moy. ${formatAverage(average)}`}
+        </span>
       </Link>
-      <div className="flex shrink-0 items-center gap-1">
-        <button
-          type="button"
-          onClick={onEdit}
-          aria-label={`Modifier ${evaluation.title}`}
-          className="inline-flex size-8 items-center justify-center rounded-xs text-foreground/45 transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <Pencil aria-hidden="true" className="size-3.5" />
-        </button>
-        <ConfirmDialog
-          destructive
-          title={`Supprimer « ${evaluation.title} » ?`}
-          description={
-            lost === 0
-              ? "Aucune note ne sera perdue."
-              : `${lost} ${lost > 1 ? "saisies seront définitivement perdues" : "saisie sera définitivement perdue"}.`
-          }
-          confirmLabel="Supprimer"
-          onConfirm={onDelete}
-          trigger={
-            <button
-              type="button"
-              aria-label={`Supprimer ${evaluation.title}`}
-              className="inline-flex size-8 items-center justify-center rounded-xs text-foreground/45 transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <Trash2 aria-hidden="true" className="size-3.5" />
-            </button>
-          }
-        />
-      </div>
     </li>
   );
 }

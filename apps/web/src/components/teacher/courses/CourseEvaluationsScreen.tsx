@@ -74,7 +74,7 @@ export function CourseEvaluationsScreen({
 
   const totalCoeff = evaluations.reduce((acc, e) => acc + e.coefficient, 0)
   const totalGradedCount = evaluations.reduce(
-    (acc, e) => acc + e.grades.filter((g) => g.status === 'GRADED').length,
+    (acc, e) => acc + e.grades.filter((g) => g.score !== null && !g.isExcused).length,
     0,
   )
   const totalExpectedGrades = evaluations.reduce((acc, e) => acc + e._count.grades, 0)
@@ -197,7 +197,7 @@ export function CourseEvaluationsScreen({
               {filteredEvaluations.map((evaluation, index, arr) => {
                 const typeConfig = EVALUATION_TYPE_CONFIG[evaluation.type]
                 const gradedCount = evaluation.grades.filter(
-                  (g) => g.status === 'GRADED',
+                  (g) => g.score !== null && !g.isExcused,
                 ).length
                 const totalGraded = evaluation._count.grades
 

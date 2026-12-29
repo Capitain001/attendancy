@@ -3,7 +3,7 @@ import * as v from "valibot";
 import type { InferInput, InferOutput } from "valibot";
 import { validateWithId } from "@/utils/server/validation";
 import type { CreateEvaluationData, UpdateEvaluationData } from "./types";
-import { EVALUATION_TYPES, GRADE_STATUSES } from "./constants";
+import { EVALUATION_TYPES } from "./constants";
 
 export const createEvaluationSchema = v.object({
   courseId: v.pipe(v.string(), v.uuid("ID cours invalide")),
@@ -35,9 +35,9 @@ export type UpdateEvaluationOutput = InferOutput<typeof updateEvaluationSchema>;
 
 export const gradeEntrySchema = v.object({
   enrollmentId: v.pipe(v.string(), v.uuid("ID inscription invalide")),
-  status: v.picklist(GRADE_STATUSES),
-  score: v.optional(v.nullish(v.number())),
-  comment: v.optional(v.nullish(v.string())),
+  score: v.nullable(v.number()),
+  isExcused: v.boolean(),
+  comment: v.nullable(v.string()),
 });
 
 export type GradeEntryInput = InferInput<typeof gradeEntrySchema>;

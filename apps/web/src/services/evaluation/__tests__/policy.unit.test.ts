@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { computeWeightedAverage, getGradeError, isMaxScoreAllowed, isVisibleEvaluation } from "../policy";
 
-const graded = (score: number) => ({ status: "GRADED" as const, score });
+const graded = (score: number) => ({ score, isExcused: false });
 
 describe("moyenne", () => {
   it("ramène sur 20 et pondère par les coefficients", () => {
@@ -14,12 +14,12 @@ describe("moyenne", () => {
     expect(result).toEqual({ average: 11, counted: 2 });
   });
 
-  it("compte l'absent zéro et neutralise le dispensé et le non saisi", () => {
+  it("compte le zéro saisi, ignore le dispensé et le non noté", () => {
     const result = computeWeightedAverage([
       { coefficient: 1, maxScore: 20, grade: graded(16) },
-      { coefficient: 1, maxScore: 20, grade: { status: "ABSENT" } },
-      { coefficient: 5, maxScore: 20, grade: { status: "EXCUSED" } },
-      { coefficient: 5, maxScore: 20, grade: null },
+      { coefficient: 1, maxScore: 20, grade: graded(0) },
+      { coefficient: 5, maxScore: 20, grade: { score: 18, isExcused: true } },
+      { coefficient: 5, maxScore: 20, grade: { score: null, isExcused: false } },
     ]);
     expect(result).toEqual({ average: 8, counted: 2 });
   });
@@ -30,9 +30,9 @@ describe("moyenne", () => {
 });
 
 describe("saisie et visibilité", () => {
-  it("refuse une note hors barème ou manquante", () => {
+  it("refuse une note hors barème ou illisible", () => {
     expect(getGradeError(graded(21), 20)).not.toBeNull();
-    expect(getGradeError({ status: "GRADED", score: null }, 20)).not.toBeNull();
+    expect(getGradeError(graded(Number.NaN), 20)).not.toBeNull();
     expect(getGradeError(graded(20), 20)).toBeNull();
   });
 

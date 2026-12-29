@@ -3,11 +3,21 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useEvaluationGrading } from "@/hooks/data/evaluation/use-evaluation-grading";
-import { buildGradeSheetRows, formatEvaluationDate } from "@/services/evaluation/utils";
+import { EVALUATION_TYPE_LABELS } from "@/services/evaluation/constants";
+import {
+  buildGradeSheetRows,
+  computeClassAverage,
+  formatAverage,
+  formatCoefficient,
+  formatEvaluationDate,
+  getGradingProgress,
+} from "@/services/evaluation/utils";
+import { EvaluationActionsMenu } from "./EvaluationActionsMenu";
 import { StudentGradeRow } from "./StudentGradeRow";
 import { StudentGradeSheet } from "./StudentGradeSheet";
 
@@ -17,6 +27,10 @@ export function EvaluationGradingScreen({ evaluationId, backHref }: { evaluation
   // et `open` est séparé de l'identifiant pour laisser jouer l'animation de fermeture.
   const [selection, setSelection] = useState({ id: "", opening: 0, open: false });
 
+  const router = useRouter();
+
+  const progress = evaluation ? getGradingProgress(evaluation) : null;
+  const average = evaluation ? computeClassAverage(evaluation.grades, evaluation.maxScore) : null;
   const rows = evaluation ? buildGradeSheetRows(evaluation) : [];
   const selected = rows.find((row) => row.enrollmentId === selection.id);
 
@@ -27,7 +41,12 @@ export function EvaluationGradingScreen({ evaluationId, backHref }: { evaluation
           <Link href={backHref} aria-label="Retour aux évaluations">
             <ArrowLeft aria-hidden="true" className="size-4" />
           </Link>
-          <h1 className="min-w-0 truncate text-xl font-semibold">{evaluation?.title ?? "Notes"}</h1>
+          <div className="flex min-w-0 items-center gap-1">
+            <h1 className="min-w-0 truncate text-xl font-semibold">{evaluation?.title ?? "Notes"}</h1>
+            {evaluation && (
+              <EvaluationActionsMenu evaluation={evaluation} onDeleted={() => router.replace(backHref)} />
+            )}
+          </div>
         </header>
 
         {error ? (
@@ -39,9 +58,19 @@ export function EvaluationGradingScreen({ evaluationId, backHref }: { evaluation
           <p className="text-sm text-foreground/50">Chargement…</p>
         ) : (
           <>
-            <p className="text-sm text-foreground/60">
-              {formatEvaluationDate(evaluation.datedAt)} · sur {evaluation.maxScore}
-            </p>
+            <div className="space-y-0.5 text-sm text-foreground/60">
+              <p>
+                {EVALUATION_TYPE_LABELS[evaluation.type]} · {formatEvaluationDate(evaluation.datedAt)} ·{" "}
+                {formatCoefficient(evaluation.coefficient)}
+              </p>
+              {progress && progress.total > 0 && (
+                <p className="font-mono text-xs tabular-nums">
+                  {progress.done === progress.total && average !== null
+                    ? `moy. ${formatAverage(average)}`
+                    : `${progress.done}/${progress.total}`}
+                </p>
+              )}
+            </div>
             {rows.length === 0 && <p className="text-sm text-foreground/50">Aucun étudiant inscrit.</p>}
             <ul>
               {rows.map((row) => (

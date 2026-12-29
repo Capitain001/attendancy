@@ -38,9 +38,10 @@ npx tsx scripts/generate/summary/summary.ts evaluation
 
 ## Règles métier (`policy.ts`)
 - Moyenne pondérée par les coefficients, notes ramenées sur 20, par cours.
-- Absent = 0 ; Dispensé (dont absence justifiée) et En attente : exclus.
+- Dispensé (`isExcused`) : note conservée mais ignorée. Sans note : à noter, exclu. Un 0 saisi compte.
+- L'absence n'est pas stockée dans l'évaluation.
 - Signal sous 10/20. Évaluation à venir sans note : masquée du suivi étudiant.
-- Saisie : note entre 0 et le barème si « Noté », sinon aucune note ; barème jamais sous une note saisie.
+- Saisie : note vide ou entre 0 et le barème ; barème jamais sous une note saisie.
 
 ## Accès (`access.ts`)
 - Toute écriture est refusée si le semestre du cours est clôturé (`Term.lockedAt`).

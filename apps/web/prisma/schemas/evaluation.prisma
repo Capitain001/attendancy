@@ -31,9 +31,11 @@ model Evaluation {
 
 // Note d'une INSCRIPTION (pas d'un étudiant) à une évaluation, comme Attendance :
 // l'inscription porte l'ancrage classe/année. Aucun contrôle de classe en base :
-// un rattrapage peut viser des étudiants d'une autre classe. score est NULL tant
-// que status ≠ GRADED : ABSENT (absent à l'épreuve), EXCUSED (dispensé),
-// PENDING (pas encore saisi) — ce qui distingue « absent » de « non saisi ».
+// un rattrapage peut viser des étudiants d'une autre classe. L'état se déduit :
+//   isExcused = true → dispensé, score conservé mais ignoré
+//   score renseigné  → noté (0 compris), compte dans la moyenne
+//   sinon            → à noter, exclu de la moyenne
+// L'absence n'est pas stockée ici : c'est un fait de présence.
 // Cascade sur evaluation : la feuille de notes meurt avec son évaluation.
 // Restrict sur enrollment : dès la première note, l'inscription devient
 // insupprimable (historique).
@@ -41,8 +43,8 @@ model Grade {
   id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   evaluationId String      @db.Uuid
   enrollmentId String      @db.Uuid
-  status       GradeStatus @default(PENDING)
   score        Float? //   Float? car en js decimal sera convertie en float de tte facon
+  isExcused    Boolean     @default(false)
   comment      String?
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
@@ -52,15 +54,6 @@ model Grade {
 
   @@unique([evaluationId, enrollmentId])
   @@index([enrollmentId])
-  @@schema("public")
-}
-
-enum GradeStatus {
-  GRADED
-  ABSENT
-  EXCUSED
-  PENDING
-
   @@schema("public")
 }
 

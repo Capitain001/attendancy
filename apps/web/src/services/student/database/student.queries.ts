@@ -88,7 +88,8 @@ export async function getStudentStats(params: {
     }),
     prisma.grade.findMany({
       where: {
-        status: 'GRADED',
+        isExcused: false,
+        score: { not: null },
         enrollment: { studentId: params.studentId, classId: params.classId },
         evaluation: { orgId: params.orgId },
       },

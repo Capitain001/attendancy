@@ -1,11 +1,11 @@
 // src/data/mocks/mock.evaluation.ts
-import { EvaluationType, GradeStatus } from "@/generated/prisma/browser";
+import { EvaluationType } from "@/generated/prisma/browser";
 import type { GetTeacherStudentEvaluationsDto } from "@/services/evaluation";
 
 /**
  * Mock statique pour `getTeacherStudentEvaluationsAction`.
  * Couvre les différents types d'évaluations et statuts de notes
- * (GRADED, ABSENT, EXCUSED, PENDING, et évaluation sans note saisie).
+ * (notée, sans note, dispensée, et évaluation sans saisie).
  */
 export const mockGetTeacherStudentEvaluations: GetTeacherStudentEvaluationsDto = [
   {
@@ -18,8 +18,8 @@ export const mockGetTeacherStudentEvaluations: GetTeacherStudentEvaluationsDto =
     datedAt: new Date("2026-12-20T09:00:00.000Z"),
     grades: [
       {
-        status: GradeStatus.GRADED,
         score: 14.5,
+        isExcused: false,
         comment: "Bon raisonnement d'ensemble.",
       },
     ],
@@ -34,8 +34,8 @@ export const mockGetTeacherStudentEvaluations: GetTeacherStudentEvaluationsDto =
     datedAt: new Date("2026-12-12T14:00:00.000Z"),
     grades: [
       {
-        status: GradeStatus.ABSENT,
         score: null,
+        isExcused: false,
         comment: null,
       },
     ],
@@ -50,8 +50,8 @@ export const mockGetTeacherStudentEvaluations: GetTeacherStudentEvaluationsDto =
     datedAt: new Date("2026-12-04T10:00:00.000Z"),
     grades: [
       {
-        status: GradeStatus.GRADED,
         score: 16,
+        isExcused: false,
         comment: "Travail soigné.",
       },
     ],
@@ -66,8 +66,8 @@ export const mockGetTeacherStudentEvaluations: GetTeacherStudentEvaluationsDto =
     datedAt: new Date("2026-11-26T08:30:00.000Z"),
     grades: [
       {
-        status: GradeStatus.EXCUSED,
         score: null,
+        isExcused: true,
         comment: "Dispense médicale",
       },
     ],
@@ -82,8 +82,8 @@ export const mockGetTeacherStudentEvaluations: GetTeacherStudentEvaluationsDto =
     datedAt: new Date("2026-11-18T11:00:00.000Z"),
     grades: [
       {
-        status: GradeStatus.PENDING,
         score: null,
+        isExcused: false,
         comment: null,
       },
     ],

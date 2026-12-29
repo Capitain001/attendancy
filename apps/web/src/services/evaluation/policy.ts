@@ -4,36 +4,23 @@
 // Les notes affichées sont des indicateurs de suivi, pas un résultat de bulletin :
 // rattrapage, compensation et validation d'UE ne sont pas gérés ici.
 
-import type { GradeStatus } from "@/generated/prisma/browser";
-
 /** Échelle commune sur laquelle toutes les notes sont ramenées. */
 export const AVERAGE_SCALE = 20;
 
 /** Moyenne (sur AVERAGE_SCALE) sous laquelle un signal s'affiche. */
 export const PASSING_AVERAGE = 10;
 
-/**
- * Effet de chaque statut sur la moyenne.
- * ABSENT  : absence à l'épreuve, compte zéro.
- * EXCUSED : dispense OU absence justifiée, l'évaluation est neutralisée.
- * PENDING : pas encore saisi.
- */
-export const GRADE_EFFECT = {
-  GRADED: "score",
-  ABSENT: "zero",
-  EXCUSED: "excluded",
-  PENDING: "excluded",
-} as const satisfies Record<GradeStatus, "score" | "zero" | "excluded">;
+/** Une dispense l'emporte sur la note, qui reste enregistrée. */
+export type GradeValue = { score: number | null; isExcused: boolean };
 
-export type GradeValue = { status: GradeStatus; score?: number | null };
+/** Traitée par l'enseignant : notée (0 compris) ou dispensée. */
+export const isHandled = ({ score, isExcused }: GradeValue) => isExcused || score !== null;
 
 // ─── Calcul ─────────────────────────────────────────────────────────────────
 
 /** Note ramenée sur AVERAGE_SCALE ; null = ne compte pas dans la moyenne. */
-export function toAverageScale({ status, score }: GradeValue, maxScore: number) {
-  const effect = GRADE_EFFECT[status];
-  if (effect === "zero") return 0;
-  if (effect === "excluded" || score == null || maxScore <= 0) return null;
+export function toAverageScale({ score, isExcused }: GradeValue, maxScore: number) {
+  if (isExcused || score === null || maxScore <= 0) return null;
   return (score / maxScore) * AVERAGE_SCALE;
 }
 
@@ -63,28 +50,24 @@ export function computeWeightedAverage(
 export const isBelowPassing = (average: number | null) =>
   average !== null && average < PASSING_AVERAGE;
 
-/** Visible dans le suivi d'un étudiant : déjà traitée, ou date passée (« En attente »). */
+/** Visible dans le suivi d'un étudiant : déjà traitée, ou date passée (sans note). */
 export function isVisibleEvaluation(
   { datedAt, grade }: { datedAt: Date; grade: GradeValue | null },
   now = new Date(),
 ) {
-  if (grade && grade.status !== "PENDING") return true;
+  if (grade && isHandled(grade)) return true;
   return datedAt.getTime() <= now.getTime();
 }
 
 // ─── Saisie ─────────────────────────────────────────────────────────────────
 
 /** Message d'erreur d'une saisie, ou null si elle est acceptable. */
-export function getGradeError({ status, score }: GradeValue, maxScore: number) {
-  if (status !== "GRADED") return null;
-  if (score == null || !Number.isFinite(score)) return "Une note saisie doit avoir une valeur.";
+export function getGradeError({ score }: Pick<GradeValue, "score">, maxScore: number) {
+  if (score === null) return null;
+  if (!Number.isFinite(score)) return "La note doit être un nombre.";
   if (score < 0 || score > maxScore) return `La note doit être comprise entre 0 et ${maxScore}.`;
   return null;
 }
-
-/** Seul le statut GRADED porte une note. */
-export const normalizeScore = ({ status, score }: GradeValue) =>
-  status === "GRADED" ? (score ?? null) : null;
 
 /** Le barème ne peut pas descendre sous une note déjà saisie. */
 export const isMaxScoreAllowed = (maxScore: number, highestScore: number | null) =>

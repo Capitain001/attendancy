@@ -26,7 +26,6 @@ import {
   deleteEvaluationAction,
 } from '@/services/evaluation/actions'
 import type { GetEvaluationDetailDto } from '@/services/evaluation/generated.types'
-import type { GradeStatus } from '@/generated/prisma/client'
 
 type EvaluationDetail = NonNullable<GetEvaluationDetailDto>
 
@@ -39,7 +38,7 @@ interface StudentGradeState {
   enrollmentId: string
   studentName: string
   studentEmail: string
-  status: GradeStatus
+  isExcused: boolean
   score: string
   comment: string
 }
@@ -92,7 +91,7 @@ export function EvaluationDetailSheet({
           enrollmentId: enr.id,
           studentName: name || 'Étudiant',
           studentEmail: enr.student.user.email,
-          status: existing?.status ?? 'PENDING',
+          isExcused: existing?.isExcused ?? false,
           score: existing?.score !== null && existing?.score !== undefined ? String(existing.score) : '',
           comment: existing?.comment ?? '',
         }
@@ -110,22 +109,16 @@ export function EvaluationDetailSheet({
     setGradesState((prev) =>
       prev.map((g) => {
         if (g.enrollmentId !== enrollmentId) return g
-        const status = val.trim() === '' ? 'PENDING' : 'GRADED'
-        return { ...g, score: val, status }
+        return { ...g, score: val }
       }),
     )
   }
 
-  const handleStatusToggle = (enrollmentId: string, status: GradeStatus) => {
+  const handleExcusedToggle = (enrollmentId: string) => {
     setGradesState((prev) =>
-      prev.map((g) => {
-        if (g.enrollmentId !== enrollmentId) return g
-        return {
-          ...g,
-          status,
-          score: status === 'GRADED' ? g.score : '',
-        }
-      }),
+      prev.map((g) =>
+        g.enrollmentId === enrollmentId ? { ...g, isExcused: !g.isExcused } : g,
+      ),
     )
   }
 
@@ -137,7 +130,7 @@ export function EvaluationDetailSheet({
         const numScore = g.score.trim() === '' ? null : parseFloat(g.score)
         return {
           enrollmentId: g.enrollmentId,
-          status: g.status,
+          isExcused: g.isExcused,
           score: numScore,
           comment: g.comment.trim() || null,
         }
@@ -181,7 +174,7 @@ export function EvaluationDetailSheet({
 
   // Calculs statistiques en direct
   const gradedList = gradesState.filter(
-    (g) => g.status === 'GRADED' && g.score !== '',
+    (g) => !g.isExcused && g.score !== '',
   )
   const averageScore =
     gradedList.length > 0
@@ -219,7 +212,7 @@ export function EvaluationDetailSheet({
               </div>
 
               {/* Mini Stats Live */}
-              <div className="mt-4 grid grid-cols-3 gap-2">
+              <div className="mt-4 grid grid-cols-2 gap-2">
                 <div className="flex flex-col rounded-lg bg-foreground/5 p-2.5">
                   <span className="text-[11px] text-foreground/40">Saisie</span>
                   <span className="font-mono text-sm font-semibold tabular-nums text-foreground/80">
@@ -230,12 +223,6 @@ export function EvaluationDetailSheet({
                   <span className="text-[11px] text-foreground/40">Moyenne</span>
                   <span className="font-mono text-sm font-semibold tabular-nums text-foreground/80">
                     {averageScore !== null ? `${averageScore}/${detail.maxScore}` : '—'}
-                  </span>
-                </div>
-                <div className="flex flex-col rounded-lg bg-foreground/5 p-2.5">
-                  <span className="text-[11px] text-foreground/40">Absents</span>
-                  <span className="font-mono text-sm font-semibold tabular-nums text-foreground/80">
-                    {gradesState.filter((g) => g.status === 'ABSENT').length}
                   </span>
                 </div>
               </div>
@@ -267,31 +254,10 @@ export function EvaluationDetailSheet({
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() =>
-                            handleStatusToggle(
-                              student.enrollmentId,
-                              student.status === 'ABSENT' ? 'PENDING' : 'ABSENT',
-                            )
-                          }
+                          aria-pressed={student.isExcused}
+                          onClick={() => handleExcusedToggle(student.enrollmentId)}
                           className={`rounded px-1.5 py-1 text-[10px] font-mono transition-colors ${
-                            student.status === 'ABSENT'
-                              ? 'bg-amber-500/20 text-amber-500 font-semibold'
-                              : 'bg-foreground/5 text-foreground/40 hover:bg-foreground/10'
-                          }`}
-                        >
-                          ABS
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleStatusToggle(
-                              student.enrollmentId,
-                              student.status === 'EXCUSED' ? 'PENDING' : 'EXCUSED',
-                            )
-                          }
-                          className={`rounded px-1.5 py-1 text-[10px] font-mono transition-colors ${
-                            student.status === 'EXCUSED'
+                            student.isExcused
                               ? 'bg-purple-500/20 text-purple-500 font-semibold'
                               : 'bg-foreground/5 text-foreground/40 hover:bg-foreground/10'
                           }`}
@@ -307,7 +273,7 @@ export function EvaluationDetailSheet({
                             max={detail.maxScore}
                             step="0.25"
                             placeholder="—"
-                            disabled={student.status === 'ABSENT' || student.status === 'EXCUSED'}
+                            disabled={student.isExcused}
                             value={student.score}
                             onChange={(e) =>
                               handleScoreChange(student.enrollmentId, e.target.value)

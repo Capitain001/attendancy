@@ -18,7 +18,7 @@ import { createEvaluationSchema, type CreateEvaluationOutput } from "@/services/
 type Props = {
   courseId: string;
   /** null = création */
-  evaluation: CourseEvaluation | null;
+  evaluation: Pick<CourseEvaluation, "title" | "type" | "datedAt" | "coefficient" | "maxScore"> | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   isSaving: boolean;
