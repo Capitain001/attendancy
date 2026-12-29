@@ -178,3 +178,29 @@ export async function getTeacherStudentEvaluations(
     },
   });
 }
+
+/**
+ * Évaluations de tous les cours de l'enseignant.
+ * Sans "use cache" : le retrait d'une affectation n'invalide pas les tags EVALUATION.
+ */
+export async function getTeacherEvaluations(teacherId: string, orgId: string) {
+  return prisma.evaluation.findMany({
+    where: { orgId, course: { orgId, deletedAt: null, teachers: { some: { teacherId } } } },
+    orderBy: { datedAt: "desc" },
+    select: {
+      id: true,
+      courseId: true,
+      type: true,
+      title: true,
+      datedAt: true,
+      grades: { select: { enrollmentId: true, status: true } },
+      course: {
+        select: {
+          class: {
+            select: { studentEnrollments: { where: { endedAt: null }, select: { id: true } } },
+          },
+        },
+      },
+    },
+  });
+}

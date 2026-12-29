@@ -10,6 +10,7 @@ import {
   getEvaluationDetail,
   getEvaluation,
   getTeacherStudentEvaluations,
+  getTeacherEvaluations,
 } from "../database";
 import {
   getTeacherStudentEvaluationsSchema,
@@ -83,6 +84,22 @@ export async function getTeacherStudentEvaluationsAction(input: GetTeacherStuden
     return { data: mockGetTeacherStudentEvaluations };
   } catch (error) {
     console.error("[getTeacherStudentEvaluationsAction]", error);
+    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+  }
+}
+
+/** Évaluations de tous les cours de l'enseignant courant. */
+export async function getTeacherEvaluationsAction() {
+  const auth = await authAccess({ requiredRole: "TEACHER" });
+  if (!auth.data) return { error: auth.error };
+  const { orgId, user } = auth.data;
+
+  const teacherId = user.organization?.teacherId;
+  if (!teacherId) return { error: "Profil enseignant introuvable." };
+
+  try {
+    return { data: await getTeacherEvaluations(teacherId, orgId) };
+  } catch (error) {
     return { error: error instanceof Error ? error.message : ERRORS.SERVER };
   }
 }

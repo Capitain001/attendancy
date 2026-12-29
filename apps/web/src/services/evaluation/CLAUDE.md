@@ -9,7 +9,7 @@ Gestion des évaluations de cours (`Evaluation`) et de la saisie des notes (`Gra
 Régime de suppression : **hard delete** (`delete*`). Cascade sur les notes lors de la suppression d'une évaluation.
 
 ## Fichiers
-- `database/evaluation.queries.ts` — lectures Prisma (`"use cache"`) : `getCourseEvaluations`, `getEvaluationDetail`, `getEvaluation` ; `getTeacherStudentEvaluations` (sans cache)
+- `database/evaluation.queries.ts` — lectures Prisma (`"use cache"`) : `getCourseEvaluations`, `getEvaluationDetail`, `getEvaluation` ; `getTeacherStudentEvaluations` et `getTeacherEvaluations` (sans cache)
 - `database/evaluation.mutations.ts` — écritures Prisma (`tryConstraint` + `invalidateEvent`) : `createEvaluation`, `updateEvaluation`, `deleteEvaluation`, `upsertGrades`
 - `cache.ts` — graphe d'invalidation (`EVALUATION_GRAPH`)
 - `validation.ts` — schémas Valibot (`createEvaluationSchema`, `updateEvaluationSchema`, `upsertGradesSchema`)
