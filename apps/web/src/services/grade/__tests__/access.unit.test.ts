@@ -1,4 +1,4 @@
-// src/services/evaluation/__tests__/access.unit.test.ts
+// src/services/grade/__tests__/access.unit.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { authAccessMock, isCourseTeacherMock, upsertGradesMock } = vi.hoisted(() => ({
@@ -16,15 +16,13 @@ vi.mock("@/services/auth", () => ({
 vi.mock("@/services/course/server", () => ({ isCourseInOrg: vi.fn() }));
 vi.mock("@/services/course-teacher/server", () => ({ isCourseTeacher: isCourseTeacherMock }));
 vi.mock("@/services/audit", () => ({ logAuditAsync: vi.fn() }));
-vi.mock("../database", () => ({
-  getEvaluation: vi.fn().mockResolvedValue({ courseId: "course-1" }),
-  upsertGrades: upsertGradesMock,
-  createEvaluation: vi.fn(),
-  updateEvaluation: vi.fn(),
-  deleteEvaluation: vi.fn(),
+vi.mock("server-only", () => ({}));
+vi.mock("@/services/evaluation/database", () => ({
+  getEvaluation: vi.fn().mockResolvedValue({ courseId: "course-1", maxScore: 20 }),
 }));
+vi.mock("../database", () => ({ upsertGrades: upsertGradesMock }));
 
-import { upsertGradesAction } from "../actions/evaluation.mutations";
+import { upsertGradesAction } from "../actions/grade.mutations";
 
 describe("accès à la saisie", () => {
   beforeEach(() => vi.clearAllMocks());

@@ -2,7 +2,7 @@
   "service": "evaluation",
   "path": "src/services/evaluation/",
   "claude_md": "./CLAUDE.md",
-  "derived_at": "ee133980",
+  "derived_at": "5a5e43a",
   "utils_dir": null,
   "fns": {
     "createEvaluation": {
@@ -17,11 +17,6 @@
     },
     "deleteEvaluation": {
       "f": ".api/deleteEvaluation.json",
-      "layer": "db",
-      "kind": "mutation"
-    },
-    "upsertGrades": {
-      "f": ".api/upsertGrades.json",
       "layer": "db",
       "kind": "mutation"
     },
@@ -65,11 +60,6 @@
       "layer": "action",
       "kind": "server-action"
     },
-    "upsertGradesAction": {
-      "f": ".api/upsertGradesAction.json",
-      "layer": "action",
-      "kind": "server-action"
-    },
     "getCourseEvaluationsAction": {
       "f": ".api/getCourseEvaluationsAction.json",
       "layer": "action",
@@ -106,9 +96,6 @@
     "deleteEvaluation": [
       "deleteEvaluationAction"
     ],
-    "upsertGrades": [
-      "upsertGradesAction"
-    ],
     "getCourseEvaluations": [
       "getCourseEvaluationsAction"
     ],
@@ -118,27 +105,36 @@
     "getEvaluation": [
       "updateEvaluationAction",
       "deleteEvaluationAction",
-      "upsertGradesAction",
       "getEvaluationAction"
     ],
-    "getTeacherStudentEvaluations": [],
+    "getTeacherStudentEvaluations": [
+      "getTeacherStudentEvaluationsAction"
+    ],
     "getTeacherEvaluations": [
       "getTeacherEvaluationsAction"
     ],
     "createEvaluationAction": [],
     "updateEvaluationAction": [],
     "deleteEvaluationAction": [],
-    "upsertGradesAction": [],
     "getCourseEvaluationsAction": [],
     "getEvaluationDetailAction": [],
     "getEvaluationAction": [],
     "getTeacherStudentEvaluationsAction": [],
     "getTeacherEvaluationsAction": [],
-    "countOrgEnrollments": [
-      "upsertGrades"
+    "getHighestScore": [
+      "updateEvaluation"
+    ],
+    "deleteEvaluationGrades": [
+      "deleteEvaluation"
+    ],
+    "isCourseTermLocked": [
+      "getCourseEvaluationsAction",
+      "getEvaluationDetailAction"
     ]
   },
   "deps": {
-    "countOrgEnrollments": "student-enrollment"
+    "getHighestScore": "grade",
+    "deleteEvaluationGrades": "grade",
+    "isCourseTermLocked": "course"
   }
 }

@@ -3,7 +3,8 @@
   "file": "src/services/evaluation/actions/evaluation.queries.ts",
   "sig": "(evaluationId: string) => Promise<{ error: string; data?: undefined; } | { data: any; error?: undefined; }>",
   "calls": [
-    "getEvaluationDetail"
+    "getEvaluationDetail",
+    "isCourseTermLocked"
   ],
   "auth": {},
   "rules": [],

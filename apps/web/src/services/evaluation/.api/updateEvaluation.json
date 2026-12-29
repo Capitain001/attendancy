@@ -2,7 +2,9 @@
   "name": "updateEvaluation",
   "file": "src/services/evaluation/database/evaluation.mutations.ts",
   "sig": "(evaluationId: string, orgId: string, data: UpdateEvaluationDataOutput) => Promise<unknown>",
-  "composes": [],
+  "composes": [
+    "getHighestScore"
+  ],
   "rules": [],
   "why_ref": ""
 }

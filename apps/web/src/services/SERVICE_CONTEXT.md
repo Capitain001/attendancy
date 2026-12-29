@@ -24,7 +24,7 @@ service dans `src/services/*`.
 | `ParentRelation`                              | `parent-relation`    |
 | `UserDevice` & `UserSession`                  | `device`             |
 | `Evaluation`                                  | `evaluation`         |
-| `Grade`                                       | `evaluation`         |
+| `Grade`                                       | `grade`             |
 | ⚠ À ÉTENDRE PAR PROJET — une ligne par modèle |                      |
 
 La couche Prisma d'un modèle vit dans son domaine propriétaire — **une seule

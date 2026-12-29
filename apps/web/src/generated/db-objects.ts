@@ -53,6 +53,7 @@ export const DATABASE_OBJECTS = {
     "FN_UECOURSE_DELETE_ORDER": "fn_uecourse_delete_order",
     "FN_UECOURSE_INSERT_ORDER": "fn_uecourse_insert_order",
     "FN_UECOURSE_RESTORE_ORDER": "fn_uecourse_restore_order",
+    "PREVENT_GRADED_EVALUATION_DELETE": "prevent_graded_evaluation_delete",
     "PREVENT_LOCKED_SCHEDULE_UPDATE": "prevent_locked_schedule_update",
     "PURGE_DELETED_NOTES": "purge_deleted_notes",
     "SYNC_LOCATION_POSITION": "sync_location_position",
@@ -99,6 +100,7 @@ export const DATABASE_OBJECTS = {
     "TRG_UECOURSE_DELETE_ORDER": "trg_uecourse_delete_order",
     "TRG_UECOURSE_INSERT_ORDER": "trg_uecourse_insert_order",
     "TRG_UECOURSE_RESTORE_ORDER": "trg_uecourse_restore_order",
+    "TRIGGER_PREVENT_GRADED_EVALUATION_DELETE": "trigger_prevent_graded_evaluation_delete",
     "TRIGGER_PREVENT_LOCKED_SCHEDULE_UPDATE": "trigger_prevent_locked_schedule_update",
     "TRIGGER_SYNC_SCHEDULE_DURING": "trigger_sync_schedule_during",
     "VALIDATE_STUDENT_CLASS_GROUP": "validate_student_class_group"
@@ -128,6 +130,7 @@ export const DATABASE_OBJECTS = {
   "EXCEPTION_MESSAGES": [
     "Ce cours ne peut pas être démarré (annulé ou manqué).",
     "Class % has no orgId through ProgramTrack",
+    "Evaluation notee : suppression interdite",
     "Group % has no orgId through Class/ProgramTrack",
     "Impossible de modifier un schedule avec le status %",
     "Le groupe doit appartenir a la meme classe que l'enrollment",

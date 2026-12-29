@@ -10,7 +10,11 @@ import {
   getCourseEvaluationsAction,
   updateEvaluationAction,
 } from "@/services/evaluation/actions";
-import type { CreateEvaluationInput, UpdateEvaluationInput } from "@/services/evaluation/validation";
+import type {
+  CreateEvaluationInput,
+  DeleteEvaluationInput,
+  UpdateEvaluationInput,
+} from "@/services/evaluation/validation";
 
 export function useCourseEvaluations(courseId: string) {
   const queryClient = useQueryClient();
@@ -22,7 +26,7 @@ export function useCourseEvaluations(courseId: string) {
     queryFn: async () => {
       const res = await getCourseEvaluationsAction(courseId);
       if (!res.data) throw new Error(res.error);
-      return res.data;
+      return { evaluations: res.data, isLocked: res.isLocked };
     },
     staleTime: CACHE_TIME.SHORT,
   });
@@ -41,8 +45,8 @@ export function useCourseEvaluations(courseId: string) {
   });
 
   const remove = useMutation({
-    mutationFn: async (evaluationId: string) => {
-      const res = await deleteEvaluationAction(evaluationId);
+    mutationFn: async (input: DeleteEvaluationInput) => {
+      const res = await deleteEvaluationAction(input);
       if (!res.data) throw new Error(res.error);
     },
     onSuccess: () => toast.success("Évaluation supprimée.", "evaluation"),
@@ -51,7 +55,8 @@ export function useCourseEvaluations(courseId: string) {
   });
 
   return {
-    evaluations: query.data,
+    evaluations: query.data?.evaluations,
+    isLocked: query.data?.isLocked ?? false,
     error: query.data === undefined ? query.error?.message : undefined,
     refetch: query.refetch,
     save: save.mutateAsync,

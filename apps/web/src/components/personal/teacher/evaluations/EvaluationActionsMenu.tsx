@@ -4,24 +4,16 @@ import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCourseEvaluations } from "@/hooks/data/evaluation/use-course-evaluations";
+import { isHandled } from "@/services/evaluation/policy";
 import type { GetEvaluationDetailDto } from "@/services/evaluation/types";
 import type { CreateEvaluationOutput } from "@/services/evaluation/validation";
+import { DeleteEvaluationDialog } from "./DeleteEvaluationDialog";
 import { EvaluationFormSheet } from "./EvaluationFormSheet";
 
 type Props = { evaluation: NonNullable<GetEvaluationDetailDto>; onDeleted: () => void };
@@ -31,7 +23,7 @@ export function EvaluationActionsMenu({ evaluation, onDeleted }: Props) {
   const { save, isSaving, remove } = useCourseEvaluations(evaluation.courseId);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const lost = evaluation.grades.length;
+  const gradedCount = evaluation.grades.filter(isHandled).length;
 
   const handleSubmit = async ({ courseId: _courseId, ...data }: CreateEvaluationOutput) => {
     try {
@@ -68,27 +60,18 @@ export function EvaluationActionsMenu({ evaluation, onDeleted }: Props) {
         onSubmit={handleSubmit}
       />
 
-      <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer « {evaluation.title} » ?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {lost === 0
-                ? "Aucune note ne sera perdue."
-                : `${lost} ${lost > 1 ? "saisies seront définitivement perdues" : "saisie sera définitivement perdue"}.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => remove(evaluation.id, { onSuccess: onDeleted })}
-              className="bg-destructive text-white hover:bg-destructive/90"
-            >
-              Supprimer
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeleteEvaluationDialog
+        title={evaluation.title}
+        gradedCount={gradedCount}
+        open={isConfirmOpen}
+        onOpenChange={setIsConfirmOpen}
+        onConfirm={() =>
+          remove(
+            { evaluationId: evaluation.id, confirmedGradeCount: gradedCount },
+            { onSuccess: onDeleted },
+          )
+        }
+      />
     </>
   );
 }

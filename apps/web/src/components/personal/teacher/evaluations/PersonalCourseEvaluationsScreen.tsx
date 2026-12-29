@@ -21,7 +21,7 @@ import { EvaluationFormSheet } from "./EvaluationFormSheet";
 type Props = { courseId: string; courseName: string; courseHref: string; basePath: string };
 
 export function PersonalCourseEvaluationsScreen({ courseId, courseName, courseHref, basePath }: Props) {
-  const { evaluations, error, refetch, save, isSaving } = useCourseEvaluations(courseId);
+  const { evaluations, isLocked, error, refetch, save, isSaving } = useCourseEvaluations(courseId);
   const [isFormOpen, setIsFormOpen] = useState(false);
 
   const handleSubmit = async (data: CreateEvaluationOutput) => {
@@ -51,6 +51,7 @@ export function PersonalCourseEvaluationsScreen({ courseId, courseName, courseHr
             </span>
             <span className="text-xl text-foreground/30">·</span>
             <h1 className="truncate text-xl font-semibold text-foreground">{courseName}</h1>
+            {isLocked && <span className="shrink-0 text-xs text-foreground/50">lecture seule</span>}
           </div>
         </header>
 
@@ -97,12 +98,15 @@ export function PersonalCourseEvaluationsScreen({ courseId, courseName, courseHr
           })
         )}
 
-        <div className="flex justify-end">
-          <Button onClick={() => setIsFormOpen(true)} className="rounded-xs">
-            <Plus aria-hidden="true" className="size-4" />
-            Nouvelle évaluation
-          </Button>
-        </div>
+        {/* Rien tant que la clôture n'est pas connue */}
+        {evaluations && !isLocked && (
+          <div className="flex justify-end">
+            <Button onClick={() => setIsFormOpen(true)} className="rounded-xs">
+              <Plus aria-hidden="true" className="size-4" />
+              Nouvelle évaluation
+            </Button>
+          </div>
+        )}
       </div>
 
       <EvaluationFormSheet

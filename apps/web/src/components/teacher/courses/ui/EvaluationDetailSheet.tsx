@@ -22,9 +22,11 @@ import {
 } from '@/components/ui/dialog'
 import {
   getEvaluationDetailAction,
-  upsertGradesAction,
   deleteEvaluationAction,
 } from '@/services/evaluation/actions'
+import { upsertGradesAction } from '@/services/grade/actions'
+import { isHandled } from '@/services/evaluation/policy'
+import { DeleteEvaluationDialog } from '@/components/personal/teacher/evaluations/DeleteEvaluationDialog'
 import type { GetEvaluationDetailDto } from '@/services/evaluation/generated.types'
 
 type EvaluationDetail = NonNullable<GetEvaluationDetailDto>
@@ -52,6 +54,7 @@ export function EvaluationDetailSheet({
   const [isLoading, setIsLoading] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false)
   const [gradesState, setGradesState] = useState<StudentGradeState[]>([])
 
   useEffect(() => {
@@ -156,10 +159,9 @@ export function EvaluationDetailSheet({
 
   const handleDelete = async () => {
     if (!evaluationId) return
-    if (!confirm('Voulez-vous vraiment supprimer cette évaluation ?')) return
 
     setIsDeleting(true)
-    const res = await deleteEvaluationAction(evaluationId)
+    const res = await deleteEvaluationAction({ evaluationId, confirmedGradeCount: gradedCount })
     setIsDeleting(false)
 
     if ('error' in res) {
@@ -185,6 +187,7 @@ export function EvaluationDetailSheet({
       : null
 
   const open = Boolean(evaluationId)
+  const gradedCount = detail?.grades.filter(isHandled).length ?? 0
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -295,7 +298,7 @@ export function EvaluationDetailSheet({
             <div className="flex items-center justify-between border-t border-foreground/10 bg-foreground/[0.02] p-4">
               <button
                 type="button"
-                onClick={handleDelete}
+                onClick={() => setIsConfirmOpen(true)}
                 disabled={isDeleting || isPending}
                 className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-rose-500/80 transition-colors hover:bg-rose-500/10 hover:text-rose-500 disabled:opacity-50"
               >
@@ -333,6 +336,14 @@ export function EvaluationDetailSheet({
           </div>
         )}
       </DialogContent>
+
+      <DeleteEvaluationDialog
+        title={detail?.title ?? ''}
+        gradedCount={gradedCount}
+        open={isConfirmOpen}
+        onOpenChange={setIsConfirmOpen}
+        onConfirm={handleDelete}
+      />
     </Dialog>
   )
 }

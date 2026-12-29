@@ -1,21 +1,20 @@
 # Service `evaluation`
 
 ## Rôle
-Gestion des évaluations de cours (`Evaluation`) et de la saisie des notes (`Grade`).
+Gestion des évaluations de cours (`Evaluation`). Les notes appartiennent au service `grade`.
 
 ## Modèles Prisma
 - `Evaluation` — événement d'évaluation (titre, type, coefficient, barème, date).
-- `Grade` — note individuelle rattachée à une inscription (`StudentEnrollment`).
-Régime de suppression : **hard delete** (`delete*`). Cascade sur les notes lors de la suppression d'une évaluation.
+Régime de suppression : **hard delete** (`delete*`). La base refuse de supprimer une évaluation notée (`post-migrate/60_evaluation.sql`) : la suppression retire les notes puis l'évaluation, après confirmation du nombre exact (`confirmedGradeCount`), et les journalise.
 
 ## Fichiers
 - `database/evaluation.queries.ts` — lectures Prisma (`"use cache"`) : `getCourseEvaluations`, `getEvaluationDetail`, `getEvaluation` ; `getTeacherStudentEvaluations` et `getTeacherEvaluations` (sans cache)
-- `database/evaluation.mutations.ts` — écritures Prisma (`tryConstraint` + `invalidateEvent`) : `createEvaluation`, `updateEvaluation`, `deleteEvaluation`, `upsertGrades`
+- `database/evaluation.mutations.ts` — écritures Prisma (`tryConstraint` + `invalidateEvent`) : `createEvaluation`, `updateEvaluation`, `deleteEvaluation`
 - `cache.ts` — graphe d'invalidation (`EVALUATION_GRAPH`)
-- `validation.ts` — schémas Valibot (`createEvaluationSchema`, `updateEvaluationSchema`, `upsertGradesSchema`)
+- `validation.ts` — schémas Valibot (`createEvaluationSchema`, `updateEvaluationSchema`)
 - `actions/evaluation.queries.ts` — queries exposées au frontend (`getCourseEvaluationsAction`, `getEvaluationDetailAction`, `getEvaluationAction`, `getTeacherStudentEvaluationsAction`)
 - `utils.ts` — calcul et mise en forme purs du suivi d'un étudiant (fiche enseignant)
-- `actions/evaluation.mutations.ts` — mutations `"use server"` (`createEvaluationAction`, `updateEvaluationAction`, `deleteEvaluationAction`, `upsertGradesAction`)
+- `actions/evaluation.mutations.ts` — mutations `"use server"` (`createEvaluationAction`, `updateEvaluationAction`, `deleteEvaluationAction`)
 - `constants.ts`, `types.ts`, `generated.types.ts` — enums + DTOs inférés
 
 ## Contraintes
@@ -41,6 +40,7 @@ npx tsx scripts/generate/summary/summary.ts evaluation
 - Dispensé (`isExcused`) : note conservée mais ignorée. Sans note : à noter, exclu. Un 0 saisi compte.
 - L'absence n'est pas stockée dans l'évaluation.
 - Signal sous 10/20. Évaluation à venir sans note : masquée du suivi étudiant.
+- Semestre clôturé : lecture seule dans l'espace enseignant (`isLocked`).
 - Saisie : note vide ou entre 0 et le barème ; barème jamais sous une note saisie.
 
 ## Accès (`access.ts`)

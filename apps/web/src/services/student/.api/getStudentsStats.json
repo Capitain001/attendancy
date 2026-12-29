@@ -1,7 +1,7 @@
 {
   "name": "getStudentsStats",
   "file": "src/services/student/database/student.analytics.ts",
-  "sig": "(orgId: string, classId?: string) => Promise<{ count: number; }>",
+  "sig": "(orgId: string, classId?: string) => Promise<{ count: any; }>",
   "composes": [],
   "rules": [],
   "why_ref": ""

@@ -2,11 +2,16 @@
   "service": "student",
   "path": "src/services/student/",
   "claude_md": "./CLAUDE.md",
-  "derived_at": "1d1dee3",
+  "derived_at": "5a5e43a",
   "utils_dir": null,
   "fns": {
     "getStudentsStats": {
       "f": ".api/getStudentsStats.json",
+      "layer": "db",
+      "kind": "query"
+    },
+    "getStudentStats": {
+      "f": ".api/getStudentStats.json",
       "layer": "db",
       "kind": "query"
     },
@@ -37,11 +42,6 @@
     },
     "getStudentSchedules": {
       "f": ".api/getStudentSchedules.json",
-      "layer": "db",
-      "kind": "query"
-    },
-    "getStudentStats": {
-      "f": ".api/getStudentStats.json",
       "layer": "db",
       "kind": "query"
     },
@@ -77,6 +77,11 @@
     },
     "getStudents": {
       "f": ".api/getStudents.json",
+      "layer": "db",
+      "kind": "query"
+    },
+    "isStudentInOrg": {
+      "f": ".api/isStudentInOrg.json",
       "layer": "db",
       "kind": "query"
     },
@@ -170,6 +175,9 @@
     "getStudentsStats": [
       "getStudentsStatsAction"
     ],
+    "getStudentStats": [
+      "getStudentStatsAction"
+    ],
     "enrollStudent": [
       "enrollStudentAction"
     ],
@@ -186,9 +194,8 @@
       "getStudentProfileAction",
       "getStudentSessionDetailAction"
     ],
-    "getStudentSchedules": [],
-    "getStudentStats": [
-      "getStudentStatsAction"
+    "getStudentSchedules": [
+      "getStudentScheduleAction"
     ],
     "getStudentActiveSession": [
       "getStudentActiveSessionAction"
@@ -211,6 +218,7 @@
     "getStudents": [
       "getStudentsAction"
     ],
+    "isStudentInOrg": [],
     "getStudentsStatsAction": [],
     "enrollStudentAction": [],
     "removeEnrollmentAction": [],
@@ -228,12 +236,15 @@
     "getParentsForDirectionAction": [],
     "getDirectionStudentsAction": [],
     "getStudentsAction": [],
-    "getSchedules": [
-      "getStudentSchedules"
-    ],
     "getStudentAttendanceStatusCounts": [
       "getStudentStats",
       "getStudentSessionDetail"
+    ],
+    "getStudentScores": [
+      "getStudentStats"
+    ],
+    "getSchedules": [
+      "getStudentSchedules"
     ],
     "getActiveSessions": [
       "getStudentActiveSession"
@@ -244,8 +255,9 @@
     ]
   },
   "deps": {
-    "getSchedules": "schedule",
     "getStudentAttendanceStatusCounts": "attendance",
+    "getStudentScores": "grade",
+    "getSchedules": "schedule",
     "getActiveSessions": "session",
     "getUserAttendance": "attendance"
   }

@@ -1,7 +1,8 @@
 // src/services/evaluation/__tests__/policy.unit.test.ts
 import { describe, expect, it } from "vitest";
 
-import { computeWeightedAverage, getGradeError, isMaxScoreAllowed, isVisibleEvaluation } from "../policy";
+import { computeWeightedAverage, getGradeError, isMaxScoreAllowed, isVisibleEvaluation,
+} from "../policy";
 
 const graded = (score: number) => ({ score, isExcused: false });
 

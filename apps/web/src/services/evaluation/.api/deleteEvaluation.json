@@ -1,8 +1,10 @@
 {
   "name": "deleteEvaluation",
   "file": "src/services/evaluation/database/evaluation.mutations.ts",
-  "sig": "(evaluationId: string, orgId: string) => Promise<unknown>",
-  "composes": [],
+  "sig": "(evaluationId: string, orgId: string, confirmedGradeCount: number) => Promise<unknown>",
+  "composes": [
+    "deleteEvaluationGrades"
+  ],
   "rules": [],
   "why_ref": ""
 }

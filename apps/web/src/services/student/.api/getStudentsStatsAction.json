@@ -1,7 +1,7 @@
 {
   "name": "getStudentsStatsAction",
   "file": "src/services/student/actions/student.analytics.ts",
-  "sig": "(classId?: string) => Promise<{ error: string; data?: undefined; } | { data: { count: number; }; error?: undefined; }>",
+  "sig": "(classId?: string) => Promise<{ error: string; data?: undefined; } | { data: { count: any; }; error?: undefined; }>",
   "calls": [
     "getStudentsStats"
   ],

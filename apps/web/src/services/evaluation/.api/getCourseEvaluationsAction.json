@@ -1,9 +1,10 @@
 {
   "name": "getCourseEvaluationsAction",
   "file": "src/services/evaluation/actions/evaluation.queries.ts",
-  "sig": "(courseId: string) => Promise<{ error: string; data?: undefined; } | { data: any; error?: undefined; }>",
+  "sig": "(courseId: string) => Promise<{ error: string; data?: undefined; isLocked?: undefined; } | { data: any; isLocked: any; error?: undefined; }>",
   "calls": [
-    "getCourseEvaluations"
+    "getCourseEvaluations",
+    "isCourseTermLocked"
   ],
   "auth": {},
   "rules": [],

@@ -1,7 +1,7 @@
 {
   "name": "getStudentByIdForDirectionAction",
   "file": "src/services/student/actions/student.queries.ts",
-  "sig": "(studentId: string) => Promise<{ error: string; data?: undefined; } | { data: { studentId: string; classId: string; enrolledAt: Date; class: { id: string; name: string; }; groups: { id: string; name: string; }[]; user: { status: UserStatus; ... 6 more ...; dateOfBirth: Date | null; }; }; error?: undefined; }>",
+  "sig": "(studentId: string) => Promise<{ error: string; data?: undefined; } | { data: { studentId: string; classId: any; enrolledAt: any; class: any; groups: any; user: any; }; error?: undefined; }>",
   "calls": [
     "getStudentByIdForDirection"
   ],

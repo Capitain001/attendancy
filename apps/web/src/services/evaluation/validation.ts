@@ -33,24 +33,13 @@ export const updateEvaluationSchema = validateWithId("evaluationId", updateEvalu
 export type UpdateEvaluationInput = InferInput<typeof updateEvaluationSchema>;
 export type UpdateEvaluationOutput = InferOutput<typeof updateEvaluationSchema>;
 
-export const gradeEntrySchema = v.object({
-  enrollmentId: v.pipe(v.string(), v.uuid("ID inscription invalide")),
-  score: v.nullable(v.number()),
-  isExcused: v.boolean(),
-  comment: v.nullable(v.string()),
+export const deleteEvaluationSchema = v.object({
+  evaluationId: v.pipe(v.string(), v.uuid("ID évaluation invalide")),
+  /** Nombre de notes et dispenses que l'enseignant a accepté de supprimer. */
+  confirmedGradeCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
 });
 
-export type GradeEntryInput = InferInput<typeof gradeEntrySchema>;
-export type GradeEntryOutput = InferOutput<typeof gradeEntrySchema>;
-
-export const upsertGradesDataSchema = v.object({
-  grades: v.array(gradeEntrySchema),
-});
-
-export const upsertGradesSchema = validateWithId("evaluationId", upsertGradesDataSchema);
-
-export type UpsertGradesInput = InferInput<typeof upsertGradesSchema>;
-export type UpsertGradesOutput = InferOutput<typeof upsertGradesSchema>;
+export type DeleteEvaluationInput = InferInput<typeof deleteEvaluationSchema>;
 
 export const getTeacherStudentEvaluationsSchema = v.object({
   enrollmentId: v.pipe(v.string(), v.uuid("Inscription invalide")),

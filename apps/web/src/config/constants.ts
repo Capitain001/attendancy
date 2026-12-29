@@ -200,5 +200,6 @@ export const TRIGGER_ERROR: Record<string, string> = {
   [DB.CONSTRAINTS.NO_GROUP_OVERLAP]: 'Conflit de groupe : ce groupe a déjà une séance sur ce créneau',
   'Impossible de modifier un schedule': 'Séance non modifiable : statut figé',
   'Séance verrouillée': 'Séance verrouillée : modification impossible',
+  'Evaluation notee': 'Des notes sont liées à cette évaluation : reprenez la suppression.',
 
 }

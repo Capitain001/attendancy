@@ -7,18 +7,17 @@ import { ERRORS } from "@/config";
 import {
   createEvaluationSchema,
   updateEvaluationSchema,
-  upsertGradesSchema,
+  deleteEvaluationSchema,
 } from "../validation";
 import type {
   CreateEvaluationInput,
   UpdateEvaluationInput,
-  UpsertGradesInput,
+  DeleteEvaluationInput,
 } from "../validation";
 import {
   createEvaluation,
   updateEvaluation,
   deleteEvaluation,
-  upsertGrades,
   getEvaluation,
 } from "../database";
 import { logAuditAsync } from "@/services/audit";
@@ -89,10 +88,16 @@ export async function updateEvaluationAction(input: UpdateEvaluationInput) {
   }
 }
 
-export async function deleteEvaluationAction(evaluationId: string) {
+export async function deleteEvaluationAction(input: DeleteEvaluationInput) {
   const auth = await authEvaluationAccess();
   if (!auth.data) return { error: auth.error };
   const { user, orgId } = auth.data;
+
+  const parsed = v.safeParse(deleteEvaluationSchema, input);
+  if (!parsed.success) {
+    return { error: parsed.issues[0]?.message ?? "Données invalides" };
+  }
+  const { evaluationId, confirmedGradeCount } = parsed.output;
 
   try {
     const evaluation = await getEvaluation(evaluationId, orgId);
@@ -100,7 +105,7 @@ export async function deleteEvaluationAction(evaluationId: string) {
     const denied = await getCourseWriteError(user, evaluation.courseId, orgId);
     if (denied) return { error: denied };
 
-    const result = await deleteEvaluation(evaluationId, orgId);
+    const result = await deleteEvaluation(evaluationId, orgId, confirmedGradeCount);
     logAuditAsync({
       userId: user.id,
       orgId,
@@ -108,43 +113,9 @@ export async function deleteEvaluationAction(evaluationId: string) {
       resource: "EVALUATION",
       resourceId: evaluationId,
       actor: { name: user.name, email: user.email },
+      details: { removedGrades: result.removedGrades },
     });
-    return { data: result };
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
-  }
-}
-
-export async function upsertGradesAction(input: UpsertGradesInput) {
-  const auth = await authEvaluationAccess();
-  if (!auth.data) return { error: auth.error };
-  const { user, orgId } = auth.data;
-
-  const parsed = v.safeParse(upsertGradesSchema, input);
-  if (!parsed.success) {
-    return { error: parsed.issues[0]?.message ?? "Données invalides" };
-  }
-
-  try {
-    const evaluation = await getEvaluation(parsed.output.evaluationId, orgId);
-    if (!evaluation) return { error: FORBIDDEN };
-    const denied = await getCourseWriteError(user, evaluation.courseId, orgId);
-    if (denied) return { error: denied };
-
-    const result = await upsertGrades(
-      parsed.output.evaluationId,
-      orgId,
-      parsed.output.data.grades,
-    );
-    logAuditAsync({
-      userId: user.id,
-      orgId,
-      action: "UPDATE",
-      resource: "EVALUATION",
-      resourceId: parsed.output.evaluationId,
-      actor: { name: user.name, email: user.email },
-    });
-    return { data: result };
+    return { data: result.evaluation };
   } catch (error) {
     return { error: error instanceof Error ? error.message : ERRORS.SERVER };
   }

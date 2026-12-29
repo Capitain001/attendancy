@@ -15,7 +15,7 @@ import type {
   GetEvaluationDetailDto,
   GetTeacherStudentEvaluationsDto,
 } from "./types";
-import type { GradeEntryOutput } from "./validation";
+import type { GradeEntryOutput } from "@/services/grade/validation";
 
 /**
  * Suivi d'un cours : moyenne et évaluations visibles.

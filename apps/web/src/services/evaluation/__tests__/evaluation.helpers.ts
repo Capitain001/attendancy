@@ -9,6 +9,7 @@ export async function createTestOrg() {
 }
 
 export async function cleanupTestOrg(orgId: string) {
+  await prisma.grade.deleteMany({ where: { evaluation: { orgId } } });
   await prisma.evaluation.deleteMany({ where: { orgId } });
   await prisma.organization.delete({ where: { id: orgId } });
 }

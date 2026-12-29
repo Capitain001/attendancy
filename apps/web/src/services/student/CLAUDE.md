@@ -19,9 +19,9 @@ et affectations aux groupes (`StudentGroup`).
 | `actions/student.queries.ts` | `getEnrolledStudentsAction(classId)` |
 | `cache.ts` | `STUDENT_GRAPH` — invalide STUDENT + CLASS (counts) |
 | `database/index.ts` | Barrel interne (non exporté) |
-| `database/student.analytics.ts` | Fonctions liées aux statistiques |
+| `database/student.analytics.ts` | Fonctions liées aux statistiques : `getStudentsStats`, `getStudentStats` (notes lues via `grade`) |
 | `database/student.mutations.ts` | `enrollStudent`, `removeEnrollment`, `assignStudentGroup`, `deleteStudentGroup` |
-| `database/student.queries.ts` | Profil, planning, statistiques et détails des séances étudiant |
+| `database/student.queries.ts` | Profil, planning et détails des séances étudiant |
 | `generated.types.ts` | Types générés automatiquement (DTOs de lecture) |
 | `index.ts` | Point d'entrée du service (export actions + types) |
 | `types.ts` | DTOs et types du domaine |

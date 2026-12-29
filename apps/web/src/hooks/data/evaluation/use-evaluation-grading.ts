@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { CACHE_KEYS, CACHE_TIME } from "@/config/client_cache";
 import { toast } from "@/lib/toast/custom-toast";
-import { getEvaluationDetailAction, upsertGradesAction } from "@/services/evaluation/actions";
-import type { GradeEntryInput } from "@/services/evaluation/validation";
+import { getEvaluationDetailAction } from "@/services/evaluation/actions";
+import { upsertGradesAction } from "@/services/grade/actions";
+import type { GradeEntryInput } from "@/services/grade/validation";
 
 export function useEvaluationGrading(evaluationId: string) {
   const queryClient = useQueryClient();

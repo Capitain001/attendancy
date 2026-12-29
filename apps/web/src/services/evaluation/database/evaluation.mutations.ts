@@ -2,12 +2,11 @@
 import { prisma } from "@/lib/prisma";
 import { tryConstraint } from "@/utils/server/prisma";
 import { invalidateEvent } from "@/cache/server/graph";
-import { countOrgEnrollments } from "@/services/student-enrollment/server";
-import { getGradeError, isMaxScoreAllowed } from "../policy";
+import { deleteEvaluationGrades, getHighestScore } from "@/services/grade/server";
+import { isMaxScoreAllowed } from "../policy";
 import type {
   CreateEvaluationOutput,
   UpdateEvaluationDataOutput,
-  GradeEntryOutput,
 } from "../validation";
 
 export async function createEvaluation(data: CreateEvaluationOutput & { orgId: string }) {
@@ -27,12 +26,9 @@ export async function updateEvaluation(
   data: UpdateEvaluationDataOutput,
 ) {
   if (data.maxScore !== undefined) {
-    const { _max } = await prisma.grade.aggregate({
-      where: { evaluationId, evaluation: { orgId } },
-      _max: { score: true },
-    });
-    if (!isMaxScoreAllowed(data.maxScore, _max.score)) {
-      throw new Error(`Une note de ${_max.score} est déjà saisie : le barème ne peut pas être inférieur.`);
+    const highest = await getHighestScore(evaluationId, orgId);
+    if (!isMaxScoreAllowed(data.maxScore, highest)) {
+      throw new Error(`Une note de ${highest} est déjà saisie : le barème ne peut pas être inférieur.`);
     }
   }
 
@@ -47,68 +43,33 @@ export async function updateEvaluation(
   return result;
 }
 
-export async function deleteEvaluation(evaluationId: string, orgId: string) {
+/**
+ * Retire les notes puis l'évaluation, d'un seul tenant (la base refuse la suppression
+ * d'une évaluation notée). `confirmedGradeCount` : ce que l'enseignant a accepté de perdre.
+ */
+export async function deleteEvaluation(
+  evaluationId: string,
+  orgId: string,
+  confirmedGradeCount: number,
+) {
   const result = await tryConstraint(
-    prisma.evaluation.delete({
-      where: { id: evaluationId, orgId },
-      select: { id: true, courseId: true },
+    prisma.$transaction(async (tx) => {
+      // Verrou : aucune note ne peut s'ajouter pendant la suppression
+      await tx.$queryRaw`SELECT "id" FROM "public"."Evaluation" WHERE "id" = ${evaluationId}::uuid AND "orgId" = ${orgId}::uuid FOR UPDATE`;
+
+      const removedGrades = await deleteEvaluationGrades(tx, evaluationId, orgId);
+      // Écart : tout est annulé, notes comprises
+      if (removedGrades.length !== confirmedGradeCount) {
+        throw new Error("Les notes ont changé entre-temps : reprenez la suppression.");
+      }
+
+      const evaluation = await tx.evaluation.delete({
+        where: { id: evaluationId, orgId },
+        select: { id: true, courseId: true },
+      });
+      return { evaluation, removedGrades };
     }),
   );
   await invalidateEvent("EVALUATION_DELETED", orgId, evaluationId);
-  return result;
-}
-
-export async function upsertGrades(
-  evaluationId: string,
-  orgId: string,
-  grades: GradeEntryOutput[],
-) {
-  const evaluation = await prisma.evaluation.findFirst({
-    where: { id: evaluationId, orgId },
-    select: { id: true, maxScore: true },
-  });
-  if (!evaluation) {
-    throw new Error("Évaluation introuvable");
-  }
-
-  // Tout est refusé si une seule saisie est invalide : pas d'enregistrement partiel
-  for (const grade of grades) {
-    const error = getGradeError(grade, evaluation.maxScore);
-    if (error) throw new Error(error);
-  }
-
-  // Même organisation exigée ; pas la même classe (un rattrapage peut viser une autre classe)
-  const enrollmentIds = [...new Set(grades.map((g) => g.enrollmentId))];
-  if ((await countOrgEnrollments(enrollmentIds, orgId)) !== enrollmentIds.length) {
-    throw new Error("Inscription introuvable");
-  }
-
-  const result = await prisma.$transaction(
-    grades.map((g) =>
-      prisma.grade.upsert({
-        where: {
-          evaluationId_enrollmentId: {
-            evaluationId,
-            enrollmentId: g.enrollmentId,
-          },
-        },
-        create: {
-          evaluationId,
-          enrollmentId: g.enrollmentId,
-          score: g.score,
-          isExcused: g.isExcused,
-          comment: g.comment,
-        },
-        update: {
-          score: g.score,
-          isExcused: g.isExcused,
-          comment: g.comment,
-        },
-        select: { id: true, enrollmentId: true, score: true, isExcused: true },
-      }),
-    ),
-  );
-
-  await invalidateEvent("EVALUATION_UPDATED", orgId, evaluationId);
   return result;
 }

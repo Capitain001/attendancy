@@ -65,6 +65,7 @@ import { DEVICE_GRAPH } from "@/services/device/cache";
 import { PERMISSION_GRAPH } from "@/services/permission/cache";
 import { TEACHER_COURSE_HOURS_GRAPH } from "@/services/teacher-course-hours/cache";
 import { EVALUATION_GRAPH } from "@/services/evaluation/cache";
+import { GRADE_GRAPH } from "@/services/grade/cache";
 import { MESSAGE_GRAPH } from "@/services/message/cache";
 import { CHANNEL_MEMBER_GRAPH } from "@/services/channel-member/cache";
 import { CHANNEL_GRAPH } from "@/services/channel/cache";
@@ -112,6 +113,7 @@ export const CACHE_GRAPH = {
   ...PERMISSION_GRAPH,
   ...TEACHER_COURSE_HOURS_GRAPH,
   ...EVALUATION_GRAPH,
+  ...GRADE_GRAPH,
   ...MESSAGE_GRAPH,
   ...CHANNEL_MEMBER_GRAPH,
   ...CHANNEL_GRAPH,

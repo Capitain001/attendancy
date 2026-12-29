@@ -1,9 +1,10 @@
 {
   "name": "getStudentStats",
-  "file": "src/services/student/database/student.queries.ts",
-  "sig": "(params: { studentId: string; orgId: string; classId: string; groupIds: string[] }) => Promise<{ attendance: { global: { attended: number; total: number; absent: number; excused: number; missed: number; rate: number | null; }; today: { attended: number; total: number; absent: number; excused: number; missed: number; rate: number | null; }; }; ... 4 more ...; today: { ...; }; }>",
+  "file": "src/services/student/database/student.analytics.ts",
+  "sig": "(params: { studentId: string; orgId: string; classId: string; groupIds: string[] }) => Promise<{ attendance: { global: { attended: AttendanceStatus; total: AttendanceStatus; absent: number; excused: number; missed: number; rate: number | null; }; today: { attended: AttendanceStatus; total: AttendanceStatus; absent: number; excused: number; missed: number; rate: number | null; }; }; ... 4 more ...; tod...",
   "composes": [
-    "getStudentAttendanceStatusCounts"
+    "getStudentAttendanceStatusCounts",
+    "getStudentScores"
   ],
   "rules": [],
   "why_ref": ""

@@ -4,6 +4,7 @@
 import * as v from "valibot";
 import { authEvaluationAccess, canAccessCourse } from "../access";
 import { authAccess } from "@/services/auth";
+import { isCourseTermLocked } from "@/services/course/server";
 import { ERRORS } from "@/config";
 import {
   getCourseEvaluations,
@@ -27,7 +28,12 @@ export async function getCourseEvaluationsAction(courseId: string) {
 
   try {
     if (!(await canAccessCourse(user, courseId, orgId))) return { error: FORBIDDEN };
-    return { data: await getCourseEvaluations(courseId, orgId) };
+    // Clôture lue hors cache : elle n'invalide pas les tags EVALUATION
+    const [data, isLocked] = await Promise.all([
+      getCourseEvaluations(courseId, orgId),
+      isCourseTermLocked(courseId, orgId),
+    ]);
+    return { data, isLocked };
   } catch (error) {
     return { error: error instanceof Error ? error.message : ERRORS.SERVER };
   }
@@ -44,7 +50,8 @@ export async function getEvaluationDetailAction(evaluationId: string) {
     if (evaluation && !(await canAccessCourse(user, evaluation.courseId, orgId))) {
       return { error: FORBIDDEN };
     }
-    return { data: evaluation };
+    const isLocked = evaluation ? await isCourseTermLocked(evaluation.courseId, orgId) : false;
+    return { data: evaluation && { ...evaluation, isLocked } };
   } catch (error) {
     return { error: error instanceof Error ? error.message : ERRORS.SERVER };
   }

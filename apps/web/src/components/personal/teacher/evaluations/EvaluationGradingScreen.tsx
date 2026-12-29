@@ -43,7 +43,10 @@ export function EvaluationGradingScreen({ evaluationId, backHref }: { evaluation
           </Link>
           <div className="flex min-w-0 items-center gap-1">
             <h1 className="min-w-0 truncate text-xl font-semibold">{evaluation?.title ?? "Notes"}</h1>
-            {evaluation && (
+            {evaluation?.isLocked && (
+              <span className="shrink-0 text-xs text-foreground/50">lecture seule</span>
+            )}
+            {evaluation && !evaluation.isLocked && (
               <EvaluationActionsMenu evaluation={evaluation} onDeleted={() => router.replace(backHref)} />
             )}
           </div>
@@ -97,6 +100,7 @@ export function EvaluationGradingScreen({ evaluationId, backHref }: { evaluation
           key={selection.opening}
           row={selected}
           evaluation={evaluation}
+          readOnly={evaluation.isLocked}
           open={selection.open}
           isSaving={isSaving}
           onSave={saveGrades}

@@ -13,6 +13,10 @@ Réflexion domaine : voir [`src/services/SERVICE_CONTEXT.md`](../../../src/servi
 **1 modèle Prisma = 1 service.** Pas de sous-entités, pas de modèles croisés.
 `prisma.<model>` ne vit que dans le service propriétaire de ce modèle.
 
+Un service peut utiliser d'autres modèles (relations dans un `select`, appel au
+service propriétaire), mais il n'écrit et ne requête que sur **son** modèle.
+Besoin des notes seules (ex. les notes d'un étudiant) → service `grade`.
+
 ## Arborescence cible
 
 ```
@@ -80,7 +84,7 @@ export async function getEntitiesAction() {
 ```ts
 'use server'
 import * as v from 'valibot'
-import { authAccess } from '@/services/auth'
+import { authAccess } from '@/modules/auth'
 import { createEntitySchema } from '../validation'
 import type { CreateEntityInput } from '../validation'
 import { createEntity } from '../database'
@@ -117,7 +121,7 @@ export async function createEntityAction(input: unknown) { ... }
 ```ts
 'use server'
 import * as v from 'valibot'
-import { authAccess } from '@/services/auth'
+import { authAccess } from '@/modules/auth'
 import { updateEntitySchema } from '../validation'
 import type { UpdateEntityInput } from '../validation'
 import { updateEntity } from '../database'
@@ -147,7 +151,7 @@ Couvre le cas standard : auth + `orgId` + rôle/fonction requis en un appel.
 `getUserInfo` + `getAuthorization` à chaque fois.
 
 ```ts
-import { authAccess } from '@/services/auth'
+import { authAccess } from '@/modules/auth'
 
 const auth = await authAccess({ requiredRole: 'DIRECTION', requiredFunction: 'PRINCIPAL' })
 if (!auth.data) return { error: auth.error }

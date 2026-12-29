@@ -24,18 +24,19 @@ import {
   type GradeDraft,
   type GradeSheetRow,
 } from "@/services/evaluation/utils";
-import type { GradeEntryInput } from "@/services/evaluation/validation";
+import type { GradeEntryInput } from "@/services/grade/validation";
 
 type Props = {
   row: GradeSheetRow;
   evaluation: { maxScore: number };
+  readOnly: boolean;
   open: boolean;
   isSaving: boolean;
   onSave: (grades: GradeEntryInput[]) => Promise<void>;
   onClose: () => void;
 };
 
-export function StudentGradeSheet({ row, evaluation, open, isSaving, onSave, onClose }: Props) {
+export function StudentGradeSheet({ row, evaluation, readOnly, open, isSaving, onSave, onClose }: Props) {
   const [draft, setDraft] = useState<GradeDraft>(row.initial);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -55,7 +56,7 @@ export function StudentGradeSheet({ row, evaluation, open, isSaving, onSave, onC
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!isDirty || error || isSaving) return;
+    if (readOnly || !isDirty || error || isSaving) return;
     setSaveError(null);
     try {
       await onSave(changes);
@@ -78,7 +79,9 @@ export function StudentGradeSheet({ row, evaluation, open, isSaving, onSave, onC
               <SheetTitle className="min-w-0 truncate text-2xl font-semibold tracking-tight text-foreground">
                 {row.name}
               </SheetTitle>
-              <SheetDescription className="sr-only">Saisie de la note</SheetDescription>
+              <SheetDescription className="sr-only">
+                {readOnly ? "Consultation de la note" : "Saisie de la note"}
+              </SheetDescription>
             </SheetHeader>
 
             {/* Liste d'informations épurée, saisie comprise */}
@@ -90,7 +93,7 @@ export function StudentGradeSheet({ row, evaluation, open, isSaving, onSave, onC
                     inputMode="decimal"
                     placeholder="–"
                     value={draft.score}
-                    disabled={draft.isExcused}
+                    disabled={readOnly || draft.isExcused}
                     onChange={(e) => setDraft({ ...draft, score: e.target.value })}
                     className="w-20 bg-transparent text-right text-xl font-medium text-foreground placeholder:text-foreground/35 focus:outline-none disabled:opacity-40"
                   />
@@ -103,6 +106,7 @@ export function StudentGradeSheet({ row, evaluation, open, isSaving, onSave, onC
                 <span className="text-muted-foreground">Dispensé</span>
                 <Switch
                   checked={draft.isExcused}
+                  disabled={readOnly}
                   // Une saisie illisible est abandonnée : le champ figé ne permettrait plus de la corriger
                   onCheckedChange={(isExcused) =>
                     setDraft({ ...draft, isExcused, score: isExcused && error ? row.initial.score : draft.score })
@@ -112,7 +116,8 @@ export function StudentGradeSheet({ row, evaluation, open, isSaving, onSave, onC
 
               <textarea
                 aria-label="Commentaire"
-                placeholder="Ajouter un commentaire…"
+                placeholder={readOnly ? "Aucun commentaire" : "Ajouter un commentaire…"}
+                disabled={readOnly}
                 rows={4}
                 value={draft.comment}
                 onChange={(e) => setDraft({ ...draft, comment: e.target.value })}
@@ -126,13 +131,15 @@ export function StudentGradeSheet({ row, evaluation, open, isSaving, onSave, onC
                   {error ?? saveError}
                 </p>
               )}
-              <button
-                type="submit"
-                disabled={!isDirty || Boolean(error) || isSaving}
-                className="inline-flex h-9 w-full items-center justify-center rounded-xs bg-foreground px-4 text-xs font-medium text-background transition-opacity disabled:opacity-50"
-              >
-                {isSaving ? "Enregistrement…" : "Enregistrer"}
-              </button>
+              {!readOnly && (
+                <button
+                  type="submit"
+                  disabled={!isDirty || Boolean(error) || isSaving}
+                  className="inline-flex h-9 w-full items-center justify-center rounded-xs bg-foreground px-4 text-xs font-medium text-background transition-opacity disabled:opacity-50"
+                >
+                  {isSaving ? "Enregistrement…" : "Enregistrer"}
+                </button>
+              )}
             </div>
           </form>
         </SheetContent>
