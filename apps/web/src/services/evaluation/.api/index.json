@@ -2,7 +2,7 @@
   "service": "evaluation",
   "path": "src/services/evaluation/",
   "claude_md": "./CLAUDE.md",
-  "derived_at": "0594700c",
+  "derived_at": "ee133980",
   "utils_dir": null,
   "fns": {
     "createEvaluation": {
@@ -45,6 +45,11 @@
       "layer": "db",
       "kind": "query"
     },
+    "getTeacherEvaluations": {
+      "f": ".api/getTeacherEvaluations.json",
+      "layer": "db",
+      "kind": "query"
+    },
     "createEvaluationAction": {
       "f": ".api/createEvaluationAction.json",
       "layer": "action",
@@ -84,6 +89,11 @@
       "f": ".api/getTeacherStudentEvaluationsAction.json",
       "layer": "action",
       "kind": "server-action"
+    },
+    "getTeacherEvaluationsAction": {
+      "f": ".api/getTeacherEvaluationsAction.json",
+      "layer": "action",
+      "kind": "server-action"
     }
   },
   "edges": {
@@ -111,8 +121,9 @@
       "upsertGradesAction",
       "getEvaluationAction"
     ],
-    "getTeacherStudentEvaluations": [
-      "getTeacherStudentEvaluationsAction"
+    "getTeacherStudentEvaluations": [],
+    "getTeacherEvaluations": [
+      "getTeacherEvaluationsAction"
     ],
     "createEvaluationAction": [],
     "updateEvaluationAction": [],
@@ -122,6 +133,7 @@
     "getEvaluationDetailAction": [],
     "getEvaluationAction": [],
     "getTeacherStudentEvaluationsAction": [],
+    "getTeacherEvaluationsAction": [],
     "countOrgEnrollments": [
       "upsertGrades"
     ]

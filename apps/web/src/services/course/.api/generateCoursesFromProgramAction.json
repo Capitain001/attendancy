@@ -1,7 +1,7 @@
 {
   "name": "generateCoursesFromProgramAction",
   "file": "src/services/course/actions/course.mutations.ts",
-  "sig": "(input: GenerateCoursesFromProgramInput) => Promise<{ error: string; data?: undefined; } | { data: { created: { name: string; id: string; credits: number; ueCourseId: string; }[]; skippedCount: number; }; error?: undefined; }>",
+  "sig": "(input: GenerateCoursesFromProgramInput) => Promise<{ error: string; data?: undefined; } | { data: { created: never[]; skippedCount: any; } | { created: unknown; skippedCount: number; }; error?: undefined; }>",
   "calls": [
     "generateCoursesFromProgram"
   ],
