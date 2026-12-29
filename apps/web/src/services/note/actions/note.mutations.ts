@@ -1,6 +1,7 @@
 // src/services/note/actions/note.mutations.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 
 import { ERRORS } from "@/config";
@@ -33,7 +34,7 @@ export async function createNoteAction(input: CreateNoteInput) {
     return { data: await createNote({ ...parsed.output, orgId, userId: user.id }) };
   } catch (error) {
     console.error("[createNoteAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -51,7 +52,7 @@ export async function updateNoteAction(input: UpdateNoteInput) {
     };
   } catch (error) {
     console.error("[updateNoteAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -76,6 +77,6 @@ export async function removeNoteAction(input: RemoveNoteInput) {
     return { data: note };
   } catch (error) {
     console.error("[removeNoteAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

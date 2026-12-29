@@ -1,4 +1,6 @@
 // src/services/schedule/database/schedule.queries.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import type { Schedule } from '@/generated/prisma/browser'
 import { cacheTag, cacheLife } from 'next/cache'
 import { startOfMonth, endOfMonth } from 'date-fns'
@@ -66,7 +68,7 @@ function buildScheduleWhere(params: ScheduleFilterParams) {
   const { orgId, academicYearId, rangeStart, rangeEnd, groupIds, ...filters } = params
 
   if (rangeEnd <= rangeStart) {
-    throw new Error('rangeEnd must be after rangeStart')
+    throw new AppError({ message: 'rangeEnd must be after rangeStart', code: ERROR_CODES.BAD_REQUEST })
   }
 
   const groupCondition = groupIds
@@ -420,7 +422,7 @@ export async function assertClassInOrg(classId: string, orgId: string) {
     select: { id: true },
   })
 
-  if (!row) throw new Error('Classe introuvable')
+  if (!row) throw new AppError({ message: 'Classe introuvable', code: ERROR_CODES.NOT_FOUND })
 }
 
 

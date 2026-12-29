@@ -1,6 +1,7 @@
 // src/services/course-teacher/actions/course-teacher.mutations.ts
 // actions/course-teacher.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -19,7 +20,7 @@ export async function assignTeacherAction(input: AssignTeacherInput) {
   try {
     return { data: await assignTeacher({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -31,7 +32,7 @@ export async function deleteTeacherAction(courseTeacherId: string) {
   try {
     return { data: await deleteTeacherFromCourse(courseTeacherId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -47,6 +48,6 @@ export async function syncCourseTeachersAction(input: SyncCourseTeachersInput) {
     await syncCourseTeachers(parsed.output.courseId, parsed.output.principalId, parsed.output.assistantIds, orgId)
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

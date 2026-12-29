@@ -1,4 +1,6 @@
 // apps/web/src/features/personal/services/course/database/course.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { tryConstraint } from '@/utils/server/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
@@ -105,7 +107,7 @@ export async function createPersonalCourse(
 
   // 1. Garde : la classe appartient bien à l'org du prof.
   const cls = await findOrgClass(classId, orgId)
-  if (!cls) throw new Error('Classe introuvable')
+  if (!cls) throw new AppError({ message: 'Classe introuvable', code: ERROR_CODES.NOT_FOUND })
 
   // 2. Écritures, dans UNE transaction.
   const result = await tryConstraint(prisma.$transaction(async (tx) => {

@@ -2,6 +2,7 @@
 
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
@@ -18,7 +19,7 @@ export async function createProgramTrackAction(data: AddProgramTrackData) {
     return { data: track };
   } catch (error) {
     console.error("createProgramTrackAction:", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -32,7 +33,7 @@ export async function updateProgramTrackAction(programTrackId: string, data: Upd
     return { data: track };
   } catch (error) {
     console.error("updateProgramTrackAction:", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -46,6 +47,6 @@ export async function deleteProgramTrackAction(programTrackId: string) {
     return { data: { id: programTrackId } };
   } catch (error) {
     console.error("deleteProgramTrackAction:", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

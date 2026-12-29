@@ -1,5 +1,7 @@
 // src/services/teacher/database/teacher.analytics.ts
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { cacheTag, cacheLife } from 'next/cache'
 import { CACHE } from '@/cache/server/key';;
@@ -34,7 +36,7 @@ export async function getTeacherStats(teacherId: string, orgId: string) {
   ])
 
   if (!teacher) {
-    throw new Error('Enseignant introuvable')
+    throw new AppError({ message: 'Enseignant introuvable', code: ERROR_CODES.NOT_FOUND })
   }
 
   const eligible = completed + missed

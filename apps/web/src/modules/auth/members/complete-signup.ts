@@ -3,6 +3,8 @@
 
 "use server";
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { Action, Prisma, Resource, Role } from "@/generated/prisma/client";
 
 import { prisma } from "@/lib/prisma";
@@ -55,12 +57,12 @@ async function fetchAndValidateInvitation(token: string, userEmail: string) {
     },
   });
 
-  if (!invitation) throw new Error("Invitation non trouvée");
+  if (!invitation) throw new AppError({ message: "Invitation non trouvée", code: ERROR_CODES.NOT_FOUND });
   if (invitation.expiresAt && invitation.expiresAt <= new Date()) {
-    throw new Error("Cette invitation a expiré");
+    throw new AppError({ message: "Cette invitation a expiré", code: ERROR_CODES.BAD_REQUEST });
   }
   if (invitation.email.toLowerCase() !== userEmail.toLowerCase()) {
-    throw new Error("Cette invitation ne correspond pas à votre compte");
+    throw new AppError({ message: "Cette invitation ne correspond pas à votre compte", code: ERROR_CODES.BAD_REQUEST });
   }
 
   return invitation;
@@ -185,8 +187,8 @@ export async function completeSignup(): Promise<
   try {
     // 1. Vérifier l'authentification et le token d'invitation
     const user = await getUserInfo();
-    if (!user?.id || !user.email) throw new Error("Utilisateur non authentifié");
-    if (!user.invitationToken) throw new Error("Token d'invitation non trouvé");
+    if (!user?.id || !user.email) throw new AppError({ message: "Utilisateur non authentifié", code: ERROR_CODES.UNAUTHORIZED });
+    if (!user.invitationToken) throw new AppError({ message: "Token d'invitation non trouvé", code: ERROR_CODES.NOT_FOUND });
     const userId = user.id;
 
     // 2. Valider l'invitation en base (jeton + correspondance avec l'email du compte)
@@ -245,7 +247,7 @@ export async function completeSignup(): Promise<
         });
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
-          throw new Error("Invitation déjà traitée ou expirée");
+          throw new AppError({ message: "Invitation déjà traitée ou expirée", code: ERROR_CODES.CONFLICT });
         }
         throw error;
       }

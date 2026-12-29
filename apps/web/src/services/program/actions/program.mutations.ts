@@ -1,5 +1,6 @@
 // src/services/program/actions/program.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 
@@ -26,7 +27,7 @@ export async function createProgramAction(input: CreateProgramInput) {
     return { data: program }
   } catch (error) {
     console.error('createProgramAction:', error)
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -43,7 +44,7 @@ export async function updateProgramAction(input: UpdateProgramInput) {
     return { data: program }
   } catch (error) {
     console.error('updateProgramAction:', error)
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -63,7 +64,7 @@ export async function linkProgramToClassAction({
     return { data: program }
   } catch (error) {
     console.error('linkProgramToClassAction:', error)
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -86,7 +87,7 @@ export async function removeProgramAction(programId: string) {
     return { data: result }
   } catch (error) {
     console.error('removeProgramAction:', error)
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -106,7 +107,7 @@ export async function toggleProgramLockAction({
     return { data: result }
   } catch (error) {
     console.error('toggleProgramLockAction:', error)
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -125,7 +126,7 @@ export async function toggleProgramActiveAction({
     const result = await toggleProgramActive({ programId, orgId, isActive })
     return { data: result }
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -153,6 +154,6 @@ export async function duplicateProgramAction({
     return { data: result }
   } catch (error) {
     console.error('duplicateProgramAction:', error)
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }

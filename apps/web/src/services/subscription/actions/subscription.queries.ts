@@ -1,5 +1,6 @@
 // src/services/subscription/actions/subscription.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getSubscription, getPlans } from '../database'
@@ -15,7 +16,7 @@ export async function getSubscriptionAction() {
 
     return { data: await getSubscription(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -23,6 +24,6 @@ export async function getPlansAction() {
   try {
     return { data: await getPlans() }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

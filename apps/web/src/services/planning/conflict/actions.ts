@@ -1,6 +1,7 @@
 // src/services/planning/conflict/actions.ts
 'use server'
 
+import { buildError } from '@/utils/server/error'
 import { Prisma }     from '@/generated/prisma/client'
 import * as v         from 'valibot'
 import { authAccess } from '@/services/auth'
@@ -37,7 +38,7 @@ export async function checkAvailabilityAction(
     if (result.error) return { error: result.error }
     return { data: result.data! }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -73,7 +74,7 @@ export async function checkConflictsAction(params: CheckConflictsActionParams) {
 
     return { data: report }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -157,6 +158,6 @@ export async function filterAvailabilityAction(
       },
     }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

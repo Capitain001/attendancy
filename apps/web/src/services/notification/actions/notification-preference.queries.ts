@@ -1,5 +1,6 @@
 'use server'
 
+import { buildError } from '@/utils/server/error'
 import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
 import { getCourseReminderDelays } from '../database'
@@ -13,6 +14,6 @@ export async function getCourseReminderPreferenceAction() {
     const delays = await getCourseReminderDelays([auth.data.user.id])
     return { data: { courseReminderDelay: delays.get(auth.data.user.id) ?? null } }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

@@ -1,6 +1,8 @@
 // src/services/organization/database/organization.mutations.ts
 // src/services/org/database/org.mutations.ts
 // Écritures Prisma du service org — Prisma pur, AUCUNE auth ici.
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
 import { tryConstraint } from '@/utils/server/prisma'
@@ -128,7 +130,7 @@ export async function setMemberStatusWithAudit(params: {
         where: { userId, orgId, role },
         data: { status },
       })
-      if (res.count === 0) throw new Error('Membre introuvable dans cette organisation')
+      if (res.count === 0) throw new AppError({ message: 'Membre introuvable dans cette organisation', code: ERROR_CODES.NOT_FOUND })
 
       await tx.auditLog.create({
         data: {

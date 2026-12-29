@@ -1,5 +1,6 @@
 // src/services/group/actions/group.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -18,7 +19,7 @@ export async function createGroupAction(input: CreateGroupInput) {
   try {
     return { data: await createGroup({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -33,7 +34,7 @@ export async function updateGroupAction(input: UpdateGroupInput) {
   try {
     return { data: await updateGroup({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -45,7 +46,7 @@ export async function removeGroupAction(groupId: string) {
   try {
     return { data: await removeGroup(groupId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -60,6 +61,6 @@ export async function setGroupStudentsAction(input: SetGroupStudentsInput) {
   try {
     return { data: await setGroupStudents({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

@@ -1,6 +1,7 @@
 // src/services/attendance/actions/fiche.ts
 "use server";
 //NB: il s agit d une vu test l implmentation reel se fera dans apps\web\src\services\attendance\actions\attendance.queries.ts
+import { buildError } from '@/utils/server/error'
 import { ERRORS } from "@/config";
 import { authAccess } from "@/services/auth";
 import { mockGetTeacherAttendanceFicheProps } from "@/data/mocks/mock.teacher-attendance-fiche";
@@ -19,6 +20,6 @@ export async function getTeacherAttendanceFicheAction() {
   try {
     return { data: mockGetTeacherAttendanceFicheProps() };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }

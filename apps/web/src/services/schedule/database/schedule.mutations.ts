@@ -1,4 +1,6 @@
 // src/services/schedule/database/schedule.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from "@/lib/prisma";
 import { tryConstraint } from "@/utils/server/prisma";
 import { invalidateEvent } from "@/cache/server/graph";
@@ -35,7 +37,7 @@ export async function createSchedule(
     },
     select: { id: true },
   });
-  if (!cls) throw new Error("Classe introuvable");
+  if (!cls) throw new AppError({ message: "Classe introuvable", code: ERROR_CODES.NOT_FOUND });
 
   const result = await tryConstraint(
     prisma.schedule.create({

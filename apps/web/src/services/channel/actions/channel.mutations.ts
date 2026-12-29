@@ -1,5 +1,6 @@
 'use server'
 
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
@@ -29,7 +30,7 @@ export async function createChannelAction(input: CreateChannelInput) {
     const channel = await createChannel({ ...parsed.output, orgId })
     return { data: channel }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -45,7 +46,7 @@ export async function updateChannelAction(input: UpdateChannelInput) {
     const channel = await updateChannel(parsed.output.channelId, orgId, parsed.output.data)
     return { data: channel }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -61,6 +62,6 @@ export async function removeChannelAction(channelId: string) {
     const channel = await removeChannel(parsed.output, orgId)
     return { data: channel }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

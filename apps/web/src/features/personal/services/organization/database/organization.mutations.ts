@@ -1,4 +1,6 @@
 // src/features/personal/services/organization/database/organization.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { tryConstraint } from '@/utils/server/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
@@ -35,7 +37,7 @@ export async function createPersonalOrgWithProfile(params: {
       })
 
       const entity = await createRoleSpecificEntity(tx, userId, role, org.id)
-      if (!entity) throw new Error(`Création du profil ${role} impossible`)
+      if (!entity) throw new AppError({ message: `Création du profil ${role} impossible`, code: ERROR_CODES.BAD_REQUEST })
 
       await tx.user.updateMany({ where: { id: userId, status: 'PENDING' }, data: { status: 'ACTIVE' } })
 
@@ -67,7 +69,7 @@ export async function createPersonalProfile(params: { userId: string; orgId: str
       if (existing) return { profileId: existing, created: false }
 
       const entity = await createRoleSpecificEntity(tx, userId, role, orgId)
-      if (!entity) throw new Error(`Création du profil ${role} impossible`)
+      if (!entity) throw new AppError({ message: `Création du profil ${role} impossible`, code: ERROR_CODES.BAD_REQUEST })
 
       return { profileId: entity.id, created: true }
     }),

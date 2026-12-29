@@ -1,6 +1,7 @@
 // src/services/permission/actions/permission.queries.ts
 'use server'
 
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -30,7 +31,7 @@ export async function getUserPermissionsAction(input: GetUserPermissionsInput) {
   try {
     return { data: await getUserPermissions(parsed.output.userId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -43,7 +44,7 @@ export async function getCurrentUserPermissionsAction() {
   try {
     return { data: await getUserPermissions(user.id, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -59,7 +60,7 @@ export async function getFunctionPermissionsAction(input: GetFunctionPermissions
   try {
     return { data: await getFunctionPermissions(parsed.output.functionId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -75,7 +76,7 @@ export async function getEffectivePermissionNamesAction(input: GetUserPermission
   try {
     return { data: await getEffectivePermissionNames(parsed.output.userId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -88,6 +89,6 @@ export async function getCurrentUserEffectivePermissionNamesAction() {
   try {
     return { data: await getEffectivePermissionNames(user.id, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

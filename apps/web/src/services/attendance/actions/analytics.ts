@@ -1,6 +1,7 @@
 // src/services/attendance/actions/analytics.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import { ERRORS } from "@/config";
 import { authAccess } from "@/services/auth";
 import { getClassAttendanceRates, getOrgTodayAbsences } from "../database";
@@ -26,7 +27,7 @@ export async function getClassAttendanceRatesAction({
     return { data };
   } catch (error) {
     console.error("[getClassAttendanceRatesAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -44,7 +45,7 @@ export async function getOrgTodayAbsencesAction() {
     return { data };
   } catch (error) {
     console.error("[getOrgTodayAbsencesAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -62,7 +63,7 @@ export async function getTeacherAttendanceOverviewAction() {
     // return {data:mockGetTeacherAttendanceOverview()}
     return { data: overview }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
  

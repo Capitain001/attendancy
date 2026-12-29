@@ -57,7 +57,7 @@ src/services/<module>/
 ```ts
 'use server'
 import { authAccess } from '@/modules/auth'
-import { ERRORS } from '@/config'
+import { buildError } from '@/utils/server/error'
 import { getEntities } from '../database'
 
 export async function getEntitiesAction() {
@@ -68,7 +68,7 @@ export async function getEntitiesAction() {
   try {
     return { data: await getEntities(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 ```
@@ -429,6 +429,9 @@ export * from './database'
 ## Anti-patterns
 
 - Prisma dans pages/composants/actions.
+- `e.message` renvoyé au client : dans un `catch` d'action, `return buildError(e)`.
+- `throw new Error()` pour un message métier : lever `AppError({ message, code })`,
+  sinon le client ne reçoit que `ERRORS.SERVER`.
 - `orgId` oublié dans un `where`.
 - `id` comme nom de paramètre sans contexte (`entityId`, `parentId`, etc.).
 - `softDelete*` comme nom de fonction (utiliser `remove*`).

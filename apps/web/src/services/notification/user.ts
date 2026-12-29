@@ -1,5 +1,6 @@
 // src/services/notification/user.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -37,7 +38,7 @@ export async function subscribeUser(subscription: SerializedPushSubscription, us
     })
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -50,7 +51,7 @@ export async function unsubscribeUser() {
     await unsubscribeAllDevices(user.id)
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -63,7 +64,7 @@ export async function unsubscribeUserDevice(endpoint: string) {
     await unsubscribeDevice({ userId: user.id, endpoint })
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 

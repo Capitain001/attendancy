@@ -1,4 +1,6 @@
 // src/services/session/database/session.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
 import { markScheduleAbsences } from '@/services/attendance/database/attendance.mutations'
@@ -64,7 +66,7 @@ export async function endSession(
       schedule: { select: { endTime: true } },
     },
   })
-  if (!record) throw new Error('Session introuvable.')
+  if (!record) throw new AppError({ message: 'Session introuvable.', code: ERROR_CODES.NOT_FOUND })
 
   const now      = new Date()
   const endTime  = record.schedule.endTime
@@ -140,8 +142,8 @@ export async function finalizeSession(
       where: { id: scheduleId, ...actor },
       select: { session: { select: { id: true, status: true } } },
     })
-    if (!owned?.session) throw new Error('Séance introuvable.')
-    if (owned.session.status === 'CANCELED') throw new Error('Séance annulée.')
+    if (!owned?.session) throw new AppError({ message: 'Séance introuvable.', code: ERROR_CODES.NOT_FOUND })
+    if (owned.session.status === 'CANCELED') throw new AppError({ message: 'Séance annulée.', code: ERROR_CODES.BAD_REQUEST })
 
     // Sans effet si le job l'a close entre-temps : la validation ci-dessous reste due
     if (owned.session.status === 'ACTIVE') await endSession(scheduleId, tx)

@@ -1,5 +1,6 @@
 'use server'
 
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
@@ -16,6 +17,6 @@ export async function updateCourseReminderPreferenceAction(input: UpdateCourseRe
   try {
     return { data: await upsertCourseReminderDelay(auth.data.user.id, parsed.output.courseReminderDelay) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

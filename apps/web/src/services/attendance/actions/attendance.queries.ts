@@ -1,6 +1,7 @@
 // src/services/attendance/actions/attendance.queries.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 
 import { ERRORS } from "@/config";
@@ -34,7 +35,7 @@ export async function getStudentAttendancesAction() {
     return { data };
   } catch (error) {
     console.error("[getStudentAttendancesAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -52,7 +53,7 @@ export async function getStudentAttendanceSummaryAction(studentId: string) {
     return { data };
   } catch (error) {
     console.error("[getStudentAttendanceSummaryAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -70,7 +71,7 @@ export async function getOrgStudentAttendanceRatesAction() {
     return { data };
   } catch (error) {
     console.error("[getOrgStudentAttendanceRatesAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -87,7 +88,7 @@ export async function getAttendanceReportAction(params: {
     return { data }
   } catch (error) {
     console.error('[getAttendanceReportAction]', error)
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -110,7 +111,7 @@ export async function getScheduleAttendancesAction({ scheduleId }: { scheduleId:
     // return {data: mockGetScheduleAttendances}
   } catch (error) {
     console.error("[getScheduleAttendancesAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -127,7 +128,7 @@ export async function getScheduleClosingRosterAction({ scheduleId }: { scheduleI
     return data ? { data } : { error: "Séance introuvable." };
   } catch (error) {
     console.error("[getScheduleClosingRosterAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -147,6 +148,6 @@ export async function getTeacherStudentAttendanceAction(input: GetTeacherStudent
     return { data: await getTeacherStudentAttendance({ ...parsed.output, orgId, teacherId }) };
   } catch (error) {
     console.error("[getTeacherStudentAttendanceAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

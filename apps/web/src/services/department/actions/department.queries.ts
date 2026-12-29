@@ -1,5 +1,6 @@
 // src/services/department/actions/department.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getDepartments } from '../database'
@@ -12,6 +13,6 @@ export async function getDepartmentsAction() {
   try {
     return { data: await getDepartments(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

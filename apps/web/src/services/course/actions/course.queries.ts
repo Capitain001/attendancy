@@ -1,6 +1,7 @@
 // src/services/course/actions/course.queries.ts
 //src/services/course/actions/course.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getCourse, getCourseDetail, getAllCourses, getCourses } from '../database'
@@ -13,7 +14,7 @@ export async function getCourseAction(courseId: string) {
   try {
     return { data: await getCourse(courseId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -25,7 +26,7 @@ export async function getAllCoursesAction() {
   try {
     return { data: await getAllCourses(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -37,7 +38,7 @@ export async function getCoursesAction({ classId, limit }: { classId?: string, l
   try {
     return { data: await getCourses(orgId, classId, limit) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -51,6 +52,6 @@ export async function getCourseDetailAction(courseId: string) {
     if (!data) return { error: 'Cours introuvable' }
     return { data }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

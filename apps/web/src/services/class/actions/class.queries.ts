@@ -1,6 +1,7 @@
 // src/services/class/actions/class.queries.ts
 'use server'
 
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getClasses, getClass, getActiveClassesCount } from '../database'
@@ -12,7 +13,7 @@ export async function getClassesAction({ yearId, programTrackId, name, level }: 
     const { orgId } = auth.data
     return { data: await getClasses({ orgId, yearId, programTrackId, name, level }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -26,7 +27,7 @@ export async function getActiveClassesCountAction() {
   try {
     return { data: await getActiveClassesCount(auth.data.orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -37,6 +38,6 @@ export async function getClassAction({ classId }: { classId: string }) {
     const { orgId } = auth.data
     return { data: await getClass({ classId, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

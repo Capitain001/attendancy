@@ -1,5 +1,7 @@
 // src/services/planning/queries.ts
 // Factory pure réutilisable côté serveur (prefetch) ET client (hook).
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { format } from 'date-fns'
 
 import { perfTimed } from '@/lib/perf'
@@ -47,7 +49,7 @@ export function planningSchedulesQuery(
         }),
       );
       if ("error" in res || !res.data) {
-        throw new Error(("error" in res && res.error) || "Impossible de récupérer les schedules.");
+        throw new AppError({ message: ("error" in res && res.error) || "Impossible de récupérer les schedules.", code: ERROR_CODES.BAD_REQUEST });
       }
       return res.data;
     },
@@ -65,7 +67,7 @@ export function scheduleDaysQuery(input: GetScheduleDaysInput) {
     queryFn: async (): Promise<string[]> => {
       const res = await getScheduleDaysAction(input)
       if ('error' in res || !res.data) {
-        throw new Error(('error' in res && res.error) || "Impossible de récupérer les jours.")
+        throw new AppError({ message: ('error' in res && res.error) || "Impossible de récupérer les jours.", code: ERROR_CODES.BAD_REQUEST })
       }
       return res.data
     },
@@ -115,7 +117,7 @@ export function teacherDaySchedulesQuery({ teacherId, dayKey }: GetTeacherDaySch
     queryFn: async () => {
       const res = await getTeacherSchedulesAction({ teacherId, rangeStart, rangeEnd });
       if ("error" in res && res.error) {
-        throw new Error(res.error);
+        throw new AppError({ message: res.error, code: ERROR_CODES.BAD_REQUEST });
       }
       return res.data ?? [];
     },
@@ -154,7 +156,7 @@ export function studentMonthSchedulesQuery(filters: StudentMonthScheduleFilters)
         rangeEnd,
       });
       if ("error" in res && res.error) {
-        throw new Error(res.error);
+        throw new AppError({ message: res.error, code: ERROR_CODES.BAD_REQUEST });
       }
       return res.data ?? [];
     },

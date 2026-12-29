@@ -1,5 +1,6 @@
 // src/features/personal/services/organization/actions/organization.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { ERRORS } from '@/config'
 import { getRoleProfileKey, getUserInfo } from '@/modules/user'
@@ -43,7 +44,7 @@ export async function createPersonalProfileAction(orgId: string, role: PersonalR
 
     return { data: { role } }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -82,6 +83,6 @@ export async function createPersonalOrgAction(role: PersonalRole) {
     logAuditAsync({ userId: user.id, action: 'CREATE', resource: 'ORGANIZATION', resourceId: org.id, orgId: org.id })
     return { data: { slug: org.slug, role } }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

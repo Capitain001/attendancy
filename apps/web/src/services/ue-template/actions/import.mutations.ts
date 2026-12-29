@@ -1,5 +1,6 @@
 // src/services/ue-template/actions/import.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import * as v from 'valibot'
@@ -20,6 +21,6 @@ export async function applyProgramsAction(input: ApplyProgramsInput) {
     }
     return { data: true }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

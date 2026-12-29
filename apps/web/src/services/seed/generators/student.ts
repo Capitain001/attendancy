@@ -1,4 +1,6 @@
 // src/services/seed/generators/student.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from "@/lib/prisma";
 import { generateFakeIdentity } from "../utils/identity";
 import { buildSeedMark, createSeedBatchId } from "../tag/tag";
@@ -39,7 +41,7 @@ export async function generateStudents(
       select: { id: true },
     });
     if (!classRow) {
-      throw new Error("Classe introuvable ou année académique clôturée pour l'inscription automatique");
+      throw new AppError({ message: "Classe introuvable ou année académique clôturée pour l'inscription automatique", code: ERROR_CODES.NOT_FOUND });
     }
   }
 

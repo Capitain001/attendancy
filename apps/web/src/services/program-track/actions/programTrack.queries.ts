@@ -1,6 +1,7 @@
 // src/services/program-track/actions/programTrack.queries.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth';
 import { ERRORS } from "@/config";
 import { getProgramTracks, getProgramTracksBasic, getProgramTrack } from "../database";
@@ -14,7 +15,7 @@ export async function getProgramTracksAction({ departmentId }: { departmentId?: 
   try {
     return { data: await getProgramTracks({ orgId, departmentId }) };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }
 
@@ -26,7 +27,7 @@ export async function getProgramTracksBasicAction({ departmentId }: { department
   try {
     return { data: await getProgramTracksBasic({ orgId, departmentId }) };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }
 
@@ -36,7 +37,7 @@ export async function getProgramTracksByDepartmentAction({ departmentId }: { dep
     if ("error" in result) return result;
     return { data: groupProgramTracksByDepartment(result.data) };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }
 
@@ -50,6 +51,6 @@ export async function getProgramTrackAction({ programTrackId }: { programTrackId
     if (!track) return { error: "Filière introuvable" };
     return { data: track };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }

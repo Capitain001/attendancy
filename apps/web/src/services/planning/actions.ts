@@ -1,6 +1,7 @@
 // src/services/planning/actions.ts
 'use server'
 
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/modules/auth'
 import { ERRORS } from '@/config'
 import { getOrgPlanningResources, getPlanningResources } from './database'
@@ -15,7 +16,7 @@ export async function getPlanningResourcesAction(classId: string) {
     if (!resources) return { error: 'Classe introuvable' }
     return { data: resources }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -28,6 +29,6 @@ export async function getOrgPlanningResourcesAction() {
     const data = await getOrgPlanningResources(orgId)
     return { data }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

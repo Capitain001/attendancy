@@ -1,6 +1,7 @@
 // src/features/personal/services/class/actions/class.queries.ts
 'use server'
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 import { authAccess } from "@/modules/auth"
 import {getDefaultPersonalClass , getPersonalClasses } from "../database";
@@ -15,7 +16,7 @@ export async function getDefaultPersonalClassAction() {
   try {
     return { data: await getDefaultPersonalClass(auth.data.orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -34,6 +35,6 @@ export async function getPersonalClassesAction(input: GetPersonalClassesInput = 
   try {
     return { data: await getPersonalClasses(orgId, parsed.output.classId) };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }

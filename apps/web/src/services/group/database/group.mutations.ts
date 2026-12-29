@@ -1,6 +1,8 @@
 // src/services/group/database/group.mutations.ts
 //
 // src/services/group/database/group.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { tryConstraint } from '@/utils/server/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
@@ -23,7 +25,7 @@ export async function createGroup(data: CreateGroupOutput & { orgId: string }) {
     where: { id: data.classId, deletedAt: null, programTrack: { orgId: data.orgId } },
     select: { id: true },
   })
-  if (!cls) throw new Error('Classe introuvable')
+  if (!cls) throw new AppError({ message: 'Classe introuvable', code: ERROR_CODES.NOT_FOUND })
 
   const result = await tryConstraint(prisma.group.create({
     data: { name: data.name, description: data.description, classId: data.classId },
@@ -62,7 +64,7 @@ export async function setGroupStudents(data: SetGroupStudentsOutput & { orgId: s
     },
     select: { id: true },
   })
-  if (!group) throw new Error('Groupe introuvable')
+  if (!group) throw new AppError({ message: 'Groupe introuvable', code: ERROR_CODES.NOT_FOUND })
 
   await tryConstraint(prisma.$transaction([
     prisma.studentGroup.deleteMany({ where: { groupId: data.groupId } }),

@@ -1,6 +1,7 @@
 // src/services/attendance/actions/attendance.mutations.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import { ERRORS } from "@/config";
 import { authAccess } from "@/services/auth";
 import {
@@ -55,7 +56,7 @@ export async function createAttendanceAction({
     return { data };
   } catch (error) {
     console.error("[createAttendanceAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -71,7 +72,7 @@ export async function confirmAttendanceAction({ attendanceId }: { attendanceId: 
     return { data };
   } catch (error) {
     console.error("[confirmAttendanceAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -85,7 +86,7 @@ export async function confirmAllAttendancesAction({ scheduleId }: { scheduleId: 
     return { data };
   } catch (error) {
     console.error("[confirmAllAttendancesAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -108,6 +109,6 @@ export async function recordAttendanceAction(
     return { data };
   } catch (error) {
     console.error("[recordAttendanceAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

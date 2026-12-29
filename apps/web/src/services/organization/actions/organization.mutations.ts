@@ -1,6 +1,7 @@
 // src/services/organization/actions/organization.mutations.ts
 'use server'
 
+import { buildError } from '@/utils/server/error'
 import { redirect } from 'next/navigation'
 import * as v from 'valibot'
 import { ERRORS, ORG_INFO_URL, ORG_PROFILE_URL } from '@/config'
@@ -59,7 +60,7 @@ export async function createOrgAction(input: OrgSetupInput) {
 
     return { data: { slug: org.slug } }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -100,7 +101,7 @@ export async function updateOrgIdentityAction(input: UpdateOrgIdentityInput) {
 
     return { data: org }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -114,7 +115,7 @@ export async function setOrgDetailsAction(details: OrgDetails) {
     await setOrgDetails(orgId, details)
     return { data: { ...user.organization, details } }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -187,7 +188,7 @@ export async function updateOrgLogoAction(logoUrl: string) {
   try {
     return { data: await updateOrgLogo(orgId, logoUrl) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -214,6 +215,6 @@ export async function setMemberStatusAction(params: {
       }),
     }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

@@ -1,5 +1,6 @@
 // src/services/group/actions/group.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { getClassAction } from '@/services/class'
 import { ERRORS } from '@/config'
@@ -13,7 +14,7 @@ export async function getGroupsByClassAction(classId: string) {
   try {
     return { data: await getGroupsByClass(classId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -32,7 +33,7 @@ export async function getClassGroupsAction(input: { classId: string }) {
     const cls = 'data' in classRes ? classRes.data : null
     return { data: { groups, class: cls } }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -44,6 +45,6 @@ export async function getGroupEligibleStudentsAction(input: { classId: string; g
   try {
     return { data: { students: await getGroupEligibleStudents(input.classId, input.groupId, orgId) } }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

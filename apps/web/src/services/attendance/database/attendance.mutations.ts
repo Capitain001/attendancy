@@ -1,5 +1,7 @@
 // src/services/attendance/database/attendance.mutations.ts
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from "@/lib/prisma";
 import { AttendanceStatus, Prisma } from "@/generated/prisma/client";
 import { getExpectedAttendees } from "./attendance.queries";
@@ -20,7 +22,7 @@ export async function recordAttendance(
     where: { id: scheduleId },
     select: { orgId: true },
   });
-  if (!schedule) throw new Error("Schedule introuvable.");
+  if (!schedule) throw new AppError({ message: "Schedule introuvable.", code: ERROR_CODES.NOT_FOUND });
 
   const enrollment = await prisma.studentEnrollment.findFirst({
     where: {
@@ -30,7 +32,7 @@ export async function recordAttendance(
     select: { id: true },
   });
 
-  if (!enrollment) throw new Error("Enrollment introuvable.");
+  if (!enrollment) throw new AppError({ message: "Enrollment introuvable.", code: ERROR_CODES.NOT_FOUND });
 
   const existing = await prisma.attendance.findUnique({
     where: { scheduleId_studentId: { scheduleId, studentId } },
@@ -83,7 +85,7 @@ export async function confirmAttendance(
   });
 
   if (!attendance) {
-    throw new Error("Présence introuvable.");
+    throw new AppError({ message: "Présence introuvable.", code: ERROR_CODES.NOT_FOUND });
   }
 
   // déjà confirmé : idempotent, pas de re-notification (D20)

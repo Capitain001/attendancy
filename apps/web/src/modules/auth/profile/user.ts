@@ -2,6 +2,8 @@
 //src/modules/auth/profile/user.ts
 "use server"
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { Role } from "@/generated/prisma/client"
 
 import { ERRORS } from "@/config"
@@ -62,7 +64,7 @@ export async function upsertUserProfile(params: {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    throw new Error(ERRORS.AUTH.UNAUTHORIZED)
+    throw new AppError({ message: ERRORS.AUTH.UNAUTHORIZED, code: ERROR_CODES.UNAUTHORIZED })
   }
 
   const userId = user.id
@@ -115,7 +117,7 @@ export async function checkUserProfile(userId?: string) {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    throw new Error(ERRORS.AUTH.UNAUTHORIZED)
+    throw new AppError({ message: ERRORS.AUTH.UNAUTHORIZED, code: ERROR_CODES.UNAUTHORIZED })
   }
   
   const profile = await prisma.user.findUnique({

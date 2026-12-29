@@ -2,6 +2,7 @@
 // src/services/users/avatar_url.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { setUserInfo } from "./server";
@@ -29,6 +30,6 @@ export async function updateAvatar(avatarUrl: string) {
 
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

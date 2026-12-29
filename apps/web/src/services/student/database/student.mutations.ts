@@ -1,4 +1,6 @@
 // src/services/student/database/student.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { tryConstraint } from '@/utils/server/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
@@ -10,14 +12,14 @@ export async function enrollStudent(data: EnrollStudentOutput & { orgId: string 
     where: { id: data.studentId, orgId: data.orgId, deletedAt: null },
     select: { id: true },
   })
-  if (!student) throw new Error('Étudiant introuvable dans cette organisation')
+  if (!student) throw new AppError({ message: 'Étudiant introuvable dans cette organisation', code: ERROR_CODES.NOT_FOUND })
 
   // Verify class belongs to org
   const cls = await prisma.class.findFirst({
     where: { id: data.classId, deletedAt: null, programTrack: { orgId: data.orgId } },
     select: { id: true },
   })
-  if (!cls) throw new Error('Classe introuvable')
+  if (!cls) throw new AppError({ message: 'Classe introuvable', code: ERROR_CODES.NOT_FOUND })
 
   const result = await tryConstraint(prisma.studentEnrollment.create({
     data: { studentId: data.studentId, classId: data.classId },
@@ -32,7 +34,7 @@ export async function removeEnrollment(enrollmentId: string, orgId: string) {
     where: { id: enrollmentId, class: { programTrack: { orgId } } },
     select: { id: true, classId: true },
   })
-  if (!enrollment) throw new Error('Inscription introuvable')
+  if (!enrollment) throw new AppError({ message: 'Inscription introuvable', code: ERROR_CODES.NOT_FOUND })
 
   await tryConstraint(prisma.studentEnrollment.update({
     where: { id: enrollmentId },
@@ -49,14 +51,14 @@ export async function assignStudentGroup(data: AssignStudentGroupOutput & { orgI
     where: { id: data.enrollmentId, class: { programTrack: { orgId: data.orgId } } },
     select: { id: true, classId: true },
   })
-  if (!enrollment) throw new Error('Inscription introuvable')
+  if (!enrollment) throw new AppError({ message: 'Inscription introuvable', code: ERROR_CODES.NOT_FOUND })
 
   // Verify group belongs to same class
   const group = await prisma.group.findFirst({
     where: { id: data.groupId, classId: enrollment.classId, deletedAt: null },
     select: { id: true },
   })
-  if (!group) throw new Error('Groupe introuvable dans cette classe')
+  if (!group) throw new AppError({ message: 'Groupe introuvable dans cette classe', code: ERROR_CODES.NOT_FOUND })
 
   const result = await tryConstraint(prisma.studentGroup.create({
     data: { enrollmentId: data.enrollmentId, groupId: data.groupId },
@@ -74,7 +76,7 @@ export async function deleteStudentGroup(studentGroupId: string, orgId: string) 
     },
     select: { id: true, enrollment: { select: { classId: true } } },
   })
-  if (!sg) throw new Error('Affectation groupe introuvable')
+  if (!sg) throw new AppError({ message: 'Affectation groupe introuvable', code: ERROR_CODES.NOT_FOUND })
 
   await tryConstraint(prisma.studentGroup.delete({
     where: { id: studentGroupId },

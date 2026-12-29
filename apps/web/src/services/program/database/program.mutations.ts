@@ -1,4 +1,6 @@
 // src/services/program/database/program.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { Program } from '@/generated/prisma/client'
 import { invalidateEvent } from '@/cache/server/graph'
@@ -115,7 +117,7 @@ export async function removeProgram({
     include: { classes: { select: { id: true } } }
   })
   if (program && program.classes.length > 0) {
-    throw new Error("Impossible de supprimer ce programme car il est lié à des classes existantes.")
+    throw new AppError({ message: "Impossible de supprimer ce programme car il est lié à des classes existantes.", code: ERROR_CODES.BAD_REQUEST })
   }
 
   const result = await tryConstraint(

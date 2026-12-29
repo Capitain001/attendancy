@@ -1,4 +1,6 @@
 // src/services/weekly-template/database/weekly-template.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
 
@@ -77,7 +79,7 @@ export async function applyWeeklyTemplate(opts: {
     where:   { id: templateId, orgId, deletedAt: null },
     include: { slots: { where: { deletedAt: null } } },
   })
-  if (!template) throw new Error('Template introuvable')
+  if (!template) throw new AppError({ message: 'Template introuvable', code: ERROR_CODES.NOT_FOUND })
 
   const recurrence = await prisma.weekRecurence.create({
     data: { templateId, orgId, startDate, endDate, interval, excludedDates, isActive: true },

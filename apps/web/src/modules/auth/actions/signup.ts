@@ -1,6 +1,7 @@
 // src/modules/auth/actions/signup.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import { redirect } from "next/navigation";
 import { safeParse } from "valibot";
 import { ResendSignupEmailInput, resendSignupEmailSchema, signupPersonalSchema, signupSchema } from "../validation";
@@ -36,7 +37,7 @@ export async function signupPrincipalAction(
     await createUserRecord({ id: data.user.id, email });
   } catch (error) {
     return { 
-      error: error instanceof Error ? error.message : "Erreur lors de la création de l'utilisateur" 
+      error: buildError(error).error 
     };
   }
 
@@ -60,7 +61,7 @@ export async function signupPersonal(input: unknown) {
     await createUserRecord({ id: data.user.id, email });
   } catch (err) {
     return {
-      error: err instanceof Error ? err.message : "Erreur lors de la création de l'utilisateur",
+      error: buildError(err).error,
     };
   }
 

@@ -1,6 +1,7 @@
 // src/features/personal/services/course/actions/course.queries.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
@@ -21,6 +22,6 @@ export async function getPersonalCoursesAction(input: GetPersonalCoursesInput = 
   try {
     return { data: await getPersonalCourses(orgId, parsed.output.classId) };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }

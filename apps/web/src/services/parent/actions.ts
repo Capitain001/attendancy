@@ -1,6 +1,9 @@
 // src/services/parent/actions.ts
 "use server";
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 
 import { ERRORS } from "@/config";
@@ -36,14 +39,14 @@ const ACCESS_DENIED = "Accès refusé";
  */
 async function getParentAuth() {
   const auth = await authAccess();
-  if (!auth.data) throw new Error(auth.error);
+  if (!auth.data) throw new AppError({ message: auth.error, code: ERROR_CODES.BAD_REQUEST });
   const { user, orgId } = auth.data;
 
   // On suppose que l'utilisateur a un champ parentId (ou function === 'PARENT')
   // Adaptez selon votre modèle
   const parentId = (user as any).parentId; // à typer correctement
-  if (!parentId) throw new Error("Profil parent introuvable");
-  if (!orgId) throw new Error(ERRORS.ORG.NOT_FOUND);
+  if (!parentId) throw new AppError({ message: "Profil parent introuvable", code: ERROR_CODES.NOT_FOUND });
+  if (!orgId) throw new AppError({ message: ERRORS.ORG.NOT_FOUND, code: ERROR_CODES.NOT_FOUND });
   return { parentId, orgId };
 }
 
@@ -56,7 +59,7 @@ export async function getParentStudentsAction() {
     return { data };
   } catch (error) {
     console.error("[getParentStudentsAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -82,7 +85,7 @@ export async function getParentOverviewAction() {
     };
   } catch (error) {
     console.error("[getParentOverviewAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -121,7 +124,7 @@ export async function getParentDashboardAction(params: {
     return { data: { profile, stats, activeSession } };
   } catch (error) {
     console.error("[getParentDashboardAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -137,7 +140,7 @@ export async function getParentAttendancesAction(params: { studentId: string }) 
     return { data: { attendances } };
   } catch (error) {
     console.error("[getParentAttendancesAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -169,7 +172,7 @@ export async function getParentPlanningAction(params: {
     return { data: { schedules } };
   } catch (error) {
     console.error("[getParentPlanningAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -198,7 +201,7 @@ export async function getParentSessionDetailAction(params: {
     return { data };
   } catch (error) {
     console.error("[getParentSessionDetailAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -223,7 +226,7 @@ export async function searchEligibleParentsAction(input: unknown) {
     return { data };
   } catch (error) {
     console.error("[searchEligibleParentsAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -248,7 +251,7 @@ export async function assignParentToStudentAction(input: unknown) {
     return { data };
   } catch (error) {
     console.error("[assignParentToStudentAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -271,6 +274,6 @@ export async function removeParentFromStudentAction(input: unknown) {
     return { data };
   } catch (error) {
     console.error("[removeParentFromStudentAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

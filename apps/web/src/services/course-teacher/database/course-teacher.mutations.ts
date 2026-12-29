@@ -1,6 +1,8 @@
 // src/services/course-teacher/database/course-teacher.mutations.ts
 // database/course-teacher.mutations.ts
 // src/services/course-teacher/database/course-teacher.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { tryConstraint } from '@/utils/server/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
@@ -9,7 +11,7 @@ import type { AssignTeacherOutput } from '../validation'
 
 export async function assignTeacher(data: AssignTeacherOutput & { orgId: string }) {
   const course = await getCourseClassId(data.courseId, data.orgId)
-  if (!course) throw new Error('Cours introuvable')
+  if (!course) throw new AppError({ message: 'Cours introuvable', code: ERROR_CODES.NOT_FOUND })
 
   const result = await tryConstraint(prisma.courseTeacher.create({
     data: {
@@ -29,7 +31,7 @@ export async function deleteTeacherFromCourse(courseTeacherId: string, orgId: st
     where: { id: courseTeacherId, course: { orgId } },
     select: { courseId: true, course: { select: { classId: true } } },
   })
-  if (!ct) throw new Error('Affectation introuvable')
+  if (!ct) throw new AppError({ message: 'Affectation introuvable', code: ERROR_CODES.NOT_FOUND })
 
   await tryConstraint(prisma.courseTeacher.delete({ where: { id: courseTeacherId } }))
   await invalidateEvent('COURSE_TEACHER_DELETED', orgId, ct.courseId, ct.course.classId)
@@ -47,7 +49,7 @@ export async function syncCourseTeachers(
   orgId: string,
 ) {
   const course = await getCourseClassId(courseId, orgId)
-  if (!course) throw new Error('Cours introuvable')
+  if (!course) throw new AppError({ message: 'Cours introuvable', code: ERROR_CODES.NOT_FOUND })
 
   await prisma.$transaction(async (tx) => {
     await tx.courseTeacher.deleteMany({ where: { courseId } })

@@ -1,5 +1,6 @@
 // src/services/room/actions/room.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -33,7 +34,7 @@ export async function removeRoomAction(roomId: string) {
     await removeRoom(roomId, orgId)
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -50,7 +51,7 @@ export async function updateRoomAction(input: UpdateRoomInput) {
   try {
     return { data: await updateRoom(parsed.output.roomId, orgId, parsed.output.data) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -65,7 +66,7 @@ export async function createLocationAction(input: CreateLocationInput) {
   try {
     return { data: await createLocation({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -77,6 +78,6 @@ export async function toggleLocationActiveAction(locationId: string) {
   try {
     return { data: await toggleLocationActive(locationId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

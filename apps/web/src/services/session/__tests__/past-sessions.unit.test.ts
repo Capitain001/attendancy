@@ -1,4 +1,5 @@
 // src/services/session/__tests__/past-sessions.unit.test.ts
+import { ERRORS } from '@/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as v from 'valibot'
 
@@ -261,7 +262,7 @@ describe('getTeacherPastSessionsAction (server action)', () => {
       page: 1,
     })
 
-    expect(res).toEqual({ error: 'DB connection lost' })
+    expect(res).toEqual({ error: ERRORS.SERVER, code: 'SERVER' })
   })
 })
 

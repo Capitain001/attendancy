@@ -1,6 +1,7 @@
 // src/services/teacher/actions/teacher.analytics.ts
 
 'use server'
+import { buildError } from '@/utils/server/error'
 import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
 import { getTeacherStats, getOrganizationTeacherStats } from '../database/teacher.analytics'
@@ -13,7 +14,7 @@ export async function getTeacherStatsAction(teacherId: string) {
   try {
     return { data: await getTeacherStats(teacherId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -25,6 +26,6 @@ export async function getOrganizationTeacherStatsAction() {
   try {
     return { data: await getOrganizationTeacherStats(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

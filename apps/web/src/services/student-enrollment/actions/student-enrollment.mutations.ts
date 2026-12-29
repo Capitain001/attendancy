@@ -1,6 +1,7 @@
 // src/services/student-enrollment/actions/student-enrollment.mutations.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
@@ -36,7 +37,7 @@ export async function createStudentEnrollmentAction(input: CreateStudentEnrollme
   try {
     return { data: await createStudentEnrollment(parsed.output, orgId) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -60,7 +61,7 @@ export async function removeStudentEnrollmentAction(studentEnrollmentId: string)
     });
     return { data: result };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -80,7 +81,7 @@ export async function updateStudentEnrollmentAction(input: UpdateStudentEnrollme
   try {
     return { data: await updateStudentEnrollment(parsed.output.studentEnrollmentId, orgId, parsed.output.data) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -111,7 +112,7 @@ export async function transferStudentEnrollmentAction(input: TransferStudentEnro
     });
     return { data: result };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -139,6 +140,6 @@ export async function enrollStudentsInClassAction(input: EnrollStudentsInClassIn
     });
     return { data: results };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

@@ -1,4 +1,6 @@
 // src/services/student-enrollment/database/student-enrollment.queries.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { cacheTag, cacheLife } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { CACHE } from '@/cache/server/key';
@@ -113,7 +115,7 @@ export async function searchStudentsForEnrollment(orgId: string, classId: string
     where: { id: classId, deletedAt: null, academicYear: { orgId } },
     select: { id: true },
   });
-  if (!targetClass) throw new Error("Classe introuvable");
+  if (!targetClass) throw new AppError({ message: "Classe introuvable", code: ERROR_CODES.NOT_FOUND });
 
   return prisma.student.findMany({
     where: {

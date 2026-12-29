@@ -1,6 +1,7 @@
 // src/services/seed/actions.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
 import { generateTeachers, type GenerateTeachersOptions } from "./generators/teacher";
@@ -37,7 +38,7 @@ export async function generateTeachersAction(orgId: string, options?: GenerateTe
   try {
     return { data: await generateTeachers(orgId, options) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -48,7 +49,7 @@ export async function generateStudentsAction(orgId: string, options?: GenerateSt
   try {
     return { data: await generateStudents(orgId, options) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -59,7 +60,7 @@ export async function generateParentsAction(orgId: string, options?: GeneratePar
   try {
     return { data: await generateParents(orgId, options) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -73,7 +74,7 @@ export async function linkRandomTeachersToCoursesAction(
   try {
     return { data: await linkRandomTeachersToCourses(orgId, options) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -84,6 +85,6 @@ export async function purgeSeedDataAction(orgId: string, options?: PurgeSeedData
   try {
     return { data: await purgeSeedData(orgId, options) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

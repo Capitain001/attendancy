@@ -1,6 +1,7 @@
 // src/modules/auth/persmission/acces.ts
 "use server";
 
+import { AppError } from '@/utils/server/error'
 import { cache } from 'react'
 import { getUserInfo } from '@/modules/user';
 import { getAuthorization } from "./autorization";
@@ -111,7 +112,7 @@ export async function getAuthUser() {
   const user = await getUserInfo();
   if (!user) {
     console.error(ERRORS.AUTH.UNAUTHORIZED);
-    throw new Error(ERRORS.AUTH.UNAUTHORIZED);
+    throw new AppError({ message: ERRORS.AUTH.UNAUTHORIZED, code: ERROR_CODES.UNAUTHORIZED });
   }
   return user;
 }

@@ -1,6 +1,7 @@
 // src/services/user-organization/actions/user-organization.queries.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
 import { getUserOrganizations } from "../database";
@@ -13,6 +14,6 @@ export async function getUserOrganizationsAction() {
   try {
     return { data: await getUserOrganizations(orgId) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

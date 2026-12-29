@@ -1,5 +1,6 @@
 // src/services/course/actions/course.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -18,7 +19,7 @@ export async function createCourseAction(input: CreateCourseInput) {
   try {
     return { data: await createCourse({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -33,7 +34,7 @@ export async function updateCourseAction(input: UpdateCourseInput) {
   try {
     return { data: await updateCourse(parsed.output.courseId, parsed.output.data, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -46,7 +47,7 @@ export async function removeCourseAction(courseId: string) {
     await removeCourse(courseId, orgId)
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -86,7 +87,7 @@ export async function generateCoursesFromProgramAction(input: GenerateCoursesFro
     const result = await generateCoursesFromProgram({ ...parsed.output, orgId })
     return { data: result }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -106,6 +107,6 @@ export async function linkCoursesToTermAction(input: LinkCoursesToTermInput) {
     const result = await linkCoursesToTerm({ ...parsed.output, orgId })
     return { data: result }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

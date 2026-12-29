@@ -1,6 +1,7 @@
 // src/services/permission/actions/permission.mutations.ts
 // actions.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -22,7 +23,7 @@ export async function grantPermissionAction(input: GrantPermissionInput) {
 
     return { data: permission }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -37,6 +38,6 @@ export async function revokePermissionAction(input: RevokePermissionInput) {
 
     return { data: permission }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

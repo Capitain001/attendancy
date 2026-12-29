@@ -1,5 +1,6 @@
 // src/services/teacher/actions/teacher.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getTeachers, getTeacher, getTeacherTodaySchedules, getTeacherSchedules } from '../database'
@@ -30,7 +31,7 @@ export async function getTeacherSchedulesAction({
 
     return { data: await getTeacherSchedules(teacherId, orgId, rangeStart, rangeEnd) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -42,7 +43,7 @@ export async function getTeacherTodaySchedulesAction(teacherId: string) {
 
     return { data: await getTeacherTodaySchedules(teacherId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -58,7 +59,7 @@ export async function getTeachersAction({departmentId}:{departmentId?: string}) 
     // return {data: mockgetTeachers}
     return { data: await getTeachers(orgId, departmentId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -70,7 +71,7 @@ export async function getTeacherAction(teacherId: string) {
 
     return { data: await getTeacher(teacherId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 

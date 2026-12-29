@@ -1,5 +1,6 @@
 // src/services/schedule/actions/schedule.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import {
@@ -36,7 +37,7 @@ export async function getClassSchedulesAction(
   try {
     return { data: await getSchedulesByClass(classId, orgId, rangeStart, rangeEnd) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -49,7 +50,7 @@ export async function getTeacherNextScheduleAction({ teacherId }: { teacherId: s
     return { data: await getTeacherNextSchedule(teacherId, orgId) }
     // return {data: mockGetTeacherNextSchedule}
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -64,7 +65,7 @@ export async function getSchedulesAction(
   try {
     return { data: await getSchedules({ orgId, ...params }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -78,7 +79,7 @@ export async function getDaySchedulesAction(
   try {
     return { data: await getDaySchedules({ orgId, ...params }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -92,7 +93,7 @@ export async function getCourseScheduleAction(courseId: string) {
   try {
     return { data: await getSchedulesByCourse(courseId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -110,7 +111,7 @@ export async function getScheduleDaysAction({ month, filters }: GetScheduleDaysI
     const days = await getScheduleDays(orgId, month, filters)
     return { data: days }
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -122,7 +123,7 @@ export async function getTodayClassSchedulesAction(classId: string) {
   try {
     return { data: await getTodayClassSchedules(classId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -156,7 +157,7 @@ export async function getClassScheduleOptionsAction(classId: string) {
       },
     }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -173,7 +174,7 @@ export async function getTeacherSchedulesAction(
     // return { data: mockGetTeacherSchedules }
 
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -196,7 +197,7 @@ export async function getTeacherSchedulesInfoAction({
     return { data: await getTeacherSchedulesInfo(teacherId, orgId, rangeStart, rangeEnd) }
     //    return { data: await getTeacherSchedulesInfo(teacherId, orgId, rangeStart, rangeEnd) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -208,7 +209,7 @@ export async function getCourseLastScheduleAction(courseId: string) {
   try {
     return { data: await getCourseLastSchedule(courseId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -232,6 +233,6 @@ export async function getTeacherDailyScheduleAction(input?: GetTeacherDailySched
     return { data: await getTeacherDailySchedule(teacherId, orgId, dayKey) }
   } catch (e) {
     console.error('[getTeacherDailyScheduleAction]', e)
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

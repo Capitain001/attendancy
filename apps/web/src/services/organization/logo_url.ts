@@ -1,6 +1,8 @@
 // src/services/organization/logo_url.ts
 "use server";
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/lib/prisma";
 
@@ -15,7 +17,7 @@ export async function updateOrganizationLogo(organizationId: string, logo_url: s
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      throw new Error("Utilisateur non authentifié");
+      throw new AppError({ message: "Utilisateur non authentifié", code: ERROR_CODES.UNAUTHORIZED });
     }
 
     // Vérifier que l'utilisateur a les droits sur cette organisation
@@ -28,7 +30,7 @@ export async function updateOrganizationLogo(organizationId: string, logo_url: s
     });
 
     if (!userOrg) {
-      throw new Error("Vous n'avez pas les droits pour modifier cette organisation");
+      throw new AppError({ message: "Vous n'avez pas les droits pour modifier cette organisation", code: ERROR_CODES.FORBIDDEN });
     }
 
     // Mettre à jour le logo de l'organisation

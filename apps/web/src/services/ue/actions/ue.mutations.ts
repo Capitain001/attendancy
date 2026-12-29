@@ -1,5 +1,6 @@
 // src/services/ue/actions/ue.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -32,7 +33,7 @@ export async function createUEAction(input: {
     }
     return { data: ue }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -44,7 +45,7 @@ export async function archiveUEAction(ueId: string) {
   try {
     return { data: await removeUE(ueId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -56,7 +57,7 @@ export async function updateUEAction({ ueId, data }: { ueId: string; data: Updat
   try {
     return { data: await updateUE(ueId, orgId, data) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -80,7 +81,7 @@ export async function addUEToProgramAction(input: {
       semester:  result.output.semester ?? 1,
     }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -93,6 +94,6 @@ export async function reorderProgramAction({ programId, ueOrders, courseOrders }
     await reorderProgram(programId, orgId, ueOrders, courseOrders)
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

@@ -1,5 +1,6 @@
 // src/services/device/actions/device.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getUserDevices, getUserSessions } from '../database'
@@ -12,7 +13,7 @@ export async function getMyDevicesAction() {
   try {
     return { data: await getUserDevices(user.id) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -24,6 +25,6 @@ export async function getMySessionsAction(input?: { deviceId?: string }) {
   try {
     return { data: await getUserSessions(user.id, input?.deviceId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

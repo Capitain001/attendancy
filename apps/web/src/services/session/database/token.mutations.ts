@@ -1,4 +1,6 @@
 // src/services/session/database/token.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { buildSessionUrl } from '@/config/url'
 import { getExpectedAttendees } from '@/services/attendance/database/attendance.queries'
@@ -21,8 +23,8 @@ export async function createSessionToken(sessionId: string) {
     where: { id: sessionId },
     select: { id: true, status: true },
   })
-  if (!session) throw new Error('Session introuvable.')
-  if (session.status !== 'ACTIVE') throw new Error("La session n'est pas active.")
+  if (!session) throw new AppError({ message: 'Session introuvable.', code: ERROR_CODES.NOT_FOUND })
+  if (session.status !== 'ACTIVE') throw new AppError({ message: "La session n'est pas active.", code: ERROR_CODES.BAD_REQUEST })
 
   const [result] = await prisma.$queryRaw<CreateTokenResult[]>`
     SELECT token::text, "expiresAt"
@@ -40,8 +42,8 @@ export async function validateSessionToken(token: string) {
     SELECT "sessionId"::text, "scheduleId"::text, "isExpired"
     FROM validate_session_token(${token}::uuid)
   `
-  if (!result) throw new Error('Token invalide.')
-  if (result.isExpired) throw new Error('Ce QR code a expiré. Demandez au professeur d\'en générer un nouveau.')
+  if (!result) throw new AppError({ message: 'Token invalide.', code: ERROR_CODES.BAD_REQUEST })
+  if (result.isExpired) throw new AppError({ message: 'Ce QR code a expiré. Demandez au professeur d\'en générer un nouveau.', code: ERROR_CODES.BAD_REQUEST })
   return { sessionId: result.sessionId, scheduleId: result.scheduleId }
 }
 
@@ -65,7 +67,7 @@ async function assertInRoomZone(scheduleId: string, coords?: Coords) {
   if (!location?.active) return
 
   if (!coords) {
-    throw new Error('Position requise pour cette salle. Autorisez la localisation puis réessayez.')
+    throw new AppError({ message: 'Position requise pour cette salle. Autorisez la localisation puis réessayez.', code: ERROR_CODES.BAD_REQUEST })
   }
 
   const [check] = await prisma.$queryRaw<{ is_within: boolean }[]>`
@@ -76,7 +78,7 @@ async function assertInRoomZone(scheduleId: string, coords?: Coords) {
     ) v
     WHERE l.id = ${location.id}::uuid
   `
-  if (!check?.is_within) throw new Error('Vous êtes hors de la zone de la salle.')
+  if (!check?.is_within) throw new AppError({ message: 'Vous êtes hors de la zone de la salle.', code: ERROR_CODES.BAD_REQUEST })
 }
 
 // ─── recordStudentAttendance ──────────────────────────────────────────────────
@@ -94,7 +96,7 @@ export async function recordStudentAttendance(
 ) {
   // Classe entière ou seul groupe de la séance, inscriptions actives.
   const attendee = (await getExpectedAttendees(scheduleId)).find((a) => a.studentId === studentId);
-  if (!attendee) throw new Error("Vous n'êtes pas attendu à cette séance.");
+  if (!attendee) throw new AppError({ message: "Vous n'êtes pas attendu à cette séance.", code: ERROR_CODES.BAD_REQUEST });
 
   const existing = await prisma.attendance.findUnique({
     where: { scheduleId_studentId: { scheduleId, studentId } },

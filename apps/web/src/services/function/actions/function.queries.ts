@@ -1,5 +1,7 @@
 // src/services/function/actions/function.queries.ts
 'use server'
+import { AppError } from '@/utils/server/error'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERROR_CODES, ERRORS } from '@/config'
@@ -15,7 +17,7 @@ export async function checkExistingMainFunctionsAction() {
   try {
     return { data: await checkExistingMainFunctions(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -27,7 +29,7 @@ export async function getFunctionsAction() {
   try {
     return { data: await getFunctions(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -40,14 +42,14 @@ export async function getFunctionByNameAction(name: string) {
     if (!data) return { error: 'Fonction introuvable' }
     return { data }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
 
 export async function getFunctionProfilesAction(functionId: string) {
 
-    if (!functionId) throw new Error("ID de fonction manquant")
+    if (!functionId) throw new AppError({ message: "ID de fonction manquant", code: ERROR_CODES.BAD_REQUEST })
 
     const auth = await authAccess({ requiredRole: 'DIRECTION' })
     if (!auth.data) return { error: auth.error }
@@ -57,7 +59,7 @@ export async function getFunctionProfilesAction(functionId: string) {
     return { data: profiles };
   } catch (error) {
     console.error("Erreur récupération profils par fonction:", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -76,7 +78,7 @@ export async function getUserFunctionsAction(input: GetUserFunctionsInput) {
   try {
     return { data: await getUserFunctions({ userId: parsed.output.userId, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -90,7 +92,7 @@ export async function getCurrentUserFunctionsAction() {
   try {
     return { data: await getUserFunctions({ userId: user.id, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -108,6 +110,6 @@ export async function getFunctionDetailAction(input: GetFunctionDetailInput) {
     const function_ = await getFunctionDetail(parsed.output.functionId, orgId)
     return { data: function_ }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

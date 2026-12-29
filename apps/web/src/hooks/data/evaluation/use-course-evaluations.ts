@@ -26,7 +26,7 @@ export function useCourseEvaluations(courseId: string) {
     queryFn: async () => {
       const res = await getCourseEvaluationsAction(courseId);
       if (!res.data) throw new Error(res.error);
-      return { evaluations: res.data, isLocked: res.isLocked };
+      return { evaluations: res.data, isLocked: "isLocked" in res ? res.isLocked : false };
     },
     staleTime: CACHE_TIME.SHORT,
   });

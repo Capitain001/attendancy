@@ -1,6 +1,7 @@
 // src/services/teacher-course-hours/actions/teacher-course-hours.queries.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
 import { getTeacherCourseHourss } from "../database";
@@ -13,6 +14,6 @@ export async function getTeacherCourseHourssAction() {
   try {
     return { data: await getTeacherCourseHourss(orgId) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

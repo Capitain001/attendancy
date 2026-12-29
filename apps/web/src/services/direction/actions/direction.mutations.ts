@@ -1,5 +1,6 @@
 // src/services/direction/actions/direction.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import {
@@ -19,7 +20,7 @@ export async function assignFunctionsToMemberAction(params: AssignFunctionsParam
     await assignFunctionsToMember({ ...params, orgId, assignedBy: user.id })
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -32,7 +33,7 @@ export async function revokeFunctionsFromMemberAction(userId: string, functionId
     await revokeFunctionsFromMember({ userId, orgId, functionIds })
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -45,7 +46,7 @@ export async function updateMemberFunctionsAction(params: AssignFunctionsParams)
     await updateMemberFunctions({ ...params, orgId, assignedBy: user.id })
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -58,6 +59,6 @@ export async function deleteDirectionMemberAction(directionId: string) {
     await removeDirectionMember(directionId, orgId)
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

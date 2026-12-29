@@ -1,6 +1,7 @@
 // src/services/program/actions/program.queries.ts
 'use server'
 
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getPrograms, getProgramById, getProgramList, getClassProgram } from '../database'
@@ -22,7 +23,7 @@ export async function getProgramsAction({
     return { data }
   } catch (error) {
     console.error('getProgramsAction:', error)
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -43,7 +44,7 @@ export async function getProgramsByTrackAction({
     return { data: groupProgramsByTrack(programs) }
   } catch (error) {
     console.error('getProgramsByTrackAction:', error)
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -58,7 +59,7 @@ export async function getClassProgramAction(classId: string) {
     return { data }
   } catch (error) {
     console.error('getClassProgramAction:', error)
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -72,6 +73,6 @@ export async function getProgramByIdAction({ programId }: { programId: string })
     return { data }
   } catch (error) {
     console.error('getProgramByIdAction:', error)
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }

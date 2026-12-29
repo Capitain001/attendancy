@@ -1,5 +1,6 @@
 // src/services/academic-year/actions/academic-year.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getAcademicYears, getCurrentYear } from '../database'
@@ -11,7 +12,7 @@ export async function getAcademicYearsAction() {
     const { orgId } = auth.data
     return { data: await getAcademicYears(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -22,6 +23,6 @@ export async function getCurrentYearAction() {
     const { orgId } = auth.data
     return { data: await getCurrentYear(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

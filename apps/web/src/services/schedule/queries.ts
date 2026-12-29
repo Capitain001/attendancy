@@ -1,6 +1,8 @@
 // src/services/schedule/queries.ts
 
 // Factory pure réutilisable côté serveur (prefetch) ET client (hook).
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { getTeacherDailyScheduleAction } from '@/services/schedule/actions'
 
 import { CACHE_KEYS, QUERY_PRESETS } from '@/cache/client/key'
@@ -26,7 +28,7 @@ export function teacherDailyScheduleQuery(params: GetTeacherDailyScheduleParams 
     queryKey: CACHE_KEYS.SCHEDULES.BY_TEACHER.BY_DAY({ teacherId, dayKey }),
     queryFn: async () => {
       const res = await getTeacherDailyScheduleAction(dayKey ? { dayKey } : undefined)
-      if ('error' in res && res.error) throw new Error(res.error)
+      if ('error' in res && res.error) throw new AppError({ message: res.error, code: ERROR_CODES.BAD_REQUEST })
       return res.data ?? []
     },
     ...QUERY_PRESETS.SESSION,

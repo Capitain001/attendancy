@@ -2,6 +2,9 @@
 //src/modules/invitation/actions.ts
 "use server";
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
+import { buildError } from '@/utils/server/error'
 import { after } from "next/server";
 import { resendInvitation, generateMagicLink } from "./supabase";
 import {
@@ -144,7 +147,7 @@ export async function resendInvitationAction(
           data: { userId: recipientId, expiresAt },
         });
         if (updated.count !== 1) {
-          throw new Error("Invitation introuvable ou déjà traitée");
+          throw new AppError({ message: "Invitation introuvable ou déjà traitée", code: ERROR_CODES.NOT_FOUND });
         }
 
         await upsertInvitationNotification(tx, {
@@ -210,7 +213,7 @@ export async function resendInvitationAction(
   } catch (error) {
     return {
       success: false as const,
-      error: error instanceof Error ? error.message : "Erreur inconnue",
+      error: buildError(error).error,
     };
   }
 }
@@ -281,7 +284,7 @@ export async function generateMagicLinkAction(
   } catch (error) {
     return {
       success: false as const,
-      error: error instanceof Error ? error.message : "Erreur inconnue",
+      error: buildError(error).error,
     };
   }
 }
@@ -405,9 +408,7 @@ export async function deleteInvitationUserAction(
     return {
       success: false as const,
       error:
-        error instanceof Error
-          ? error.message
-          : "Erreur inconnue lors de la suppression",
+        buildError(error).error,
     };
   }
 }
@@ -425,7 +426,7 @@ export async function getInvitationStatsAction() {
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Erreur inconnue",
+      error: buildError(error).error,
     };
   }
 }
@@ -451,6 +452,6 @@ export async function getOrgInvitationsAction({
     const data = await getOrganizationInvitations({ orgId, limit, role });
     return { data };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

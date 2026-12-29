@@ -1,5 +1,6 @@
 // services/notification/domains/chat/actions/notification.chat.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
@@ -54,6 +55,6 @@ export async function notifyChannelMembersAction(input: NotifyChannelMembersInpu
     })
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

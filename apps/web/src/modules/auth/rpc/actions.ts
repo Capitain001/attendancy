@@ -1,5 +1,6 @@
 // src/modules/auth/rpc/actions.ts
 "use server";
+import { buildError } from '@/utils/server/error'
 import { getUserInfo } from "@/modules/user";
 import { ERRORS } from "@/config";
 import { mapClientUser } from "@attendancy/user";
@@ -12,6 +13,6 @@ export async function getCurrentUserAction() {
     // user: UserInfo (id garanti) ; le client reçoit ClientUser, filtré par CLIENT_USER_KEYS
     return { data: mapClientUser(user) };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }

@@ -1,5 +1,6 @@
 // src/services/direction/actions/direction.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import {
@@ -17,7 +18,7 @@ export async function getDirectionMembersAction(params?: { functionId?: string }
   try {
     return { data: await getDirectionMembers(orgId, params?.functionId) as GetDirectionMembersDto }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -31,7 +32,7 @@ export async function getDirectionMemberAction(directionId: string) {
     if (!data) return { error: 'Membre introuvable' }
     return { data }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -45,6 +46,6 @@ export async function getDirectionMemberByUserIdAction(userId: string) {
     if (!data) return { error: 'Membre introuvable' }
     return { data }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

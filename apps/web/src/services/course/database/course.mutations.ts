@@ -1,4 +1,6 @@
 // src/services/course/database/course.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { tryConstraint } from '@/utils/server/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
@@ -10,21 +12,21 @@ export async function createCourse(data: CreateCourseOutput & { orgId: string })
     where: { id: data.classId, deletedAt: null, programTrack: { orgId: data.orgId } },
     select: { id: true },
   })
-  if (!cls) throw new Error('Classe introuvable')
+  if (!cls) throw new AppError({ message: 'Classe introuvable', code: ERROR_CODES.NOT_FOUND })
 
   // Get UECourse info to populate course fields
   const ueCourse = await prisma.uECourse.findFirst({
     where: { id: data.ueCourseId, orgId: data.orgId, deletedAt: null },
     select: { name: true, credits: true, duration: true },
   })
-  if (!ueCourse) throw new Error('Matière introuvable')
+  if (!ueCourse) throw new AppError({ message: 'Matière introuvable', code: ERROR_CODES.NOT_FOUND })
 
   // Check partial unique index (classId, ueCourseId) WHERE deletedAt IS NULL
   const existing = await prisma.course.findFirst({
     where: { classId: data.classId, ueCourseId: data.ueCourseId, deletedAt: null },
     select: { id: true },
   })
-  if (existing) throw new Error('Ce cours existe déjà pour cette classe')
+  if (existing) throw new AppError({ message: 'Ce cours existe déjà pour cette classe', code: ERROR_CODES.CONFLICT })
 
   const result = await tryConstraint(prisma.course.create({
     data: {
@@ -146,8 +148,8 @@ export async function generateCoursesFromProgram({
       select: { id: true },
     }),
   ])
-  if (!cls) throw new Error('Classe introuvable')
-  if (!program) throw new Error('Programme introuvable')
+  if (!cls) throw new AppError({ message: 'Classe introuvable', code: ERROR_CODES.NOT_FOUND })
+  if (!program) throw new AppError({ message: 'Programme introuvable', code: ERROR_CODES.NOT_FOUND })
 
   const programUEs = await prisma.programUE.findMany({
     where: { programId },
@@ -225,7 +227,7 @@ export async function linkCoursesToTerm({
   })
 
   if (courses.length === 0) {
-    throw new Error('Aucun cours valide trouvé')
+    throw new AppError({ message: 'Aucun cours valide trouvé', code: ERROR_CODES.BAD_REQUEST })
   }
 
   const validCourseIds = courses.map((c) => c.id)

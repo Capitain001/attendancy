@@ -1,5 +1,6 @@
 // services/channel-member/actions/channel-member.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS, ERROR_CODES } from '@/config'
@@ -18,7 +19,7 @@ export async function getChannelMemberAction(channelId: string) {
   try {
     return { data: await getChannelMember(channelId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER, code: ERROR_CODES.SERVER }
+    return { error: buildError(e).error, code: ERROR_CODES.SERVER }
   }
 }
 

@@ -1,5 +1,6 @@
 // src/services/ue-course/actions/ue-course.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getUECoursesByUE } from '../database'
@@ -12,6 +13,6 @@ export async function getUECoursesAction(ueId: string) {
   try {
     return { data: await getUECoursesByUE(ueId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

@@ -18,7 +18,8 @@ export class AppError extends Error {
 
 // Seul endroit où une erreur devient la branche erreur d'ApiResponse.
 // Une erreur non typée ne fuite jamais son message technique vers le client.
-export function buildError(error: unknown): { error: string; code: ErrorCode } {
+export function buildError(error: unknown): { data?: undefined; error: string; code: ErrorCode } {
   if (error instanceof AppError) return { error: error.message, code: error.code }
+  console.error('[buildError]', error)
   return { error: ERRORS.SERVER, code: ERROR_CODES.SERVER }
 }

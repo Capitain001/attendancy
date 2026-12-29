@@ -1,6 +1,7 @@
 // src/services/student-enrollment/actions/student-enrollment.queries.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
@@ -24,7 +25,7 @@ export async function getStudentsEnrollmentsAction(filters?: GetStudentsEnrollme
   try {
     return { data: await getStudentsEnrollments(orgId, filters) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -36,7 +37,7 @@ export async function getStudentEnrollmentDetailsAction(studentEnrollmentId: str
   try {
     return { data: await getStudentEnrollmentDetails(studentEnrollmentId, orgId) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -48,7 +49,7 @@ export async function getStudentEnrollmentByClassAction(studentId: string, class
   try {
     return { data: await getStudentEnrollmentByClass(studentId, classId, orgId) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -65,6 +66,6 @@ export async function searchStudentsForEnrollmentAction(input: SearchStudentsFor
   try {
     return { data: await searchStudentsForEnrollment(orgId, parsed.output.classId, parsed.output.query) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

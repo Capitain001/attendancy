@@ -1,4 +1,6 @@
 // src/services/attendance/database/attendance.queries.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from "@/lib/prisma";
 import { AttendanceStatus } from "@/generated/prisma/browser";
 import { computeAttendanceRate, type AttendanceCounts } from "../policy";
@@ -230,7 +232,7 @@ export async function getExpectedAttendees(
     select: { classId: true, groupId: true },
   });
 
-  if (!schedule) throw new Error("Schedule introuvable.");
+  if (!schedule) throw new AppError({ message: "Schedule introuvable.", code: ERROR_CODES.NOT_FOUND });
 
   // Cas groupe
   if (schedule.groupId) {

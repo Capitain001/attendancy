@@ -1,5 +1,6 @@
 // src/services/teacher-unavailability/actions/teacher-unavailability.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getTeacherUnavailabilities } from '../database'
@@ -12,6 +13,6 @@ export async function getTeacherUnavailabilitiesAction(teacherId: string) {
   try {
     return { data: await getTeacherUnavailabilities(teacherId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

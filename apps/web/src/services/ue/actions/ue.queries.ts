@@ -1,5 +1,6 @@
 // src/services/ue/actions/ue.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getUEs, getProgramUEs, getUEById } from '../database'
@@ -13,7 +14,7 @@ export async function getUEsAction(departmentId?: string) {
   try {
     return { data: await getUEs(orgId, departmentId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -25,7 +26,7 @@ export async function getProgramUEsAction({ programId }: { programId: string }) 
   try {
     return { data: await getProgramUEs(programId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -38,7 +39,7 @@ export async function getProgramUEsTableAction({ programId }: { programId: strin
     const result = await getProgramUEs(programId, orgId)
     return { data: getProgramUEsTable(result) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -50,6 +51,6 @@ export async function getUEByIdAction({ ueId }: { ueId: string }) {
   try {
     return { data: await getUEById(ueId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

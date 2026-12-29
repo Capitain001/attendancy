@@ -1,5 +1,6 @@
 // src/services/teacher/actions/teacher.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { getUserInfo } from '@/modules/user'
 import { authAccess, getAuthorization } from '@/modules/auth'
@@ -24,6 +25,6 @@ export async function updateTeacherDepartmentAction(input: UpdateTeacherDepartme
     
     return { data: await updateTeacherDepartment(parsed.output.teacherId, parsed.output.departmentId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

@@ -1,4 +1,6 @@
 // src/services/room/database/room.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
 
@@ -21,7 +23,7 @@ export async function createRoom(data: CreateRoomOutput & { orgId: string }) {
 
 export async function removeRoom(id: string, orgId: string) {
   const room = await prisma.room.findFirst({ where: { id, orgId, deletedAt: null } })
-  if (!room) throw new Error('Salle introuvable')
+  if (!room) throw new AppError({ message: 'Salle introuvable', code: ERROR_CODES.NOT_FOUND })
 
   const result = await prisma.room.update({
     where: { id },
@@ -54,7 +56,7 @@ export async function updateRoom(
   data: UpdateRoomDataOutput,
 ) {
   const existing = await prisma.room.findFirst({ where: { id, orgId, deletedAt: null } })
-  if (!existing) throw new Error('Salle introuvable')
+  if (!existing) throw new AppError({ message: 'Salle introuvable', code: ERROR_CODES.NOT_FOUND })
 
   const result = await prisma.room.update({
     where: { id },
@@ -72,7 +74,7 @@ export async function updateRoom(
 
 export async function toggleLocationActive(id: string, orgId: string) {
   const loc = await prisma.location.findFirst({ where: { id, orgId } })
-  if (!loc) throw new Error('Site introuvable')
+  if (!loc) throw new AppError({ message: 'Site introuvable', code: ERROR_CODES.NOT_FOUND })
   const result = await prisma.location.update({
     where: { id },
     data: { active: !loc.active },

@@ -1,4 +1,6 @@
 // src/services/evaluation/database/evaluation.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from "@/lib/prisma";
 import { tryConstraint } from "@/utils/server/prisma";
 import { invalidateEvent } from "@/cache/server/graph";
@@ -28,7 +30,7 @@ export async function updateEvaluation(
   if (data.maxScore !== undefined) {
     const highest = await getHighestScore(evaluationId, orgId);
     if (!isMaxScoreAllowed(data.maxScore, highest)) {
-      throw new Error(`Une note de ${highest} est déjà saisie : le barème ne peut pas être inférieur.`);
+      throw new AppError({ message: `Une note de ${highest} est déjà saisie : le barème ne peut pas être inférieur.`, code: ERROR_CODES.CONFLICT });
     }
   }
 
@@ -60,7 +62,7 @@ export async function deleteEvaluation(
       const removedGrades = await deleteEvaluationGrades(tx, evaluationId, orgId);
       // Écart : tout est annulé, notes comprises
       if (removedGrades.length !== confirmedGradeCount) {
-        throw new Error("Les notes ont changé entre-temps : reprenez la suppression.");
+        throw new AppError({ message: "Les notes ont changé entre-temps : reprenez la suppression.", code: ERROR_CODES.CONFLICT });
       }
 
       const evaluation = await tx.evaluation.delete({

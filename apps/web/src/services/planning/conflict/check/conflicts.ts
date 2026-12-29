@@ -1,5 +1,7 @@
 // src/services/planning/conflict/check/conflicts.ts
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { PrismaClient, Prisma } from '@/generated/prisma/client'
 import { DB_CONSTRAINTS } from '@/config/constants'
@@ -217,7 +219,7 @@ export async function checkConflicts({
       }
 
       // Rollback intentionnel — rien n'est écrit en base
-      throw new Error('SIMULATION_ROLLBACK')
+      throw new AppError({ message: 'SIMULATION_ROLLBACK', code: ERROR_CODES.BAD_REQUEST })
     })
   } catch (error: unknown) {
     if (!(error instanceof Error) || error.message !== 'SIMULATION_ROLLBACK') {

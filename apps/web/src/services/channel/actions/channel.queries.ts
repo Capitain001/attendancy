@@ -1,5 +1,6 @@
 'use server'
 
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
@@ -16,7 +17,7 @@ export async function getChannelsAction() {
     // return{data: mockGetChannels}
     return { data: await getChannels(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -31,6 +32,6 @@ export async function getChannelAction(channelId: string) {
   try {
     return { data: await getChannel(parsedChannelId.output, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

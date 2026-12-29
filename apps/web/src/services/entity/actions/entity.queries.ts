@@ -23,7 +23,7 @@
 //
 // 'use server'
 // import { authAccess } from '@/modules/auth'
-// import { ERRORS } from '@/config'
+// import { buildError } from '@/utils/server/error'
 // import { getEntities, getEntity } from '../database'
 //
 // export async function getEntitiesAction() {
@@ -36,7 +36,7 @@
 //   try {
 //     return { data: await getEntities(orgId) }
 //   } catch (error) {
-//     return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+//     return buildError(error)
 //   }
 // }
 //
@@ -50,7 +50,7 @@
 //   try {
 //     return { data: await getEntity(entityId, orgId) }
 //   } catch (error) {
-//     return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+//     return buildError(error)
 //   }
 // }
 

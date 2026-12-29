@@ -2,6 +2,7 @@
 //src/services/user-organization/database/user-organization.mutations.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
@@ -45,7 +46,7 @@ export async function suspendOrgUserAction(input: SuspendOrgUserInput) {
     });
     return { data: result };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -76,7 +77,7 @@ export async function activateOrgUserAction(input: ActivateOrgUserInput) {
     });
     return { data: result };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -109,6 +110,6 @@ export async function reintegrateUserOrganizationAction(input: ReintegrateUserOr
     });
     return { data: result };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

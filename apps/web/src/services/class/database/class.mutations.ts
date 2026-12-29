@@ -1,4 +1,6 @@
 // src/services/class/database/class.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { tryConstraint } from '@/utils/server/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
@@ -12,10 +14,10 @@ export async function createClass(data: CreateClassOutput & { orgId: string }) {
     where: { id: data.programTrackId, orgId: data.orgId },
     select: { id: true },
   })
-  if (!track) throw new Error('Filière introuvable')
+  if (!track) throw new AppError({ message: 'Filière introuvable', code: ERROR_CODES.NOT_FOUND })
 
   const yearId = data.academicYearId ?? (await getCurrentYear(data.orgId))?.id
-  if (!yearId) throw new Error('Aucune année académique courante — créer une année d\'abord')
+  if (!yearId) throw new AppError({ message: 'Aucune année académique courante — créer une année d\'abord', code: ERROR_CODES.BAD_REQUEST })
 
   const result = await tryConstraint(prisma.class.create({
     data: {

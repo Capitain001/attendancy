@@ -1,4 +1,6 @@
 // src/services/student-enrollment/database/student-enrollment.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { tryConstraint } from "@/utils/server/prisma";
@@ -48,8 +50,8 @@ async function assertEnrollmentEligible(
     }),
   ]);
 
-  if (!student) throw new Error("Étudiant introuvable dans cette organisation");
-  if (!classRow) throw new Error("Classe introuvable ou année académique clôturée");
+  if (!student) throw new AppError({ message: "Étudiant introuvable dans cette organisation", code: ERROR_CODES.NOT_FOUND });
+  if (!classRow) throw new AppError({ message: "Classe introuvable ou année académique clôturée", code: ERROR_CODES.NOT_FOUND });
 }
 
 // Idempotente : absente → créée ; clôturée (endedAt) → rouverte sur la MÊME

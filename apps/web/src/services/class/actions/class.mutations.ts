@@ -1,6 +1,7 @@
 // src/services/class/actions/class.mutations.ts
 //apps\web\src\services\class\actions\class.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -19,7 +20,7 @@ export async function createClassAction(input: CreateClassInput) {
   try {
     return { data: await createClass({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -44,7 +45,7 @@ export async function updateClassAction(input: UpdateClassInput) {
   try {
     return { data: await updateClass(parsed.output.classId, orgId, parsed.output.data) }
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
  
@@ -60,7 +61,7 @@ export async function removeClassAction(input: RemoveClassInput) {
   try {
     return { data: await removeClass(parsed.output.classId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
  
@@ -78,7 +79,7 @@ export async function createPersonalClassAction(input: CreatePersonalClassInput 
   try {
     return { data: await createPersonalClass({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
  

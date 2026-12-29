@@ -1,5 +1,6 @@
 // src/services/term/actions/term.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -23,7 +24,7 @@ export async function createTermAction(input: CreateTermInput) {
   try {
     return { data: await createTerm(parsed.output, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -38,7 +39,7 @@ export async function updateTermAction(input: UpdateTermInput) {
   try {
     return { data: await updateTerm(parsed.output.termId, orgId, parsed.output.data) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -57,7 +58,7 @@ export async function deleteTermAction(termId: string) {
   try {
     return { data: await deleteTerm(parsed.output, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -72,6 +73,6 @@ export async function generateTermsFromProgramAction(classId: string) {
   try {
     return { data: await generateTermsFromProgram(parsed.output, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

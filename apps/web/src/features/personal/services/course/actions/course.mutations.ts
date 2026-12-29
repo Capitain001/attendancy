@@ -1,6 +1,7 @@
 // src/features/personal/services/course/actions/course.mutations.ts
 //apps\web\src\features\personal\services\course\actions\course.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -23,7 +24,7 @@ export async function createPersonalCourseAction(input: CreatePersonalCourseInpu
   try {
     return { data: await createPersonalCourse({ ...parsed.output, orgId, teacherId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -44,6 +45,6 @@ export async function updatePersonalCourseAction(input: UpdatePersonalCourseInpu
   try {
     return { data: await updatePersonalCourse(parsed.output.courseId, orgId, parsed.output.data) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

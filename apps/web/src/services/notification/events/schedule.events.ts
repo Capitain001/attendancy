@@ -1,3 +1,5 @@
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { NotificationEvent, Resource, type ScheduleStatus } from "@/generated/prisma/browser";
 
 import {
@@ -62,7 +64,7 @@ export async function onScheduleEvent(
     }
 
     const schedule = await getScheduleForNotify(scheduleId, orgId);
-    if (!schedule) throw new Error(`Séance introuvable : ${scheduleId}`);
+    if (!schedule) throw new AppError({ message: `Séance introuvable : ${scheduleId}`, code: ERROR_CODES.NOT_FOUND });
 
     const day = formatDate(schedule.startTime, "DAY_MONTH");
     const recipientIds = new Set<string>();

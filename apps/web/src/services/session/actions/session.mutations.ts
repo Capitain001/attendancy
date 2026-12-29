@@ -1,5 +1,6 @@
 // src/services/session/actions/session.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
@@ -25,7 +26,7 @@ export async function startSessionAction({ scheduleId, coords }: StartSessionInp
     invalidateEvent('SESSION_STARTED', orgId)
     return { data }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -65,6 +66,6 @@ export async function completeSessionAction(input: CompleteSessionInput) {
     )
     return { data }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

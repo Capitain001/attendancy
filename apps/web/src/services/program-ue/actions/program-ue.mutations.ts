@@ -1,6 +1,7 @@
 // src/services/program-ue/actions/program-ue.mutations.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import { removeUEFromProgram } from "../database";
 import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
@@ -28,7 +29,7 @@ export async function removeUEFromProgramAction({
   } catch (error) {
     console.error("removeUEFromProgramAction error:", error);
     return {
-      error: error instanceof Error ? error.message : ERRORS.SERVER,
+      error: buildError(error).error,
     };
   }
 }

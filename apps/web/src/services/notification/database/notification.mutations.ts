@@ -1,4 +1,6 @@
 // src/services/notification/database/notification.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
 import type { Prisma } from '@/generated/prisma/client'
@@ -97,7 +99,7 @@ export async function createNotificationForOrgUser(params: {
 }) {
   const isMember = await checkOrgMembership(params.userId, params.orgId)
   if (!isMember) {
-    throw new Error("L'utilisateur n'appartient pas à cette organisation")
+    throw new AppError({ message: "L'utilisateur n'appartient pas à cette organisation", code: ERROR_CODES.BAD_REQUEST })
   }
 
   const result = await prisma.notification.create({

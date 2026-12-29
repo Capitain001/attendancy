@@ -1,6 +1,7 @@
 // src/services/grade/actions/grade.mutations.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 import { ERRORS } from "@/config";
 import { logAuditAsync } from "@/services/audit";
@@ -47,6 +48,6 @@ export async function upsertGradesAction(input: UpsertGradesInput) {
     });
     return { data: result.saved };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

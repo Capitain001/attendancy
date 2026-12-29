@@ -1,6 +1,7 @@
 // src/services/department/actions/department.mutations.ts
 //apps\web\src\services\department\actions\department.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -24,7 +25,7 @@ export async function createDepartmentAction(input: CreateDepartmentInput) {
   try {
     return { data: await createDepartment({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -44,7 +45,7 @@ export async function updateDepartmentAction(input: UpdateDepartmentInput) {
   try {
     return { data: await updateDepartment(parsed.output.departmentId, orgId, parsed.output.data) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -58,6 +59,6 @@ export async function deleteDepartmentAction(departmentId: string) {
   try {
     return { data: await deleteDepartment(departmentId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

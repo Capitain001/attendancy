@@ -1,6 +1,7 @@
 // src/services/organization/actions/organization.queries.ts
 // src/services/org/actions/org.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import {
@@ -23,7 +24,7 @@ export async function getOrgIdentityAction() {
   try {
     return { data: await getOrgIdentity(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -35,7 +36,7 @@ export async function getOrgUsageAction() {
   try {
     return { data: await getOrgUsage(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -47,7 +48,7 @@ export async function getOrgClassQuotaAction() {
     const settings = await getOrgClassQuota(auth.data.orgId)
     return { data: settings }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -60,7 +61,7 @@ export async function getOrgDetailsAction() {
     const details = await getOrgDetails(orgId)
     return { data: { ...user.organization, details } }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -72,7 +73,7 @@ export async function getOrgDailyMetricsAction() {
   try {
     return { data: await getOrgDailyMetrics(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -84,7 +85,7 @@ export async function getOrgResourcesCountsAction() {
   try {
     return { data: await getOrgResourcesCounts(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -94,7 +95,7 @@ export async function getOrgBySlugAction(slug: string) {
   try {
     return { data: await getOrgBySlug(slug) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -129,7 +130,7 @@ export async function checkClassQuotaLimitAction() {
   try {
     return { data: await checkClassQuotaLimit(auth.data.orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
  

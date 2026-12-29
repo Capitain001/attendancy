@@ -3,6 +3,8 @@
 // Domaine Parent — OWNER de ParentRelation. Mutations d'assignation/retrait d'un
 // parent à un étudiant (direction), atomiques + audit (P-18 A, P-19 C).
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { invalidateCache } from '@/cache/server/graph';;
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -25,7 +27,7 @@ async function assertParentInOrg(parentId: string, orgId: string) {
     },
     select: { id: true, userId: true },
   });
-  if (!parent) throw new Error("Parent introuvable dans cette organisation");
+  if (!parent) throw new AppError({ message: "Parent introuvable dans cette organisation", code: ERROR_CODES.NOT_FOUND });
   return { parentUserId: parent.userId };
 }
 
@@ -75,7 +77,7 @@ export async function createParentRelationWithAudit(params: {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
-      throw new Error("Ce parent est déjà lié à cet étudiant");
+      throw new AppError({ message: "Ce parent est déjà lié à cet étudiant", code: ERROR_CODES.CONFLICT });
     }
     throw error;
   }
@@ -103,7 +105,7 @@ export async function deleteParentRelationWithAudit(params: {
       parent: { select: { userId: true } },
     },
   });
-  if (!rel) throw new Error("Relation introuvable");
+  if (!rel) throw new AppError({ message: "Relation introuvable", code: ERROR_CODES.NOT_FOUND });
 
   await prisma.$transaction(async (tx) => {
     // Suppression physique de la relation

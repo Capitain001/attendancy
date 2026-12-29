@@ -1,6 +1,7 @@
 // src/services/teacher-unavailability/actions/teacher-unavailability.mutations.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 
 import { ERRORS } from "@/config";
@@ -20,7 +21,7 @@ export async function createTeacherUnavailabilityAction(input: CreateUnavailabil
   try {
     return { data: await createTeacherUnavailability(orgId, teacherId, parsed.output) };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }
 
@@ -42,7 +43,7 @@ export async function updateTeacherUnavailabilityAction(input: UpdateUnavailabil
       ),
     };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }
 
@@ -59,6 +60,6 @@ export async function deleteTeacherUnavailabilityAction({
     await deleteTeacherUnavailability(teacherUnavailabilityId, orgId, teacherId);
     return { data: { teacherUnavailabilityId } };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }

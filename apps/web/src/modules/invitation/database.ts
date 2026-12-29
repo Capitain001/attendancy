@@ -3,6 +3,8 @@
 // src/modules/invitation/database.ts
 // ==========================================
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from "@/lib/prisma";
 import { invalidateEvent } from "@/cache/server/graph";
 import { createInvitationNotification } from "@/services/notification/server";
@@ -109,7 +111,7 @@ export async function saveInvitationWithAudit(params: SaveInvitationParams) {
   const auditDetails = createAuditDetails(params.email, params.metadata);
   const orgId = params.metadata.organization?.id;
   if (!orgId)
-    throw new Error("Organisation manquante dans les métadonnées d'invitation");
+    throw new AppError({ message: "Organisation manquante dans les métadonnées d'invitation", code: ERROR_CODES.BAD_REQUEST });
 
   const result = await prisma.$transaction(
     async (tx) => {
@@ -309,7 +311,7 @@ export async function updateInvitationToken(
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2025"
     ) {
-      throw new Error("Invitation introuvable, révoquée ou déjà traitée");
+      throw new AppError({ message: "Invitation introuvable, révoquée ou déjà traitée", code: ERROR_CODES.NOT_FOUND });
     }
     throw error;
   }

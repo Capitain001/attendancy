@@ -1,5 +1,6 @@
 // src/services/ue-course/actions/ue-course.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -19,7 +20,7 @@ export async function createUECourseAction(input: CreateUECourseInput) {
   try {
     return { data: await createUECourse({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -35,7 +36,7 @@ export async function updateUECourseAction({ ueCourseId, data }: { ueCourseId: s
   try {
     return { data: await updateUECourse(ueCourseId, orgId, parsed.output) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -49,6 +50,6 @@ export async function removeUECourseAction(ueCourseId: string) {
   try {
     return { data: await removeUECourse(ueCourseId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

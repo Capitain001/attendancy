@@ -1,6 +1,9 @@
 // src/modules/invitation/student/actions.ts
 "use server";
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
+import { buildError } from '@/utils/server/error'
 import { after } from "next/server";
 import { inviteUser }                          from "../user";
 import { InviteStudentParams, type InviteStudentsBulkResult, type BulkInviteItemSuccess, type BulkInviteItemFailure } from "./types";
@@ -322,20 +325,20 @@ export async function getClassInvitationsAction(params: GetClassInvitationsInput
     const { getUserInfo } = await import("@/services/user");
     const user = await getUserInfo();
 
-    if (!user) throw new Error(ERRORS.AUTH.UNAUTHORIZED);
+    if (!user) throw new AppError({ message: ERRORS.AUTH.UNAUTHORIZED, code: ERROR_CODES.UNAUTHORIZED });
     const orgId = user?.organization?.id;
-    if (!orgId) throw new Error(ERRORS.ORG.NOT_FOUND);
+    if (!orgId) throw new AppError({ message: ERRORS.ORG.NOT_FOUND, code: ERROR_CODES.NOT_FOUND });
 
     const auth = user.role === "TEACHER" && user.organization?.type === "PERSONAL"
       ? getAuthorization(user, "TEACHER", undefined, { allowPersonalOrg: true })
       : getAuthorization(user, "DIRECTION", "PRINCIPAL");
-    if (auth.error) throw new Error(auth.error);
+    if (auth.error) throw new AppError({ message: auth.error, code: ERROR_CODES.BAD_REQUEST });
 
     const data = await getClassInvitations(classId, orgId, statuses);
 
     return { data };
   } catch (error) {
     console.error("getClassInvitationsAction:", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

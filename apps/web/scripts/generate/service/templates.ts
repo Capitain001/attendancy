@@ -158,7 +158,7 @@ export {};
 //
 // "use server";
 // import { authAccess } from "${IMPORT_PATHS.authService}";
-// import { ERRORS } from "${IMPORT_PATHS.errorsConfig}";
+// import { buildError } from "@/utils/server/error";
 // import { get${modelName}s } from "../database";
 //
 // export async function get${modelName}sAction() {
@@ -169,7 +169,7 @@ export {};
 //   try {
 //     return { data: await get${modelName}s(orgId) };
 //   } catch (error) {
-//     return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+//     return buildError(error);
 //   }
 // }
 
@@ -186,7 +186,7 @@ export {};
 // "use server";
 // import * as v from "valibot";
 // import { authAccess } from "${IMPORT_PATHS.authService}";
-// import { ERRORS } from "${IMPORT_PATHS.errorsConfig}";
+// import { buildError } from "@/utils/server/error";
 // import { create${modelName}Schema } from "../validation";
 // import { create${modelName}, ${removeVerb}${modelName} } from "../database";
 // import { logAuditAsync } from "${IMPORT_PATHS.auditService}";
@@ -204,7 +204,7 @@ export {};
 //   try {
 //     return { data: await create${modelName}({ ...parsed.output, orgId }) };
 //   } catch (error) {
-//     return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+//     return buildError(error);
 //   }
 // }
 //
@@ -225,7 +225,7 @@ export {};
 //     });
 //     return { data: result };
 //   } catch (error) {
-//     return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+//     return buildError(error);
 //   }
 // }
 
@@ -405,7 +405,7 @@ export * from "./${kebabName}.mutations";
     return `"use server";
 
 import { authAccess } from "${IMPORT_PATHS.authService}";
-import { ERRORS } from "${IMPORT_PATHS.errorsConfig}";
+import { buildError } from "@/utils/server/error";
 import { get${modelName}s } from "../database";
 
 export async function get${modelName}sAction() {
@@ -416,7 +416,7 @@ export async function get${modelName}sAction() {
   try {
     return { data: await get${modelName}s(orgId) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 `;
@@ -427,7 +427,7 @@ export async function get${modelName}sAction() {
 
 import * as v from "valibot";
 import { authAccess } from "${IMPORT_PATHS.authService}";
-import { ERRORS } from "${IMPORT_PATHS.errorsConfig}";
+import { buildError } from "@/utils/server/error";
 import { create${modelName}Schema } from "../validation";
 import { create${modelName}, ${removeVerb}${modelName} } from "../database";
 import { logAuditAsync } from "${IMPORT_PATHS.auditService}";
@@ -445,7 +445,7 @@ export async function create${modelName}Action(input: unknown) {
   try {
     return { data: await create${modelName}({ ...parsed.output, orgId }) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -466,7 +466,7 @@ export async function ${removeVerb}${modelName}Action(${camelName}Id: string) {
     });
     return { data: result };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 `;

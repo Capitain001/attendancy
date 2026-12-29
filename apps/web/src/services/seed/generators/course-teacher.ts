@@ -1,4 +1,6 @@
 // src/services/seed/generators/course-teacher.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from "@/lib/prisma";
 import { pickRandom } from "../utils/random";
 import { ensureSeedingAllowed } from "../guards/guard";
@@ -35,7 +37,7 @@ export async function linkRandomTeachersToCourses(
   });
 
   if (teachers.length === 0) {
-    throw new Error("Aucun enseignant disponible dans cette organisation");
+    throw new AppError({ message: "Aucun enseignant disponible dans cette organisation", code: ERROR_CODES.BAD_REQUEST });
   }
 
   const unassignedCourses = await prisma.course.findMany({

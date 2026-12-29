@@ -1,5 +1,6 @@
 // src/services/weekly-template/actions/weekly-template.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -100,6 +101,6 @@ export async function applyWeeklyTemplateAction(input: unknown) {
   try {
     return { data: await applyWeeklyTemplate({ ...result.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

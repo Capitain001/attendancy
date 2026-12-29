@@ -1,5 +1,6 @@
 // src/services/student/actions/student.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { getUserInfo } from '@/modules/user'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -100,7 +101,7 @@ export async function getStudentProfileAction() {
     if (!profile) return { error: 'Profil étudiant introuvable' }
     return { data: profile }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -118,7 +119,7 @@ export async function getStudentScheduleAction(params: {
     return { data: await getStudentSchedules(params.groupIds, { orgId, ...params }) }
     // return {data:mockGetStudentSchedules}
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -133,7 +134,7 @@ export async function getStudentStatsAction(params: { classId: string; groupIds:
   try {
     return { data: await getStudentStats({ studentId, orgId, ...params }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -157,7 +158,7 @@ export async function getStudentSessionDetailAction(params: { scheduleId: string
     })
     return { data }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -172,7 +173,7 @@ export async function getStudentActiveSessionAction(params: { classId: string; g
   try {
     return { data: await getStudentActiveSession({ studentId, orgId, ...params }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -184,7 +185,7 @@ export async function getEnrolledStudentsAction(classId: string) {
   try {
     return { data: await getEnrolledStudents(classId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -197,7 +198,7 @@ export async function getStudentByIdForDirectionAction(studentId: string) {
     if (!data) return { error: 'Étudiant introuvable' }
     return { data }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -208,7 +209,7 @@ export async function getParentsForDirectionAction() {
   try {
     return { data: await getParentsForDirection(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -225,7 +226,7 @@ export async function getDirectionStudentsAction(classId?: string) {
   try {
     return { data: await getDirectionStudents(orgId, classId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -241,6 +242,6 @@ export async function getStudentsAction() {
   try {
     return { data: await getStudents(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

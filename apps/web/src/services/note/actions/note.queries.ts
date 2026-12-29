@@ -1,6 +1,7 @@
 // src/services/note/actions/note.queries.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 
 import { ERRORS } from "@/config";
@@ -21,6 +22,6 @@ export async function getResourceNotesAction(input: GetResourceNotesInput) {
     return { data: await getResourceNotes({ ...parsed.output, orgId, userId: user.id }) };
   } catch (error) {
     console.error("[getResourceNotesAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

@@ -18,7 +18,7 @@
 // 'use server'
 // import * as v from 'valibot'
 // import { authAccess } from '@/modules/auth'
-// import { ERRORS } from '@/config'
+// import { buildError } from '@/utils/server/error'
 // import { createEntitySchema } from '../validation'
 // import { createEntity, removeEntity } from '../database'
 // import { logAuditAsync } from '@/utils/server/audit'
@@ -40,7 +40,7 @@
 //     const entity = await createEntity({ ...parsed.output, orgId })
 //     return { data: entity }
 //   } catch (error) {
-//     return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+//     return buildError(error)
 //   }
 // }
 //
@@ -66,7 +66,7 @@
 //
 //     return { data: result }
 //   } catch (error) {
-//     return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+//     return buildError(error)
 //   }
 // }
 

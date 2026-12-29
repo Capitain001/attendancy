@@ -1,6 +1,7 @@
 // src/services/evaluation/actions/evaluation.queries.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 import { authEvaluationAccess, canAccessCourse } from "../access";
 import { authAccess } from "@/services/auth";
@@ -35,7 +36,7 @@ export async function getCourseEvaluationsAction(courseId: string) {
     ]);
     return { data, isLocked };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -53,7 +54,7 @@ export async function getEvaluationDetailAction(evaluationId: string) {
     const isLocked = evaluation ? await isCourseTermLocked(evaluation.courseId, orgId) : false;
     return { data: evaluation && { ...evaluation, isLocked } };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -70,7 +71,7 @@ export async function getEvaluationAction(evaluationId: string) {
     }
     return { data: evaluation };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -91,7 +92,7 @@ export async function getTeacherStudentEvaluationsAction(input: GetTeacherStuden
     // return { data: mockGetTeacherStudentEvaluations };
   } catch (error) {
     console.error("[getTeacherStudentEvaluationsAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -107,6 +108,6 @@ export async function getTeacherEvaluationsAction() {
   try {
     return { data: await getTeacherEvaluations(teacherId, orgId) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

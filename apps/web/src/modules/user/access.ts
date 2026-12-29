@@ -4,6 +4,8 @@
 // n'importe quel rôle ou organisation.
 // Pour les champs de profil (name, avatar_url...), voir update.ts.
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import "server-only";
 
 import type { Role } from "@/generated/prisma/browser";
@@ -63,7 +65,7 @@ export async function updateUserAccess(
  */
 export async function setUserAccess(patch: AppMetadataPatch) {
   const current = await getUserInfo();
-  if (!current?.id) throw new Error("Utilisateur non trouvé");
+  if (!current?.id) throw new AppError({ message: "Utilisateur non trouvé", code: ERROR_CODES.NOT_FOUND });
 
   await updateUserAccess(current.id, patch);
 }
@@ -84,12 +86,12 @@ export async function setUserAccess(patch: AppMetadataPatch) {
  */
 export async function setCurrentOrganization(orgId: string) {
   const user = await getUserInfo();
-  if (!user?.id) throw new Error("Utilisateur non trouvé.");
+  if (!user?.id) throw new AppError({ message: "Utilisateur non trouvé.", code: ERROR_CODES.NOT_FOUND });
 
   const targetOrg = user.organizations?.find(
     (organization) => organization.id === orgId,
   );
-  if (!targetOrg) throw new Error("Organisation introuvable.");
+  if (!targetOrg) throw new AppError({ message: "Organisation introuvable.", code: ERROR_CODES.NOT_FOUND });
 
   await setUserAccess({ organization: targetOrg });
 

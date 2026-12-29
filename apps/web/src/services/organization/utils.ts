@@ -1,4 +1,6 @@
 // src/services/organization/utils.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import slugify from "slugify";
 import { prisma } from "@/lib/prisma";
 
@@ -27,7 +29,7 @@ export async function getOrganization() {
 export const getOrgId = cache(async (): Promise<string> => {
   const user = await getUserInfo();
   if (!user?.organization?.id) {
-    throw new Error("Not authenticated or organization not found");
+    throw new AppError({ message: "Not authenticated or organization not found", code: ERROR_CODES.BAD_REQUEST });
   }
   return user.organization.id;
 });

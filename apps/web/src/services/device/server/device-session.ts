@@ -1,4 +1,5 @@
 //apps\web\src\services\device\server\device-session.ts
+import { buildError } from '@/utils/server/error'
 import 'server-only'
 import { cookies, headers } from 'next/headers'
 import * as v from 'valibot'
@@ -43,7 +44,7 @@ export async function captureDeviceSession(input: CaptureLoginDeviceInput) {
 
     return { data: result }
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -66,7 +67,7 @@ export async function endSessionForUser(input: EndSessionOnLogoutInput) {
     await expireSessionOnLogout(parsed.output.userId, parsed.output.deviceId)
     return { data: true }
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -76,6 +77,6 @@ export async function savePushToken(input: Parameters<typeof setDevicePushToken>
     const saved = await setDevicePushToken(input)
     return saved ? { data: true } : { error: 'Appareil non autorisé à recevoir des notifications' }
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }

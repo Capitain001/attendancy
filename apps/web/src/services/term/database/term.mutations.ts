@@ -1,4 +1,6 @@
 // src/services/term/database/term.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
 import { tryConstraint } from '@/utils/server/prisma'
@@ -34,7 +36,7 @@ export async function createTerm(data: CreateTermData, orgId: string) {
     where: { id: data.classId, deletedAt: null, programTrack: { orgId } },
     select: { id: true },
   })
-  if (!class_) throw new Error(ERRORS.DB.NOT_FOUND)
+  if (!class_) throw new AppError({ message: ERRORS.DB.NOT_FOUND, code: ERROR_CODES.NOT_FOUND })
 
   const term = await tryConstraint(
     prisma.term.create({ data, select: termSelect })
@@ -50,8 +52,8 @@ export async function createTerm(data: CreateTermData, orgId: string) {
  */
 export async function updateTerm(termId: string, orgId: string, data: UpdateTermData) {
   const existing = await findOwnedTerm(termId, orgId)
-  if (!existing) throw new Error(ERRORS.DB.NOT_FOUND)
-  if (existing.lockedAt) throw new Error('Semestre clôturé : modification impossible.')
+  if (!existing) throw new AppError({ message: ERRORS.DB.NOT_FOUND, code: ERROR_CODES.NOT_FOUND })
+  if (existing.lockedAt) throw new AppError({ message: 'Semestre clôturé : modification impossible.', code: ERROR_CODES.BAD_REQUEST })
 
   const term = await tryConstraint(
     prisma.term.update({ where: { id: termId }, data, select: termSelect })
@@ -69,8 +71,8 @@ export async function updateTerm(termId: string, orgId: string, data: UpdateTerm
  */
 export async function deleteTerm(termId: string, orgId: string) {
   const existing = await findOwnedTerm(termId, orgId)
-  if (!existing) throw new Error(ERRORS.DB.NOT_FOUND)
-  if (existing.lockedAt) throw new Error('Semestre clôturé : suppression impossible.')
+  if (!existing) throw new AppError({ message: ERRORS.DB.NOT_FOUND, code: ERROR_CODES.NOT_FOUND })
+  if (existing.lockedAt) throw new AppError({ message: 'Semestre clôturé : suppression impossible.', code: ERROR_CODES.BAD_REQUEST })
 
   await tryConstraint(prisma.term.delete({ where: { id: termId } }))
 
@@ -87,7 +89,7 @@ export async function generateTermsFromProgram(classId: string, orgId: string) {
     where: { id: classId, deletedAt: null, programTrack: { orgId } },
     select: { programId: true, terms: { select: { order: true } } },
   })
-  if (!class_?.programId) throw new Error('Aucun programme attaché à cette classe')
+  if (!class_?.programId) throw new AppError({ message: 'Aucun programme attaché à cette classe', code: ERROR_CODES.BAD_REQUEST })
 
   const existingOrders = new Set(class_.terms.map((t) => t.order))
 

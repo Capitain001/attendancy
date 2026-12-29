@@ -1,5 +1,6 @@
 // src/services/event/actions/event.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getEvents, getEvent } from '../database'
@@ -12,7 +13,7 @@ export async function getEventsAction() {
   try {
     return { data: await getEvents(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -26,6 +27,6 @@ export async function getEventAction(eventId: string) {
     if (!event) return { error: 'Événement introuvable' }
     return { data: event }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

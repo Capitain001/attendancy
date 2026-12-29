@@ -1,6 +1,7 @@
 // src/services/evaluation/actions/evaluation.mutations.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 import { authEvaluationAccess, getCourseWriteError } from "../access";
 import { ERRORS } from "@/config";
@@ -49,7 +50,7 @@ export async function createEvaluationAction(input: CreateEvaluationInput) {
     });
     return { data: result };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -84,7 +85,7 @@ export async function updateEvaluationAction(input: UpdateEvaluationInput) {
     });
     return { data: result };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -117,6 +118,6 @@ export async function deleteEvaluationAction(input: DeleteEvaluationInput) {
     });
     return { data: result.evaluation };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

@@ -1,5 +1,6 @@
 // src/services/student/actions/student.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -19,7 +20,7 @@ export async function enrollStudentAction(input: EnrollStudentInput) {
     if (!parsed.success) return { error: parsed.issues[0]?.message ?? 'Données invalides' }
     return { data: await enrollStudent({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -31,7 +32,7 @@ export async function removeEnrollmentAction(enrollmentId: string) {
 
     return { data: await removeEnrollment(enrollmentId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -45,7 +46,7 @@ export async function assignStudentGroupAction(input: AssignStudentGroupInput) {
     if (!parsed.success) return { error: parsed.issues[0]?.message ?? 'Données invalides' }
     return { data: await assignStudentGroup({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -61,7 +62,7 @@ export async function bulkSetStudentStatusAction(studentIds: string[], status: U
     })
     return { data: { count: result.count } }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -73,6 +74,6 @@ export async function deleteStudentGroupAction(studentGroupId: string) {
 
     return { data: await deleteStudentGroup(studentGroupId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

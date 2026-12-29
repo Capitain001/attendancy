@@ -66,7 +66,7 @@ export async function updateMessageAction(input: UpdateMessageInput) {
   try {
     return { data: await updateMessage(parsed.output.messageId, user.id, parsed.output.data) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -78,6 +78,6 @@ export async function removeMessageAction(messageId: string) {
   try {
     return { data: await removeMessage(messageId, user.id) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

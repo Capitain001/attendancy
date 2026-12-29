@@ -1,5 +1,6 @@
 // src/services/term/actions/term.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -17,7 +18,7 @@ export async function getTermsAction(classId: string) {
   try {
     return { data: await getTerms(parsed.output, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -34,6 +35,6 @@ export async function getTermAction(termId: string) {
     if (!term) return { error: ERRORS.DB.NOT_FOUND }
     return { data: term }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

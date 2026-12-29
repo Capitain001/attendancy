@@ -1,5 +1,6 @@
 // src/services/event/actions/event.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -18,7 +19,7 @@ export async function createEventAction(input: CreateEventInput) {
   try {
     return { data: await createEvent(orgId, user.id, parsed.output) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -33,7 +34,7 @@ export async function updateEventAction(eventId: string, input: UpdateEventInput
   try {
     return { data: await updateEvent(eventId, orgId, parsed.output) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -46,6 +47,6 @@ export async function removeEventAction(eventId: string) {
     await removeEventDb(eventId, orgId)
     return { data: { id: eventId } }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

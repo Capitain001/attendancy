@@ -1,5 +1,6 @@
 // src/services/ue-template/actions/referential.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getReferentials, getReferentialWithPrograms } from '../database/referential.queries'
@@ -11,7 +12,7 @@ export async function getReferentialsAction() {
   try {
     return { data: await getReferentials() }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -22,6 +23,6 @@ export async function getReferentialAction(referentialId: string) {
   try {
     return { data: await getReferentialWithPrograms(referentialId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

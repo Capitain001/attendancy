@@ -1,4 +1,6 @@
 // src/services/grade/database/grade.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { invalidateEvent } from "@/cache/server/graph";
@@ -16,13 +18,13 @@ export async function upsertGrades(
   // Tout est refusé si une seule saisie est invalide : pas d'enregistrement partiel
   for (const grade of grades) {
     const error = getGradeError(grade, maxScore);
-    if (error) throw new Error(error);
+    if (error) throw new AppError({ message: error, code: ERROR_CODES.BAD_REQUEST });
   }
 
   // Même organisation exigée ; pas la même classe (un rattrapage peut viser une autre classe)
   const enrollmentIds = [...new Set(grades.map((g) => g.enrollmentId))];
   if ((await countOrgEnrollments(enrollmentIds, orgId)) !== enrollmentIds.length) {
-    throw new Error("Inscription introuvable");
+    throw new AppError({ message: "Inscription introuvable", code: ERROR_CODES.NOT_FOUND });
   }
 
   // Lecture des anciennes valeurs dans la même transaction que l'écriture

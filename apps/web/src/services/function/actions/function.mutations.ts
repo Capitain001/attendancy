@@ -1,6 +1,7 @@
 // src/services/function/actions/function.mutations.ts
 //src/
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -41,7 +42,7 @@ export async function createFunctionAction(input: CreateFunctionInput) {
   try {
     return { data: await createFunction({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -56,7 +57,7 @@ export async function updateFunctionAction(input: UpdateFunctionInput) {
   try {
     return { data: await updateFunction(parsed.output.functionId, orgId, parsed.output.data) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -69,7 +70,7 @@ export async function deleteFunctionAction(functionId: string) {
     await deleteFunction(functionId, orgId)
     return { data: { id: functionId } }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -86,7 +87,7 @@ export async function assignFunctionToUserAction(params: {
     if (!fn) return { error: `Fonction "${params.functionName}" introuvable` }
     return { data: await assignFunctionToUser({ userId: params.userId, functionId: fn.id, orgId, assignedBy: user.id }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -102,7 +103,7 @@ export async function deleteFunctionFromUserAction(params: {
     await deleteFunctionFromUser({ userId: params.userId, functionId: params.functionId, orgId })
     return { data: { userId: params.userId, functionId: params.functionId } }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -121,6 +122,6 @@ export async function removeFunctionFromUserAction(input: RevokeFunctionFromUser
     logAuditAsync({ userId: user.id, orgId, action: 'DELETE', resource: 'FUNCTION', resourceId: parsed.output.functionId, details: { targetUserId: parsed.output.userId } })
     return { data: true }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

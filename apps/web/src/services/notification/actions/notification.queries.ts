@@ -1,5 +1,6 @@
 // src/services/notification/actions/notification.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { getUserInfo } from '@/modules/user'
@@ -91,7 +92,7 @@ export async function getInboxNotificationsAction(input?: GetInboxNotificationsI
       },
     }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : 'Erreur lors du chargement des notifications' }
+    return buildError(e)
   }
 }
 
@@ -103,7 +104,7 @@ export async function getInboxUnreadCountAction() {
     const count = await getUnreadCountForUser(user.id)
     return { data: count }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : 'Erreur serveur' }
+    return buildError(e)
   }
 }
 
@@ -118,7 +119,7 @@ export async function getNotifications(limit?: number) {
   try {
     return { data: await getNotificationsForUser(user.id, limit) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -130,7 +131,7 @@ export async function getUnread(limit?: number) {
   try {
     return { data: await getUnreadNotificationsForUser(user.id, limit) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -142,7 +143,7 @@ export async function getUnreadCount() {
   try {
     return { data: await getUnreadCountForUser(user.id) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -156,7 +157,7 @@ export async function getAdminNotifications(limit?: number) {
   try {
     return { data: await getOrganizationNotifications(orgId, limit) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -168,7 +169,7 @@ export async function getAdminUnreadNotifications(limit?: number) {
   try {
     return { data: await getOrganizationUnreadNotifications(orgId, limit) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -180,7 +181,7 @@ export async function getAdminUserNotifications(userId: string, limit?: number) 
   try {
     return { data: await getOrganizationUserNotifications(orgId, userId, limit) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -192,7 +193,7 @@ export async function getAdminUnreadCount() {
   try {
     return { data: await getOrganizationUnreadCount(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -204,6 +205,6 @@ export async function getAdminNotificationStats() {
   try {
     return { data: await getOrganizationNotificationStats(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

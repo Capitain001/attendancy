@@ -1,5 +1,6 @@
 // src/services/session/actions/session.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { startOfDay, endOfDay } from 'date-fns'
 import { ERRORS } from '@/config'
@@ -29,7 +30,7 @@ export async function getTeacherPastSessionsAction(input: GetTeacherPastSessions
     return { data: await getTeacherPastSessions(parsed.output.teacherId, orgId, parsed.output.page) }
     // return {data:mockGetTeacherPastSessions}
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -41,7 +42,7 @@ export async function getActiveSessionsAction() {
   try {
     return { data: await getActiveSessions(orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -54,7 +55,7 @@ export async function getDirectionSessionsAction() {
     const now = new Date()
     return { data: await getOrgDaySchedulesWithSession(orgId, startOfDay(now), endOfDay(now)) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -68,7 +69,7 @@ export async function getDirectionSessionsByDateAction(dateStr?: string) {
     const date = dateStr ? new Date(dateStr) : new Date()
     return { data: await getOrgDaySchedulesWithSession(orgId, startOfDay(date), endOfDay(date)) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -83,7 +84,7 @@ export async function getTeacherNextScheduleAction() {
   try {
     return { data: await getTeacherNextSchedule(teacherId, orgId) ?? null }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -106,7 +107,7 @@ export async function getSessionReportAction(sessionId: string) {
 
     return { data: report }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -120,6 +121,6 @@ export async function getScheduleReportAction(scheduleId: string) {
     if (!session) return { error: 'Aucune présence enregistrée pour cette séance' }
     return getSessionReportAction(session.id)
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

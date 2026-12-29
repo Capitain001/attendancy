@@ -1,5 +1,6 @@
 // src/services/academic-year/actions/academic-year.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/modules/auth'
 import { ERRORS } from '@/config'
@@ -24,7 +25,7 @@ export async function createAcademicYearAction(input: CreateAcademicYearInput) {
   try {
     return { data: await createAcademicYear({ ...parsed.output, orgId }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -41,7 +42,7 @@ export async function setCurrentYearAction(input: SetCurrentYearInput) {
   try {
     return { data: await setCurrentYear(parsed.output.academicYearId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -58,7 +59,7 @@ export async function updateAcademicYearAction(input: UpdateAcademicYearInput) {
   try {
     return { data: await updateAcademicYear(parsed.output.academicYearId, orgId, parsed.output.data) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -70,6 +71,6 @@ export async function removeAcademicYearAction(academicYearId: string) {
   try {
     return { data: await removeAcademicYear(academicYearId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

@@ -14,6 +14,8 @@
 // est garanti : Terms d'abord, mapping construit depuis TOUS les Terms de la
 // classe (fraîchement créés + déjà existants), puis Courses liés dès leur
 // création.
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
 import { generateTermsFromProgram } from '@/services/term/database/term.mutations'
@@ -59,7 +61,7 @@ export async function applyProgramToClass({
     where: { id: classId, deletedAt: null, programTrack: { orgId } },
     select: { programId: true },
   })
-  if (!class_?.programId) throw new Error('Aucun programme attaché à cette classe')
+  if (!class_?.programId) throw new AppError({ message: 'Aucun programme attaché à cette classe', code: ERROR_CODES.BAD_REQUEST })
 
   // 4. Cours — rattachés à leur Term dès la création.
   const { created: createdCourses, skippedCount: coursesSkipped } =

@@ -1,5 +1,6 @@
 // src/services/subscription/actions/subscription.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -20,7 +21,7 @@ export async function createSubscriptionAction(input: unknown) {
     const subscription = await createSubscription({ orgId, planId: parsed.output.planId })
     return { data: subscription }
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }
 
@@ -36,6 +37,6 @@ export async function updateSubscriptionStatusAction(
     const result = await updateSubscriptionStatus(subscriptionId, orgId, status)
     return { data: result }
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER }
+    return buildError(error)
   }
 }

@@ -1,5 +1,6 @@
 // src/services/audit/actions.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
 import { getOrgAuditLogs } from '@/modules/audit'
@@ -18,6 +19,6 @@ export async function getOrgAuditLogsAction(params?: {
     const data = await getOrgAuditLogs({ orgId, ...params })
     return { data }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

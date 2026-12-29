@@ -1,4 +1,6 @@
 // src/services/direction/database/direction.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
 import { assignMultipleFunctionsToUser } from '@/modules/auth/members/utils'
@@ -12,7 +14,7 @@ export async function assignFunctionsToMember(params: {
   const direction = await prisma.direction.findFirst({
     where: { userId: params.userId, orgId: params.orgId, deletedAt: null },
   })
-  if (!direction) throw new Error('Membre de la direction introuvable')
+  if (!direction) throw new AppError({ message: 'Membre de la direction introuvable', code: ERROR_CODES.NOT_FOUND })
 
   await prisma.$transaction(async (tx) => {
     await assignMultipleFunctionsToUser(tx, params.userId, params.orgId, params.functionNames, params.assignedBy ?? null)
@@ -30,7 +32,7 @@ export async function revokeFunctionsFromMember(params: {
   const direction = await prisma.direction.findFirst({
     where: { userId: params.userId, orgId: params.orgId, deletedAt: null },
   })
-  if (!direction) throw new Error('Membre de la direction introuvable')
+  if (!direction) throw new AppError({ message: 'Membre de la direction introuvable', code: ERROR_CODES.NOT_FOUND })
 
   await prisma.userFunction.deleteMany({
     where: {
@@ -52,7 +54,7 @@ export async function updateMemberFunctions(params: {
   const direction = await prisma.direction.findFirst({
     where: { userId: params.userId, orgId: params.orgId, deletedAt: null },
   })
-  if (!direction) throw new Error('Membre de la direction introuvable')
+  if (!direction) throw new AppError({ message: 'Membre de la direction introuvable', code: ERROR_CODES.NOT_FOUND })
 
   await prisma.$transaction(async (tx) => {
     await tx.userFunction.deleteMany({
@@ -70,7 +72,7 @@ export async function removeDirectionMember(directionId: string, orgId: string) 
   const existing = await prisma.direction.findFirst({
     where: { id: directionId, orgId, deletedAt: null },
   })
-  if (!existing) throw new Error('Membre de la direction introuvable ou déjà supprimé')
+  if (!existing) throw new AppError({ message: 'Membre de la direction introuvable ou déjà supprimé', code: ERROR_CODES.NOT_FOUND })
 
   await prisma.direction.update({
     where: { id: directionId },

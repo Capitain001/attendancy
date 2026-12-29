@@ -1,6 +1,8 @@
 // src/services/organization/database/organization.queries.ts
 // src/services/org/database/org.queries.ts
 // Lectures Prisma du service org — Prisma pur, AUCUNE auth ici.
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { cacheTag, cacheLife } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { CACHE } from '@/cache/server/key';
@@ -171,7 +173,7 @@ export async function checkClassQuotaLimit(orgId: string) {
     getOrgClassQuota(orgId),
   ])
   // 1-1 avec l'org : une ligne manquante est une anomalie, pas « illimité ».
-  if (!settings) throw new Error(ERRORS.NOT_FOUND)
+  if (!settings) throw new AppError({ message: ERRORS.NOT_FOUND, code: ERROR_CODES.NOT_FOUND })
  
   const { maxClasses } = settings
   return {

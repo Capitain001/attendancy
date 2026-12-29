@@ -1,5 +1,6 @@
 // src/services/schedule/actions/schedule.mutations.ts
 "use server";
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
@@ -73,7 +74,7 @@ export async function createScheduleAction(data: CreateScheduleOutput) {
     return { data: schedule };
   } catch (error: unknown) {
     console.error("Erreur création schedule:", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -156,7 +157,7 @@ export async function updateScheduleAction(input: UpdateScheduleInput) {
     return { data: schedule };
   } catch (error: unknown) {
     console.error("Erreur mise à jour schedule:", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -189,7 +190,7 @@ export async function cancelScheduleAction(scheduleId: string) {
     });
     return { data: true as const };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }
 
@@ -219,7 +220,7 @@ export async function removeScheduleAction(scheduleId: string) {
 
     return { data: true as const };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }
 
@@ -238,7 +239,7 @@ export async function restoreScheduleAction(scheduleId: string) {
   try {
     return { data: await restoreSchedule(scheduleId, orgId) };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }
 
@@ -273,7 +274,7 @@ export async function notifyScheduleCreationAction(scheduleId: string) {
     if (!currentSchedule) return { error: "Séance introuvable." };
     return { error: "Cette séance a déjà été annoncée." };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER };
+    return buildError(e);
   }
 }
 
@@ -371,6 +372,6 @@ export async function toggleScheduleLockAction(input: ToggleScheduleLockInput) {
     return { data: result };
   } catch (error) {
     console.error("toggleScheduleLockAction:", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

@@ -1,6 +1,7 @@
 // src/services/user/actions/user.mutations.ts
 "use server";
 
+import { buildError } from '@/utils/server/error'
 import * as v from "valibot";
 import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
@@ -54,7 +55,7 @@ export async function updateUserProfileAction(input: UpdateCurrentUserInput) {
 
     return { data: result };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }
 
@@ -90,6 +91,6 @@ export async function updateUserAction(input: UpdateUserInput) {
 
     return { data: result };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

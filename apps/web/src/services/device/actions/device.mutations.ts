@@ -1,5 +1,6 @@
 // src/services/device/actions/device.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -35,7 +36,7 @@ export async function revokeSessionAction(input: RevokeSessionInput) {
     })
     return { data: session }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -58,7 +59,7 @@ export async function revokeDeviceAction(input: RevokeDeviceInput) {
     })
     return { data: device }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -75,7 +76,7 @@ export async function updateDeviceLabelAction(input: UpdateDeviceLabelInput) {
     const device = await updateDeviceLabel(parsed.output.deviceId, user.id, parsed.output.label)
     return { data: device }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -92,6 +93,6 @@ export async function setDeviceTrustedAction(input: SetDeviceTrustedInput) {
     const device = await setDeviceTrusted(parsed.output.deviceId, user.id, parsed.output.isTrusted)
     return { data: device }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

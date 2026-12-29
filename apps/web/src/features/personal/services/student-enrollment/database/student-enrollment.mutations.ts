@@ -1,5 +1,7 @@
 // src/features/personal/services/student-enrollment/database/student-enrollment.mutations.ts
 //apps\web\src\features\personal\services\student-enrollment\database\student-enrollment.mutations.ts
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import { prisma } from "@/lib/prisma";
 import { tryConstraint } from "@/utils/server/prisma";
 import { invalidateEvent } from "@/cache/server/graph";
@@ -21,7 +23,7 @@ export async function enrollStudentsInPersonalCourse(
     where: { id: courseId, orgId, deletedAt: null, class: { deletedAt: null } },
     select: { name: true, classId: true, group: { select: { id: true } } },
   });
-  if (!course) throw new Error("Cours introuvable");
+  if (!course) throw new AppError({ message: "Cours introuvable", code: ERROR_CODES.NOT_FOUND });
   const { classId } = course;
 
   // 2. Inscriptions actives de ces étudiants dans la classe du cours.

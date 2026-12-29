@@ -1,5 +1,8 @@
 // src/services/session/actions/token.actions.ts
 'use server'
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
@@ -18,7 +21,7 @@ export async function generateTokenAction(sessionId: string) {
   try {
     return { data: await createSessionToken(sessionId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -47,7 +50,7 @@ export async function attendAction(
 
     // ✅ remplacement ici
     const studentId = await getCurrentStudentId()
-    if (!studentId) throw new Error("Profil étudiant introuvable.");
+    if (!studentId) throw new AppError({ message: "Profil étudiant introuvable.", code: ERROR_CODES.NOT_FOUND });
 
     // Valide le token
     const { scheduleId } = await validateSessionToken(token);
@@ -58,6 +61,6 @@ export async function attendAction(
     return { data };
   } catch (error) {
     console.error("[attendAction]", error);
-    return { error: error instanceof Error ? error.message : ERRORS.SERVER };
+    return buildError(error);
   }
 }

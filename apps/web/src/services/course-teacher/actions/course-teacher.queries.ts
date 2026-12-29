@@ -1,6 +1,7 @@
 // src/services/course-teacher/actions/course-teacher.queries.ts
 // actions/course-teacher.queries.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import { safeParse } from 'valibot'
 import { authAccess, getAuthorization } from '@/services/auth'
 import { ERRORS } from '@/config'
@@ -15,7 +16,7 @@ export async function getCourseTeachersAction(courseId: string) {
   try {
     return { data: await getCourseTeachers(courseId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -27,7 +28,7 @@ export async function getCourseTeachersIdAction(courseId: string) {
   try {
     return { data: await getCourseTeachersIds(courseId, orgId) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -63,6 +64,6 @@ export async function getTeacherCoursesAction(input: GetTeacherCoursesInput = {}
       data: await getTeacherCourses(teacherId, orgId, { classId: parsed.output.classId }),
     }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

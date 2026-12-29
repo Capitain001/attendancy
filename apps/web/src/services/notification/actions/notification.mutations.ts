@@ -1,5 +1,6 @@
 // src/services/notification/actions/notification.mutations.ts
 'use server'
+import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { authAccess } from '@/modules/auth'
 import { getUserInfo } from '@/modules/user'
@@ -33,7 +34,7 @@ export async function markInboxNotificationAsReadAction(input: { notificationId:
     await markNotificationRead({ notificationId: parsed.output.notificationId, userId: user.id })
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : 'Erreur serveur' }
+    return buildError(e)
   }
 }
 
@@ -45,7 +46,7 @@ export async function markAllInboxNotificationsAsReadAction() {
     await markAllNotificationsRead(user.id)
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : 'Erreur serveur' }
+    return buildError(e)
   }
 }
 
@@ -59,7 +60,7 @@ export async function markNotificationAsRead(notificationId: string) {
     await markNotificationRead({ notificationId, userId: user.id })
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -71,7 +72,7 @@ export async function markAllRead() {
     await markAllNotificationsRead(user.id)
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -83,7 +84,7 @@ export async function deleteNotification(notificationId: string) {
     await removeNotification({ notificationId, userId: user.id })
     return { data: true as const }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -105,7 +106,7 @@ export async function createNotificationAction(
   try {
     return { data: await createNotificationForOrgUser({ orgId, userId, data: parsed.output }) }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }
 
@@ -134,6 +135,6 @@ export async function sendAdminPushNotification(
     })
     return result.success ? { data: true as const } : { error: result.error ?? ERRORS.SERVER }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : ERRORS.SERVER }
+    return buildError(e)
   }
 }

@@ -3,6 +3,8 @@
 //action sur une invitation via inbox (notification intern)
 'use server'
 
+import { AppError } from '@/utils/server/error'
+import { ERROR_CODES } from '@/config'
 import * as v from 'valibot'
 import { prisma } from '@/lib/prisma'
 import { getUserInfo } from '@/modules/user'
@@ -108,7 +110,7 @@ export async function acceptInboxInvitationAction(input: { invitationId: string 
           })
         } catch (error) {
           if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-            throw new Error('Invitation déjà traitée ou expirée')
+            throw new AppError({ message: 'Invitation déjà traitée ou expirée', code: ERROR_CODES.CONFLICT })
           }
           throw error
         }
