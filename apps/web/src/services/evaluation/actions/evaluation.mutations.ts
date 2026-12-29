@@ -2,7 +2,7 @@
 "use server";
 
 import * as v from "valibot";
-import { authEvaluationAccess, canAccessCourse } from "../access";
+import { authEvaluationAccess, getCourseWriteError } from "../access";
 import { ERRORS } from "@/config";
 import {
   createEvaluationSchema,
@@ -23,7 +23,7 @@ import {
 } from "../database";
 import { logAuditAsync } from "@/services/audit";
 
-const FORBIDDEN = "Vous n'avez pas accès à ce cours.";
+const FORBIDDEN = "Évaluation introuvable.";
 
 export async function createEvaluationAction(input: CreateEvaluationInput) {
   const auth = await authEvaluationAccess();
@@ -36,7 +36,8 @@ export async function createEvaluationAction(input: CreateEvaluationInput) {
   }
 
   try {
-    if (!(await canAccessCourse(user, parsed.output.courseId, orgId))) return { error: FORBIDDEN };
+    const denied = await getCourseWriteError(user, parsed.output.courseId, orgId);
+    if (denied) return { error: denied };
 
     const result = await createEvaluation({ ...parsed.output, orgId });
     logAuditAsync({
@@ -65,9 +66,9 @@ export async function updateEvaluationAction(input: UpdateEvaluationInput) {
 
   try {
     const evaluation = await getEvaluation(parsed.output.evaluationId, orgId);
-    if (!evaluation || !(await canAccessCourse(user, evaluation.courseId, orgId))) {
-      return { error: FORBIDDEN };
-    }
+    if (!evaluation) return { error: FORBIDDEN };
+    const denied = await getCourseWriteError(user, evaluation.courseId, orgId);
+    if (denied) return { error: denied };
 
     const result = await updateEvaluation(
       parsed.output.evaluationId,
@@ -95,9 +96,9 @@ export async function deleteEvaluationAction(evaluationId: string) {
 
   try {
     const evaluation = await getEvaluation(evaluationId, orgId);
-    if (!evaluation || !(await canAccessCourse(user, evaluation.courseId, orgId))) {
-      return { error: FORBIDDEN };
-    }
+    if (!evaluation) return { error: FORBIDDEN };
+    const denied = await getCourseWriteError(user, evaluation.courseId, orgId);
+    if (denied) return { error: denied };
 
     const result = await deleteEvaluation(evaluationId, orgId);
     logAuditAsync({
@@ -126,9 +127,9 @@ export async function upsertGradesAction(input: UpsertGradesInput) {
 
   try {
     const evaluation = await getEvaluation(parsed.output.evaluationId, orgId);
-    if (!evaluation || !(await canAccessCourse(user, evaluation.courseId, orgId))) {
-      return { error: FORBIDDEN };
-    }
+    if (!evaluation) return { error: FORBIDDEN };
+    const denied = await getCourseWriteError(user, evaluation.courseId, orgId);
+    if (denied) return { error: denied };
 
     const result = await upsertGrades(
       parsed.output.evaluationId,

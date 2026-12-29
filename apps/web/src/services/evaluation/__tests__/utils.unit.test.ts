@@ -1,3 +1,4 @@
+import { computeClassAverage, getEvaluationSection, toGradeEntry } from "../utils";
 // src/services/evaluation/__tests__/utils.unit.test.ts
 import { describe, expect, it } from "vitest";
 
@@ -44,5 +45,30 @@ describe("suivi des évaluations d'un étudiant", () => {
     expect(formatGradeResult(null, 20)).toBe("En attente");
     expect(formatGradeResult({ status: "ABSENT" }, 20)).toBe("Absent");
     expect(formatGradeResult({ status: "GRADED", score: 7.5 }, 10)).toBe("7,5 / 10");
+  });
+});
+
+describe("liste et feuille de notes", () => {
+  const course = { class: { studentEnrollments: [{ id: "a" }, { id: "b" }] } };
+  const now = new Date("2026-01-10");
+  const later = new Date("2026-02-01");
+
+  it("classe une évaluation selon sa date et sa saisie", () => {
+    const graded = (id: string) => ({ enrollmentId: id, status: "GRADED" as const });
+    expect(getEvaluationSection({ datedAt: later, grades: [], course }, now)).toBe("upcoming");
+    expect(getEvaluationSection({ datedAt: later, grades: [graded("a")], course }, now)).toBe("toGrade");
+    expect(getEvaluationSection({ datedAt: now, grades: [graded("a"), graded("b")], course }, now)).toBe("graded");
+  });
+
+  it("compte un absent pour zéro dans la moyenne de classe", () => {
+    expect(computeClassAverage([{ status: "GRADED", score: 10 }, { status: "ABSENT" }], 10)).toBe(10);
+  });
+
+  it("lit la virgule et retire la note hors statut « Noté »", () => {
+    expect(toGradeEntry("a", { status: "GRADED", score: "12,5", comment: " " })).toMatchObject({
+      score: 12.5,
+      comment: null,
+    });
+    expect(toGradeEntry("a", { status: "ABSENT", score: "12", comment: "" }).score).toBeNull();
   });
 });

@@ -43,5 +43,6 @@ npx tsx scripts/generate/summary/summary.ts evaluation
 - Saisie : note entre 0 et le barème si « Noté », sinon aucune note ; barème jamais sous une note saisie.
 
 ## Accès (`access.ts`)
+- Toute écriture est refusée si le semestre du cours est clôturé (`Term.lockedAt`).
 - Rôles `TEACHER`, `DIRECTION`, `ADMIN` ; un enseignant ne touche que les cours auxquels il est affecté.
 - Les inscriptions notées doivent appartenir à l'organisation (pas forcément à la classe : rattrapage).

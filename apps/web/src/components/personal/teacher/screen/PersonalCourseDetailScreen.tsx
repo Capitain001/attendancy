@@ -41,6 +41,7 @@ interface PersonalCourseDetailScreenProps {
     coursesHref: string
     // Planning complet de la classe (lien « autres séances »)
     planningHref: string
+    evaluationsHref: string
     // Séances du cours, lecture riche (prof, groupe, verrou, notes...)
     schedules: ScheduleRow[]
     // Ressources de la classe, déjà filtrées sur ce cours ; null = planification désactivée
@@ -55,6 +56,7 @@ export function PersonalCourseDetailScreen({
     course,
     coursesHref,
     planningHref,
+    evaluationsHref,
     schedules,
     resources,
     teacherId,
@@ -149,6 +151,7 @@ export function PersonalCourseDetailScreen({
                     />
                 }
                 coursesHref={coursesHref}
+                evaluationsHref={evaluationsHref}
                 onSettings={() => setIsSettingsOpen(true)}
             />
 

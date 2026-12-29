@@ -11,6 +11,9 @@ export const CACHE_KEYS = {
     TEACHER_STUDENT: subKey("attendances", "teacher-student"),
   },
   EVALUATIONS: {
+    ALL: ["evaluations"] as const,
+    BY_COURSE: subKey("evaluations", "by-course"),
+    DETAIL: subKey("evaluations", "detail"),
     TEACHER_STUDENT: subKey("evaluations", "teacher-student"),
   },
   NOTES: {

@@ -6,7 +6,7 @@ import { connection } from "next/server";
 import { PersonalCourseDetailScreen } from "@/components/personal/teacher/screen/PersonalCourseDetailScreen";
 import type { CourseFormValues } from "@/components/personal/teacher/section/PersonalCourseEditSheet";
 import { updatePersonalCourseAction } from "@/features/personal/services/course";
-import { personal } from "@/modules/personal/paths";
+import { courseEvaluationsPath, personal } from "@/modules/personal/paths";
 import { getCourseDetailAction, removeCourseAction } from "@/services/course";
 import { getPlanningResourcesAction } from "@/services/planning";
 import { getCourseScheduleAction } from "@/services/schedule";
@@ -84,6 +84,7 @@ export default async function ClassCourseDetailPage({ params }: ClassCourseDetai
       course={course}
       coursesHref={coursesHref}
       planningHref={planningHref}
+      evaluationsHref={courseEvaluationsPath(slug, classId, courseId)}
       schedules={schedules}
       resources={resources}
       teacherId={teacherId}

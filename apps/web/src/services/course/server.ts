@@ -2,4 +2,4 @@
 import "server-only";
 
 // Sous-ensemble volontaire (pas d'export *) : lectures autorisées aux autres modules serveur.
-export { isCourseInOrg } from "./database";
+export { isCourseInOrg, isCourseTermLocked } from "./database";

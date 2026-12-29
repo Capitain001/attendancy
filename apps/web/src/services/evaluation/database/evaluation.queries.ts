@@ -8,6 +8,7 @@ export async function getCourseEvaluations(courseId: string, orgId: string) {
   "use cache";
   cacheTag(CACHE.EVALUATION(orgId));
   cacheTag(CACHE.EVALUATION(orgId, courseId));
+  cacheTag(CACHE.STUDENT_ENROLLMENT(orgId));
   cacheLife(CACHE.EVALUATION.life);
 
   return prisma.evaluation.findMany({
@@ -28,8 +29,16 @@ export async function getCourseEvaluations(courseId: string, orgId: string) {
       grades: {
         select: {
           id: true,
+          enrollmentId: true,
           status: true,
           score: true,
+        },
+      },
+      course: {
+        select: {
+          class: {
+            select: { studentEnrollments: { where: { endedAt: null }, select: { id: true } } },
+          },
         },
       },
     },
@@ -40,6 +49,7 @@ export async function getEvaluationDetail(evaluationId: string, orgId: string) {
   "use cache";
   cacheTag(CACHE.EVALUATION(orgId));
   cacheTag(CACHE.EVALUATION(orgId, evaluationId));
+  cacheTag(CACHE.STUDENT_ENROLLMENT(orgId));
   cacheLife(CACHE.EVALUATION.life);
 
   return prisma.evaluation.findFirst({
@@ -63,6 +73,7 @@ export async function getEvaluationDetail(evaluationId: string, orgId: string) {
               studentEnrollments: {
                 select: {
                   id: true,
+                  endedAt: true,
                   student: {
                     select: {
                       id: true,

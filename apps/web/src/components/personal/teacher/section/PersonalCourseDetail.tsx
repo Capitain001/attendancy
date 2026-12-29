@@ -10,7 +10,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { GetCourseDetailDto } from '@/services/course'
 import { rippleButtonClasses } from '@/components/ui/ripple-button'
-import { ArrowLeft, ChevronDown, Settings } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ClipboardList, Settings } from 'lucide-react'
 
 type Course = NonNullable<GetCourseDetailDto>
 
@@ -25,6 +25,7 @@ type Props = {
     schedules: ReactNode
     // Lien vers la liste des cours de la classe
     coursesHref: string
+    evaluationsHref: string
     // Clic sur « Paramètres » (ouvre la sheet, état porté par l'écran)
     onSettings: () => void
 }
@@ -34,6 +35,7 @@ export function PersonalCourseDetail({
     scheduleCount,
     schedules,
     coursesHref,
+    evaluationsHref,
     onSettings,
 }: Props) {
     return (
@@ -88,7 +90,14 @@ export function PersonalCourseDetail({
                             {course.description}
                         </p>
                     )}
-                    <div>
+                    <div className="flex items-center gap-4">
+                        <Link
+                            href={evaluationsHref}
+                            className="flex items-center gap-2 rounded-xs px-2 py-2 -ml-2 text-sm text-foreground/70 transition-colors hover:bg-foreground/5 hover:text-foreground"
+                        >
+                            <ClipboardList aria-hidden="true" className="size-4" />
+                            Évaluations
+                        </Link>
                         <button
                             type="button"
                             onClick={onSettings}

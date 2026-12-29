@@ -17,6 +17,10 @@ export const personal = {
   courses: (slug: string) => `${personal.home(slug)}/courses`,
 };
 
+// Hors de `personal` : ses entrées ne prennent que le slug.
+export const courseEvaluationsPath = (slug: string, classId: string, courseId: string) =>
+  `${personal.classes(slug)}/${classId}/courses/${courseId}/evaluations`;
+
 export async function getUserSlug() {
   const user = await getUserInfo();
   return user?.organization?.slug ?? null;
