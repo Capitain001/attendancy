@@ -3,61 +3,30 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useEvaluationGrading } from "@/hooks/data/evaluation/use-evaluation-grading";
-import { useWarnBeforeUnload } from "@/hooks/utils/use-warn-before-unload";
-import { getGradeError } from "@/services/evaluation/policy";
-import {
-  buildChangedGradeEntries,
-  buildGradeSheetRows,
-  formatEvaluationDate,
-  type GradeDraft,
-} from "@/services/evaluation/utils";
+import { buildGradeSheetRows, formatEvaluationDate } from "@/services/evaluation/utils";
 import { StudentGradeRow } from "./StudentGradeRow";
+import { StudentGradeSheet } from "./StudentGradeSheet";
 
 export function EvaluationGradingScreen({ evaluationId, backHref }: { evaluationId: string; backHref: string }) {
-  const router = useRouter();
   const { evaluation, error, refetch, saveGrades, isSaving } = useEvaluationGrading(evaluationId);
-  // Seules les lignes touchées ont un brouillon
-  const [drafts, setDrafts] = useState<Record<string, GradeDraft>>({});
+  // Étudiant affiché dans le sheet. `opening` repart d'une saisie neuve à chaque ouverture,
+  // et `open` est séparé de l'identifiant pour laisser jouer l'animation de fermeture.
+  const [selection, setSelection] = useState({ id: "", opening: 0, open: false });
 
   const rows = evaluation ? buildGradeSheetRows(evaluation) : [];
-  const changes = buildChangedGradeEntries(rows, drafts);
-  const isDirty = changes.length > 0;
-  const isInvalid = changes.some((c) => getGradeError(c, evaluation?.maxScore ?? 0) !== null);
-  useWarnBeforeUnload(isDirty);
-
-  const handleSave = async () => {
-    try {
-      await saveGrades(changes);
-      setDrafts({});
-    } catch {
-      // Toast déjà affiché par le hook : la saisie est conservée
-    }
-  };
-
-  const backIcon = <ArrowLeft aria-hidden="true" className="size-4" />;
+  const selected = rows.find((row) => row.enrollmentId === selection.id);
 
   return (
     <main className="min-h-screen bg-background px-4 pt-4 pb-24 sm:px-6">
       <div className="mx-auto w-full max-w-2xl space-y-4">
         <header className="flex items-center justify-between gap-4">
-          {isDirty ? (
-            <ConfirmDialog
-              destructive
-              title="Quitter sans enregistrer ?"
-              description="Les notes saisies seront perdues."
-              confirmLabel="Quitter"
-              onConfirm={() => router.push(backHref)}
-              trigger={<button type="button" aria-label="Retour aux évaluations">{backIcon}</button>}
-            />
-          ) : (
-            <Link href={backHref} aria-label="Retour aux évaluations">{backIcon}</Link>
-          )}
+          <Link href={backHref} aria-label="Retour aux évaluations">
+            <ArrowLeft aria-hidden="true" className="size-4" />
+          </Link>
           <h1 className="min-w-0 truncate text-xl font-semibold">{evaluation?.title ?? "Notes"}</h1>
         </header>
 
@@ -79,18 +48,32 @@ export function EvaluationGradingScreen({ evaluationId, backHref }: { evaluation
                 <StudentGradeRow
                   key={row.enrollmentId}
                   row={row}
-                  draft={drafts[row.enrollmentId] ?? row.initial}
                   maxScore={evaluation.maxScore}
-                  onChange={(draft) => setDrafts((current) => ({ ...current, [row.enrollmentId]: draft }))}
+                  onSelect={() =>
+                    setSelection((current) => ({
+                      id: row.enrollmentId,
+                      opening: current.opening + 1,
+                      open: true,
+                    }))
+                  }
                 />
               ))}
             </ul>
-            <Button className="w-full" onClick={handleSave} disabled={!isDirty || isInvalid || isSaving}>
-              {isSaving ? "Enregistrement…" : `Enregistrer${isDirty ? ` (${changes.length})` : ""}`}
-            </Button>
           </>
         )}
       </div>
+
+      {evaluation && selected && (
+        <StudentGradeSheet
+          key={selection.opening}
+          row={selected}
+          evaluation={evaluation}
+          open={selection.open}
+          isSaving={isSaving}
+          onSave={saveGrades}
+          onClose={() => setSelection((current) => ({ ...current, open: false }))}
+        />
+      )}
     </main>
   );
 }
