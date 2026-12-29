@@ -6,13 +6,13 @@ import { useRouter } from 'next/navigation'
 import { Plus, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogTrigger,
-} from '@/components/ui/dialog'
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
 import { createEvaluationAction } from '@/services/evaluation/actions'
 import { EVALUATION_TYPES } from '@/services/evaluation/constants'
 import type { EvaluationType } from '@/generated/prisma/client'
@@ -77,133 +77,135 @@ export function CreateEvaluationDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-foreground/10 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-foreground/15 active:scale-[0.98]"
+          className="inline-flex items-center gap-1.5 rounded-xs border border-foreground/20 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <Plus className="size-3.5" />
+          <Plus aria-hidden="true" className="size-3.5" />
           <span>Nouvelle évaluation</span>
         </button>
-      </DialogTrigger>
+      </SheetTrigger>
 
-      <DialogContent className="max-w-md border-foreground/15 p-5 sm:rounded-2xl">
-        <DialogHeader className="gap-1 text-left">
-          <DialogTitle className="text-lg font-semibold tracking-tight">
-            Nouvelle évaluation
-          </DialogTitle>
-          <DialogDescription className="text-xs text-foreground/40">
-            {courseName} · Définissez l&apos;intitulé et le barème.
-          </DialogDescription>
-        </DialogHeader>
+      <SheetContent side="right" className="flex w-full flex-col gap-6 px-6 py-2 sm:max-w-md">
+        <div className="flex flex-col gap-12">
+          <SheetHeader className="gap-2 p-0 text-left">
+            <SheetTitle className="text-2xl font-semibold tracking-tight text-foreground">
+              Nouvelle évaluation
+            </SheetTitle>
+            <SheetDescription className="text-sm text-muted-foreground">
+              {courseName}
+            </SheetDescription>
+          </SheetHeader>
 
-        <form onSubmit={handleSubmit} className="mt-2 flex flex-col gap-4">
-          {/* Type Selector (Segmented control mobile-first) */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs text-foreground/50">Type</label>
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-              {EVALUATION_TYPES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setType(t)}
-                  className={`rounded-lg py-2 text-xs font-medium transition-all ${
-                    type === t
-                      ? 'bg-foreground text-background shadow-sm'
-                      : 'bg-foreground/5 text-foreground/60 hover:bg-foreground/10'
-                  }`}
-                >
-                  {TYPE_CONFIG[t].label}
-                </button>
-              ))}
+          <form onSubmit={handleSubmit} className="flex flex-col gap-8">
+            <div className="flex flex-col divide-y divide-border text-sm">
+              {/* Intitulé */}
+              <div className="flex flex-col gap-2 py-3">
+                <label htmlFor="eval-title" className="text-muted-foreground">
+                  Intitulé
+                </label>
+                <input
+                  id="eval-title"
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="ex. Devoir sur table N°1"
+                  required
+                  className="w-full bg-transparent text-base font-medium text-foreground placeholder:font-normal placeholder:text-foreground/30 focus:outline-none"
+                />
+              </div>
+
+              {/* Type */}
+              <div className="flex flex-col gap-2.5 py-3">
+                <span className="text-muted-foreground">Type</span>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {EVALUATION_TYPES.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setType(t)}
+                      className={`rounded-xs border px-2 py-1.5 text-xs font-medium transition-colors ${
+                        type === t
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-foreground/15 text-foreground/65 hover:border-foreground/30 hover:text-foreground'
+                      }`}
+                    >
+                      {TYPE_CONFIG[t].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Coefficient */}
+              <div className="flex items-center justify-between gap-4 py-3">
+                <label htmlFor="eval-coeff" className="text-muted-foreground">
+                  Coefficient
+                </label>
+                <input
+                  id="eval-coeff"
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  value={coefficient}
+                  onChange={(e) => setCoefficient(e.target.value)}
+                  className="w-20 bg-transparent text-right font-mono text-sm font-medium tabular-nums text-foreground focus:outline-none"
+                />
+              </div>
+
+              {/* Barème */}
+              <div className="flex items-center justify-between gap-4 py-3">
+                <label htmlFor="eval-max" className="text-muted-foreground">
+                  Barème (sur)
+                </label>
+                <input
+                  id="eval-max"
+                  type="number"
+                  step="1"
+                  min="1"
+                  value={maxScore}
+                  onChange={(e) => setMaxScore(e.target.value)}
+                  className="w-20 bg-transparent text-right font-mono text-sm font-medium tabular-nums text-foreground focus:outline-none"
+                />
+              </div>
+
+              {/* Date */}
+              <div className="flex items-center justify-between gap-4 py-3">
+                <label htmlFor="eval-date" className="text-muted-foreground">
+                  Date
+                </label>
+                <input
+                  id="eval-date"
+                  type="date"
+                  value={datedAt}
+                  onChange={(e) => setDatedAt(e.target.value)}
+                  required
+                  className="bg-transparent text-right text-sm font-medium text-foreground focus:outline-none"
+                />
+              </div>
             </div>
-          </div>
 
-          {/* Title */}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="eval-title" className="text-xs text-foreground/50">
-              Titre / Intitulé
-            </label>
-            <input
-              id="eval-title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="ex. Devoir sur table N°1"
-              required
-              className="h-10 rounded-lg border border-foreground/15 bg-background px-3 text-sm text-foreground placeholder:text-foreground/30 focus:border-foreground/30 focus:outline-none"
-            />
-          </div>
-
-          {/* Coeff & Barème */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="eval-coeff" className="text-xs text-foreground/50">
-                Coefficient
-              </label>
-              <input
-                id="eval-coeff"
-                type="number"
-                step="0.1"
-                min="0.1"
-                value={coefficient}
-                onChange={(e) => setCoefficient(e.target.value)}
-                className="h-10 rounded-lg border border-foreground/15 bg-background px-3 font-mono text-sm text-foreground focus:border-foreground/30 focus:outline-none"
-              />
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-xs px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={isPending || !title.trim()}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xs bg-foreground px-4 text-xs font-medium text-background transition-opacity disabled:opacity-50"
+              >
+                {isPending && <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />}
+                <span>Créer l&apos;évaluation</span>
+              </button>
             </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="eval-max" className="text-xs text-foreground/50">
-                Barème (sur)
-              </label>
-              <input
-                id="eval-max"
-                type="number"
-                step="1"
-                min="1"
-                value={maxScore}
-                onChange={(e) => setMaxScore(e.target.value)}
-                className="h-10 rounded-lg border border-foreground/15 bg-background px-3 font-mono text-sm text-foreground focus:border-foreground/30 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Date */}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="eval-date" className="text-xs text-foreground/50">
-              Date de l&apos;évaluation
-            </label>
-            <input
-              id="eval-date"
-              type="date"
-              value={datedAt}
-              onChange={(e) => setDatedAt(e.target.value)}
-              required
-              className="h-10 rounded-lg border border-foreground/15 bg-background px-3 text-sm text-foreground focus:border-foreground/30 focus:outline-none"
-            />
-          </div>
-
-          {/* Submit */}
-          <div className="mt-2 flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-lg px-3 py-2 text-xs font-medium text-foreground/60 transition-colors hover:text-foreground"
-            >
-              Annuler
-            </button>
-            <button
-              type="submit"
-              disabled={isPending || !title.trim()}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-foreground px-4 text-xs font-medium text-background transition-opacity disabled:opacity-50"
-            >
-              {isPending && <Loader2 className="size-3 animate-spin" />}
-              <span>Créer l&apos;évaluation</span>
-            </button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+          </form>
+        </div>
+      </SheetContent>
+    </Sheet>
   )
 }

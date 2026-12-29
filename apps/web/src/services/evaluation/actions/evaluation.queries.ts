@@ -80,8 +80,8 @@ export async function getTeacherStudentEvaluationsAction(input: GetTeacherStuden
   if (!parsed.success) return { error: parsed.issues[0]?.message ?? "Données invalides" };
 
   try {
-    // return { data: await getTeacherStudentEvaluations({ ...parsed.output, orgId, teacherId }) };
-    return { data: mockGetTeacherStudentEvaluations };
+    return { data: await getTeacherStudentEvaluations({ ...parsed.output, orgId, teacherId }) };
+    // return { data: mockGetTeacherStudentEvaluations };
   } catch (error) {
     console.error("[getTeacherStudentEvaluationsAction]", error);
     return { error: error instanceof Error ? error.message : ERRORS.SERVER };

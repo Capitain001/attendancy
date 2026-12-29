@@ -43,36 +43,56 @@ export function PersonalCourseEvaluationsScreen({ courseId, courseName, courseHr
   };
 
   return (
-    <main className="min-h-screen bg-background px-4 pt-4 pb-8 sm:px-6">
-      <div className="mx-auto w-full max-w-2xl space-y-6">
+    <main className="bg-background px-4 pt-4 pb-8 sm:px-6">
+      <div className="mx-auto w-full max-w-4xl space-y-6">
         <header className="flex items-center justify-between gap-4">
-          <Link href={courseHref} aria-label={`Retour à ${courseName}`} className="text-foreground/50">
+          <Link
+            href={courseHref}
+            aria-label={`Retour à ${courseName}`}
+            className="inline-flex min-h-9 shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
             <ArrowLeft aria-hidden="true" className="size-4" />
           </Link>
-          <h1 className="min-w-0 truncate text-xl font-semibold">Évaluations · {courseName}</h1>
+
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span className="shrink-0 text-xl font-medium tracking-tight text-foreground/50">
+              Évaluations
+            </span>
+            <span className="text-xl text-foreground/30">·</span>
+            <h1 className="truncate text-xl font-semibold text-foreground">{courseName}</h1>
+          </div>
         </header>
 
-        <Button onClick={() => openForm(null)}>
-          <Plus aria-hidden="true" /> Nouvelle évaluation
-        </Button>
-
         {error ? (
-          <div className="space-y-2 text-sm">
-            <p role="alert" className="text-destructive">{error}</p>
-            <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
+          <div className="space-y-3 rounded-xs border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm">
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+            <Button variant="outline" size="sm" className="rounded-xs" onClick={() => refetch()}>
+              Réessayer
+            </Button>
           </div>
         ) : !evaluations ? (
-          <p className="text-sm text-foreground/50">Chargement…</p>
+          <p className="border-t border-foreground/15 py-8 text-center text-sm text-foreground/50">
+            Chargement…
+          </p>
         ) : evaluations.length === 0 ? (
-          <p className="text-sm text-foreground/50">Aucune évaluation pour ce cours.</p>
+          <div className="flex flex-col items-center justify-center gap-2 rounded-xs border border-dashed border-foreground/20 px-6 py-12 text-center">
+            <p className="text-sm font-medium text-foreground/80">
+              Aucune évaluation pour ce cours
+            </p>
+            <p className="text-xs text-foreground/50">
+              Ajoutez une évaluation pour commencer à saisir les notes.
+            </p>
+          </div>
         ) : (
           EVALUATION_SECTIONS.map(({ key, title }) => {
             const items = evaluations.filter((e) => getEvaluationSection(e) === key);
             if (items.length === 0) return null;
             return (
-              <section key={key}>
-                <h2 className="text-sm font-medium text-foreground/50">{title}</h2>
-                <ul>
+              <section key={key} className="space-y-2">
+                <h2 className="text-xs font-medium text-foreground/50">{title}</h2>
+                <ul className="divide-y divide-foreground/15 border-t border-foreground/15">
                   {items.map((evaluation) => (
                     <EvaluationRow
                       key={evaluation.id}
@@ -87,6 +107,13 @@ export function PersonalCourseEvaluationsScreen({ courseId, courseName, courseHr
             );
           })
         )}
+
+        <div className="flex justify-end">
+          <Button onClick={() => openForm(null)} className="rounded-xs">
+            <Plus aria-hidden="true" className="size-4" />
+            Nouvelle évaluation
+          </Button>
+        </div>
       </div>
 
       <EvaluationFormSheet
@@ -117,36 +144,49 @@ function EvaluationRow({
   const lost = evaluation.grades.length;
 
   return (
-    <li className="flex items-center gap-1 border-b border-foreground/15 py-2.5">
-      <Link href={href} className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{evaluation.title}</p>
-        <p className="text-xs text-foreground/60">
+    <li className="group/row flex items-center gap-2 px-1 py-3 transition-colors hover:bg-foreground/[0.03] sm:px-2">
+      <Link href={href} className="min-w-0 flex-1 space-y-0.5 focus-visible:outline-none">
+        <p className="truncate text-sm font-medium text-foreground/90 group-hover/row:text-foreground">
+          {evaluation.title}
+        </p>
+        <p className="text-xs text-foreground/50">
           {EVALUATION_TYPE_LABELS[evaluation.type]} · {formatEvaluationDate(evaluation.datedAt)} ·{" "}
           {formatCoefficient(evaluation.coefficient)}
         </p>
-        <p className="text-xs text-foreground/60 tabular-nums">
-          {done} / {total} saisies{average !== null && ` · moyenne ${formatAverage(average)}`}
+        <p className="font-mono text-xs tabular-nums text-foreground/50">
+          {done}/{total} saisies{average !== null && ` · moy. ${formatAverage(average)}`}
         </p>
       </Link>
-      <Button variant="ghost" size="icon" onClick={onEdit} aria-label={`Modifier ${evaluation.title}`}>
-        <Pencil />
-      </Button>
-      <ConfirmDialog
-        destructive
-        title={`Supprimer « ${evaluation.title} » ?`}
-        description={
-          lost === 0
-            ? "Aucune note ne sera perdue."
-            : `${lost} ${lost > 1 ? "saisies seront définitivement perdues" : "saisie sera définitivement perdue"}.`
-        }
-        confirmLabel="Supprimer"
-        onConfirm={onDelete}
-        trigger={
-          <Button variant="ghost" size="icon" aria-label={`Supprimer ${evaluation.title}`}>
-            <Trash2 />
-          </Button>
-        }
-      />
+      <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={`Modifier ${evaluation.title}`}
+          className="inline-flex size-8 items-center justify-center rounded-xs text-foreground/45 transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <Pencil aria-hidden="true" className="size-3.5" />
+        </button>
+        <ConfirmDialog
+          destructive
+          title={`Supprimer « ${evaluation.title} » ?`}
+          description={
+            lost === 0
+              ? "Aucune note ne sera perdue."
+              : `${lost} ${lost > 1 ? "saisies seront définitivement perdues" : "saisie sera définitivement perdue"}.`
+          }
+          confirmLabel="Supprimer"
+          onConfirm={onDelete}
+          trigger={
+            <button
+              type="button"
+              aria-label={`Supprimer ${evaluation.title}`}
+              className="inline-flex size-8 items-center justify-center rounded-xs text-foreground/45 transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <Trash2 aria-hidden="true" className="size-3.5" />
+            </button>
+          }
+        />
+      </div>
     </li>
   );
 }
