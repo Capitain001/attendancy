@@ -6,6 +6,7 @@ import { buildError } from '@/utils/server/error'
 import * as v from 'valibot'
 import { ERRORS } from '@/config'
 import { authAccess } from '@/services/auth'
+import { assertScheduleAccess } from '../database'
 import { createSessionToken, recordStudentAttendance, validateSessionToken } from '../database/token.mutations'
 import { getCurrentStudentId } from '@/services/student'
 
@@ -17,8 +18,15 @@ const coordsSchema = v.optional(v.object({
 export async function generateTokenAction(sessionId: string) {
   const auth = await authAccess({ requiredRole: ['TEACHER', 'DIRECTION'] })
   if (!auth.data) return { error: auth.error }
+  const { orgId, user } = auth.data
+  const teacherId = user.organization?.teacherId
 
   try {
+    await assertScheduleAccess({
+      orgId,
+      session: { is: { id: sessionId } },
+      ...(teacherId && { teacherId }),
+    })
     return { data: await createSessionToken(sessionId) }
   } catch (e) {
     return buildError(e)

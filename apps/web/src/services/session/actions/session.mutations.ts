@@ -7,7 +7,7 @@ import { authAccess } from '@/services/auth'
 import { invalidateEvent } from '@/cache/server/graph'
 import { NotificationEvent, Resource } from '@/generated/prisma/browser'
 import { getAttendanceStatusMessage, sendPushNotificationById } from '@/services/notification/server'
-import { startSession, finalizeSession } from '../database'
+import { assertScheduleAccess, startSession, finalizeSession } from '../database'
 import { completeSessionSchema } from '../validation'
 import type { CompleteSessionInput } from '../validation'
 
@@ -19,9 +19,12 @@ type StartSessionInput = {
 export async function startSessionAction({ scheduleId, coords }: StartSessionInput) {
   const auth = await authAccess({ requiredRole: 'TEACHER' })
   if (!auth.data) return { error: auth.error }
-  const { orgId } = auth.data
+  const { orgId, user } = auth.data
+  const teacherId = user.organization?.teacherId
+  if (!teacherId) return { error: 'Profil enseignant introuvable.' }
 
   try {
+    await assertScheduleAccess({ id: scheduleId, orgId, teacherId })
     const data = await startSession(scheduleId, coords)
     invalidateEvent('SESSION_STARTED', orgId)
     return { data }
