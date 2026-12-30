@@ -222,7 +222,7 @@ export async function inviteStudentsAction(
         return false;
       }
       if (pendingSet.has(emailLower)) {
-        failed.push({ email: s.email, error: "Invitation déjà en attente pour cette classe" });
+        failed.push({ email: s.email, error: "invitation déjà envoyer pour cette classe" });
         return false;
       }
       return true;

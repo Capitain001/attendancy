@@ -81,7 +81,7 @@ export function useClassEnrollForm({ classId, onClose }: Params) {
       const known = availableByEmail.get(email);
       if (!isValidEmail(email)) issues.push(`${email} : email invalide`);
       else if (enrolledEmails.has(email)) issues.push(`${email} : déjà inscrit dans la classe`);
-      else if (pendingEmails.has(email)) issues.push(`${email} : invitation déjà en attente`);
+      else if (pendingEmails.has(email)) issues.push(`${email} : invitation déjà envoyer`);
       else if (known) nextIds.add(known.id); // étudiant connu de l'org : on le coche
       else nextEmails.add(email);
     }

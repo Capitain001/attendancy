@@ -3,14 +3,8 @@ import { ChevronRight } from "lucide-react";
 
 import { courseEvaluationsPath } from "@/modules/personal/paths";
 import type { GetTeacherCoursesDto } from "@/services/course-teacher";
-import { EVALUATION_TYPE_LABELS } from "@/services/evaluation/constants";
 import type { GetTeacherEvaluationsDto } from "@/services/evaluation/types";
-import {
-  EVALUATION_SECTIONS,
-  formatEvaluationDate,
-  getEvaluationSection,
-  getGradingProgress,
-} from "@/services/evaluation/utils";
+import { getEvaluationSection } from "@/services/evaluation/utils";
 
 type Props = {
   slug: string;
@@ -19,14 +13,20 @@ type Props = {
   error?: string;
 };
 
-const rowClass =
-  "flex min-h-12 items-center justify-between gap-3 border-b border-foreground/15 py-2.5";
+function countLabel(count: number) {
+  if (count === 0) return "Aucune évaluation";
+  return `${count} évaluation${count > 1 ? "s" : ""}`;
+}
 
-/** Toutes les évaluations de l'enseignant ; chaque ligne mène aux routes du cours. */
+/** Les cours de l'enseignant, groupés par classe ; chaque ligne mène aux évaluations du cours. */
 export function TeacherEvaluationsOverview({ slug, courses, evaluations, error }: Props) {
-  const coursesById = new Map(courses.map((course) => [course.id, course]));
-  const coursePath = (course: GetTeacherCoursesDto[number]) =>
-    courseEvaluationsPath(slug, course.class.id, course.id);
+  const classes = new Map<string, { name: string; courses: GetTeacherCoursesDto[number][] }>();
+  for (const course of courses) {
+    const group = classes.get(course.class.id) ?? { name: course.class.name, courses: [] };
+    group.courses.push(course);
+    classes.set(course.class.id, group);
+  }
+  const groups = [...classes].sort(([, a], [, b]) => a.name.localeCompare(b.name, "fr"));
 
   return (
     <main className="min-h-screen bg-background px-4 pt-4 pb-8 sm:px-6">
@@ -35,69 +35,41 @@ export function TeacherEvaluationsOverview({ slug, courses, evaluations, error }
 
         {error ? (
           <p role="alert" className="text-sm text-destructive">{error}</p>
+        ) : groups.length === 0 ? (
+          <p className="text-sm text-foreground/50">Aucun cours.</p>
         ) : (
-          <>
-            {evaluations.length === 0 && (
-              <p className="text-sm text-foreground/50">Aucune évaluation pour le moment.</p>
-            )}
-
-            {EVALUATION_SECTIONS.map(({ key, title }) => {
-              const items = evaluations.filter((e) => getEvaluationSection(e) === key);
-              if (items.length === 0) return null;
-              return (
-                <section key={key}>
-                  <h2 className="text-sm font-medium text-foreground/50">{title}</h2>
-                  <ul>
-                    {items.map((evaluation) => {
-                      const course = coursesById.get(evaluation.courseId);
-                      if (!course) return null;
-                      const { done, total } = getGradingProgress(evaluation);
-                      return (
-                        <li key={evaluation.id}>
-                          <Link href={`${coursePath(course)}/${evaluation.id}`} className={rowClass}>
-                            <span className="min-w-0">
-                              <span className="block truncate text-sm font-medium">{evaluation.title}</span>
-                              <span className="block truncate text-xs text-foreground/60">
-                                {course.name} · {course.class.name}
-                              </span>
-                              <span className="block text-xs text-foreground/60">
-                                {EVALUATION_TYPE_LABELS[evaluation.type]} ·{" "}
-                                {formatEvaluationDate(evaluation.datedAt)}
-                              </span>
-                            </span>
-                            <span className="shrink-0 text-xs tabular-nums text-foreground/60">
-                              {done} / {total}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              );
-            })}
-
-            {/* Point d'entrée pour créer : y compris les cours sans évaluation */}
-            <section>
-              <h2 className="text-sm font-medium text-foreground/50">Par cours</h2>
-              {courses.length === 0 ? (
-                <p className="py-2 text-sm text-foreground/50">Aucun cours.</p>
-              ) : (
-                <ul>
-                  {courses.map((course) => (
+          groups.map(([classId, group]) => (
+            <section key={classId}>
+              <h2 className="text-xs font-medium uppercase tracking-wider text-foreground/50">
+                {group.name}
+              </h2>
+              <ul className="divide-y divide-foreground/15">
+                {group.courses.map((course) => {
+                  const items = evaluations.filter((e) => e.courseId === course.id);
+                  const toGrade = items.filter((e) => getEvaluationSection(e) === "toGrade").length;
+                  return (
                     <li key={course.id}>
-                      <Link href={coursePath(course)} className={rowClass}>
-                        <span className="min-w-0 truncate text-sm">
-                          {course.name} · {course.class.name}
+                      <Link
+                        href={courseEvaluationsPath(slug, classId, course.id)}
+                        className="flex min-h-14 items-center justify-between gap-3 py-2.5"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium">{course.name}</span>
+                          <span className="block text-xs text-foreground/60">
+                            {countLabel(items.length)}
+                          </span>
                         </span>
-                        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-foreground/40" />
+                        <span className="flex shrink-0 items-center gap-2 text-xs text-foreground/60">
+                          {toGrade > 0 && `${toGrade} à noter`}
+                          <ChevronRight aria-hidden="true" className="size-4 text-foreground/40" />
+                        </span>
                       </Link>
                     </li>
-                  ))}
-                </ul>
-              )}
+                  );
+                })}
+              </ul>
             </section>
-          </>
+          ))
         )}
       </div>
     </main>

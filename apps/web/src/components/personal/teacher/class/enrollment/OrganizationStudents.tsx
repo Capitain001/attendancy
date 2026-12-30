@@ -1,9 +1,6 @@
 // src/components/personal/teacher/class/enrollment/OrganizationStudents.tsx
 "use client";
 
-import { useId, useState } from "react";
-import { ChevronDown } from "lucide-react";
-
 import { getStudentName } from "@/components/personal/teacher/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -27,7 +24,6 @@ interface OrganizationStudentsProps {
   allSelected: boolean;
   onToggle: (id: string) => void;
   onToggleAll: () => void;
-  defaultOpen?: boolean;
   className?: string;
 }
 
@@ -38,97 +34,64 @@ export function OrganizationStudents({
   allSelected,
   onToggle,
   onToggleAll,
-  defaultOpen = true,
   className,
 }: OrganizationStudentsProps) {
-  const [open, setOpen] = useState(defaultOpen);
-  const panelId = useId();
-
   return (
-    <section className={cn("mt-2 border-t border-dashed border-border/40", className)}>
-      <h2>
+    <section className={cn("space-y-2", className)}>
+      <div className="flex items-center justify-between">
+        <h2 className="text-xs font-medium text-muted-foreground">
+          Étudiants disponibles
+        </h2>
         <button
           type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => setOpen((v) => !v)}
-          className="group flex w-full flex-col items-center gap-1.5 rounded-md pt-2 pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={onToggleAll}
+          className="text-xs font-medium text-primary hover:underline"
         >
-          {/* poignée de tiroir */}
-          <span
-            aria-hidden="true"
-            className="h-1 w-8 rounded-full bg-muted-foreground/30 transition-colors group-hover:bg-muted-foreground/50"
-          />
-          <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
-            Autres étudiants
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                "size-4 transition-transform duration-300",
-                open && "rotate-180",
-              )}
-            />
-          </span>
+          {allSelected ? "Tout désélectionner" : "Tout sélectionner"}
         </button>
-      </h2>
-
-      {/* La hauteur se réduit en même temps que le contenu descend : effet tiroir */}
-      <div
-        id={panelId}
-        className={cn(
-          "grid transition-[grid-template-rows,visibility] duration-300 ease-out",
-          open ? "visible grid-rows-[1fr]" : "invisible grid-rows-[0fr]",
-        )}
-      >
-        <div className="min-h-0 overflow-hidden">
-          <div
-            className={cn(
-              "space-y-1 transition-[transform,opacity] duration-300 ease-out",
-              open ? "translate-y-0 opacity-100" : "translate-y-full opacity-0",
-            )}
-          >
-            <label className="flex items-center justify-end gap-2 px-1 py-2">
-              <span className="text-xs text-muted-foreground">Tout sélectionner</span>
-              <Checkbox
-                className="size-5"
-                checked={allSelected}
-                onCheckedChange={onToggleAll}
-              />
-            </label>
-
-            <ul>
-              {students.map((s) => {
-                const pending = isPending(s.user.email);
-                return (
-                  <li key={s.id}>
-                    <label
-                      className={cn(
-                        "flex items-center gap-3 rounded-md px-1 py-2.5",
-                        pending && "opacity-50",
-                      )}
-                    >
-                      <StudentAvatar user={s.user} className="size-8" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm">
-                          {getStudentName(s.user)}
-                        </span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {pending ? "Invité" : s.user.email}
-                        </span>
-                      </span>
-                      <Checkbox
-                        checked={isSelected(s.id)}
-                        disabled={pending}
-                        onCheckedChange={() => onToggle(s.id)}
-                      />
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
       </div>
+
+      <ul className="divide-y rounded-lg border">
+        {students.map((s) => {
+          const pending = isPending(s.user.email);
+          const selected = isSelected(s.id);
+
+          return (
+            <li key={s.id}>
+              <label
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2.5 transition-colors",
+                  pending
+                    ? "cursor-not-allowed opacity-55"
+                    : "cursor-pointer hover:bg-muted/40",
+                  selected && !pending && "bg-primary/5",
+                )}
+              >
+                <StudentAvatar user={s.user} className="size-8 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium leading-tight">
+                    {getStudentName(s.user)}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {s.user.email}
+                  </p>
+                </div>
+
+                {pending ? (
+                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    Invité
+                  </span>
+                ) : (
+                  <Checkbox
+                    checked={selected}
+                    onCheckedChange={() => onToggle(s.id)}
+                  />
+                )}
+              </label>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
