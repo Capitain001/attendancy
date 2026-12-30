@@ -4,7 +4,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Search } from "lucide-react";
+import { input } from "@attendancy/ui/styles";
 
 import { Button } from "@/components/ui/button";
 import { useEvaluationGrading } from "@/hooks/data/evaluation/use-evaluation-grading";
@@ -15,10 +16,24 @@ import {
   formatAverage,
   formatEvaluationDate,
   getGradingProgress,
+  type GradeSheetRow,
 } from "@/services/evaluation/utils";
 import { EvaluationActionsMenu } from "./EvaluationActionsMenu";
 import { StudentGradeRow } from "./StudentGradeRow";
 import { StudentGradeSheet } from "./StudentGradeSheet";
+
+const STUDENT_FILTERS = [
+  { value: "all", label: "Tous", match: () => true },
+  { value: "graded", label: "Notés", match: ({ initial }: GradeSheetRow) => !initial.isExcused && initial.score !== "" },
+  { value: "missing", label: "Sans note", match: ({ initial }: GradeSheetRow) => !initial.isExcused && initial.score === "" },
+  { value: "excused", label: "Dispensés", match: ({ initial }: GradeSheetRow) => initial.isExcused },
+] as const;
+
+type StudentFilter = (typeof STUDENT_FILTERS)[number]["value"];
+
+// Recherche insensible à la casse et aux accents.
+const normalize = (value: string) =>
+  value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 
 export function EvaluationGradingScreen({ evaluationId, backHref }: { evaluationId: string; backHref: string }) {
   const { evaluation, error, refetch, saveGrades, isSaving } = useEvaluationGrading(evaluationId);
@@ -26,12 +41,25 @@ export function EvaluationGradingScreen({ evaluationId, backHref }: { evaluation
   // et `open` est séparé de l'identifiant pour laisser jouer l'animation de fermeture.
   const [selection, setSelection] = useState({ id: "", opening: 0, open: false });
 
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<StudentFilter>("all");
+
   const router = useRouter();
 
   const progress = evaluation ? getGradingProgress(evaluation) : null;
   const average = evaluation ? computeClassAverage(evaluation.grades, evaluation.maxScore) : null;
   const rows = evaluation ? buildGradeSheetRows(evaluation) : [];
   const selected = rows.find((row) => row.enrollmentId === selection.id);
+
+  const search = normalize(query);
+  const { match } = STUDENT_FILTERS.find((option) => option.value === filter) ?? STUDENT_FILTERS[0];
+  // Note exacte : « 15 » ne doit pas remonter 1,5 ni 15,5. Un texte donne NaN, sans correspondance.
+  const searchedScore = Number(search.replace(",", "."));
+  const visibleRows = rows.filter((row) => {
+    const { score, isExcused } = row.initial;
+    const hasScore = !isExcused && score !== "" && Number(score) === searchedScore;
+    return match(row) && (normalize(row.name).includes(search) || hasScore);
+  });
 
   const isCompleted =
     progress && progress.total > 0 && progress.done === progress.total && average !== null;
@@ -114,22 +142,72 @@ export function EvaluationGradingScreen({ evaluationId, backHref }: { evaluation
                 Aucun étudiant inscrit.
               </p>
             ) : (
-              <ul className="divide-y divide-foreground/15 px-4 sm:px-6">
-                {rows.map((row) => (
-                  <StudentGradeRow
-                    key={row.enrollmentId}
-                    row={row}
-                    maxScore={evaluation.maxScore}
-                    onSelect={() =>
-                      setSelection((current) => ({
-                        id: row.enrollmentId,
-                        opening: current.opening + 1,
-                        open: true,
-                      }))
-                    }
-                  />
-                ))}
-              </ul>
+              <section aria-labelledby="students-title" className="space-y-3 px-4 pt-2 sm:px-6">
+                <h2 id="students-title" className="text-sm font-semibold text-foreground">
+                  Liste des étudiants
+                </h2>
+
+                <div className="flex gap-2">
+                  <div className="relative min-w-0 flex-1">
+                    <Search aria-hidden="true" className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="search"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Rechercher un nom ou une note…"
+                      aria-label="Rechercher par nom ou par note"
+                      className={`${input.base} w-full pl-9`}
+                    />
+                  </div>
+                  <div className="w-36 shrink-0">
+                    <select
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value as StudentFilter)}
+                      aria-label="Filtrer les étudiants"
+                      className={`${input.base} w-full`}
+                    >
+                      {STUDENT_FILTERS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <div
+                    aria-hidden="true"
+                    className="flex justify-between border-b border-foreground/15 py-2 text-xs font-medium text-foreground/50"
+                  >
+                    <span>Nom</span>
+                    <span>Note</span>
+                  </div>
+
+                  {visibleRows.length === 0 ? (
+                    <p role="status" className="py-8 text-center text-sm text-foreground/50">
+                      Aucun étudiant ne correspond.
+                    </p>
+                  ) : (
+                  <ul className="divide-y divide-foreground/15">
+                    {visibleRows.map((row) => (
+                      <StudentGradeRow
+                        key={row.enrollmentId}
+                        row={row}
+                        maxScore={evaluation.maxScore}
+                        onSelect={() =>
+                          setSelection((current) => ({
+                            id: row.enrollmentId,
+                            opening: current.opening + 1,
+                            open: true,
+                          }))
+                        }
+                      />
+                    ))}
+                  </ul>
+                  )}
+                </div>
+              </section>
             )}
           </div>
         )}
