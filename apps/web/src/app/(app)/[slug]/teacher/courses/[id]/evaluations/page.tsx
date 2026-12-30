@@ -31,7 +31,7 @@ export default async function Page({
 
   return (
     <CourseEvaluationsScreen
-      slug={slug}
+      courseHref={`/${slug}/teacher/courses/${courseId}`}
       course={course}
       evaluations={evaluations}
     />

@@ -16,7 +16,7 @@ type CourseDetailDto = NonNullable<GetCourseDetailDto>
 type EvaluationItem = NonNullable<GetCourseEvaluationsDto>[number]
 
 interface CourseEvaluationsScreenProps {
-  slug: string
+  courseHref: string
   course: CourseDetailDto
   evaluations: EvaluationItem[]
 }
@@ -60,7 +60,7 @@ function formatEvaluationDate(date: Date | string) {
 }
 
 export function CourseEvaluationsScreen({
-  slug: _slug,
+  courseHref,
   course,
   evaluations,
 }: CourseEvaluationsScreenProps) {
@@ -83,7 +83,7 @@ export function CourseEvaluationsScreen({
     <div className="flex flex-col gap-6 pb-20">
       {/* Navigation retour */}
       <Link
-        href={"./"}
+        href={courseHref}
         className="inline-flex w-fit items-center gap-1 text-xs text-foreground/40 transition-colors hover:text-foreground/70"
       >
         <ArrowLeft className="size-3" />
