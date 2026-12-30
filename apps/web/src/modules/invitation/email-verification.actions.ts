@@ -13,7 +13,7 @@ export async function verifyEmailAction(email: string) {
     const parsed = v.safeParse(emailSchema, email);
     if (!parsed.success) return { error: "Format d'email invalide" };
 
-    // Réservé aux émetteurs d'invitations : le quota est limité.
+    // Réservé aux émetteurs d'invitations.
     const user = await getUserInfo();
     if (!user) return { error: "Non autorisé" };
     const auth =

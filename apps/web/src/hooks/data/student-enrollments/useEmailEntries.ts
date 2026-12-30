@@ -9,11 +9,12 @@ export type EmailEntry = {
   email: string;
   status: "checking" | "valid" | "invalid" | "suggestion" | "unverified";
   suggestion?: string;
+  reason?: "disposable";
 };
 
 export function useEmailEntries() {
   const [entries, setEntries] = useState<EmailEntry[]>([]);
-  // Évite de consommer le quota deux fois pour la même adresse.
+  // Évite de revérifier la même adresse.
   const cache = useRef(new Map<string, EmailEntry>());
 
   // Une puce retirée entre-temps n'est pas retrouvée : sa réponse est ignorée.
@@ -32,6 +33,7 @@ export function useEmailEntries() {
         email,
         status: result === "invalid" ? "invalid" : suggestion ? "suggestion" : "valid",
         suggestion,
+        reason: res.data.reason ?? undefined,
       };
       cache.current.set(email, entry);
       resolve(entry);

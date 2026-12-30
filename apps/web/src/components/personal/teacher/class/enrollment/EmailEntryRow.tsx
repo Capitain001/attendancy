@@ -30,8 +30,9 @@ interface Props {
 }
 
 export function EmailEntryRow({ entry, onEdit, onAccept, onRemove }: Props) {
-  const { email, status, suggestion } = entry;
-  const message = MESSAGES[status];
+  const { email, status, suggestion, reason } = entry;
+  // Un domaine jetable refusé existe bel et bien : message distinct.
+  const message = reason === "disposable" ? "Adresse jetable" : MESSAGES[status];
 
   return (
     <li className="flex items-center gap-3 px-3 py-2">

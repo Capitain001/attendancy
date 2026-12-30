@@ -33,8 +33,10 @@ export const MODEL_SERVICES = {
   'evaluation': { model: 'Evaluation', path: '../services/evaluation' },
   'event': { model: 'Event', path: '../services/event' },
   'function': { model: 'Function', path: '../services/function' },
+  'grade': { model: 'Grade', path: '../services/grade' },
   'group': { model: 'Group', path: '../services/group' },
   'message': { model: 'Message', path: '../services/message' },
+  'note': { model: 'Note', path: '../services/note' },
   'notification': { model: 'Notification', path: '../services/notification' },
   'organization': { model: 'Organization', path: '../services/organization' },
   'parent': { model: 'Parent', path: '../services/parent' },
@@ -99,8 +101,10 @@ export type EntityServiceIndex = typeof import('../services/entity')
 export type EvaluationServiceIndex = typeof import('../services/evaluation')
 export type EventServiceIndex = typeof import('../services/event')
 export type FunctionServiceIndex = typeof import('../services/function')
+export type GradeServiceIndex = typeof import('../services/grade')
 export type GroupServiceIndex = typeof import('../services/group')
 export type MessageServiceIndex = typeof import('../services/message')
+export type NoteServiceIndex = typeof import('../services/note')
 export type NotificationServiceIndex = typeof import('../services/notification')
 export type OrganizationServiceIndex = typeof import('../services/organization')
 export type ParentServiceIndex = typeof import('../services/parent')
