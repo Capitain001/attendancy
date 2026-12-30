@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useClassEnrollForm } from "@/hooks/data/student-enrollments/useClassEnrollForm";
 import { cn } from "@/lib/utils";
 import { RippleButton } from "@/components/ui/ripple-button";
+import { EmailEntryRow } from "./EmailEntryRow";
 import { OrganizationStudents } from "./OrganizationStudents";
 
 interface Props {
@@ -104,26 +105,19 @@ export function ClassEnrollModal({ classId, classLabel, groups = [], onClose }: 
               </div>
             )}
 
-            {/* Chips compacts des emails ajoutés */}
-            {f.newEmails.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {f.newEmails.map((email) => (
-                  <span
-                    key={email}
-                    className="inline-flex items-center gap-1 rounded-full bg-secondary py-1 pr-1 pl-2.5 text-xs font-medium text-secondary-foreground"
-                  >
-                    <span className="max-w-[200px] truncate">{email}</span>
-                    <button
-                      type="button"
-                      aria-label={`Retirer ${email}`}
-                      onClick={() => f.removeEmail(email)}
-                      className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </span>
+            {/* Adresses ajoutées, une ligne chacune */}
+            {f.emailEntries.length > 0 && (
+              <ul>
+                {f.emailEntries.map((entry) => (
+                  <EmailEntryRow
+                    key={entry.email}
+                    entry={entry}
+                    onEdit={() => f.editEmail(entry.email)}
+                    onAccept={(suggestion) => f.acceptSuggestion(entry.email, suggestion)}
+                    onRemove={() => f.removeEmail(entry.email)}
+                  />
                 ))}
-              </div>
+              </ul>
             )}
           </div>
 
@@ -195,7 +189,7 @@ export function ClassEnrollModal({ classId, classLabel, groups = [], onClose }: 
             type="button"
             className="h-10 w-full rounded-md text-sm font-medium"
             onClick={f.submit}
-            disabled={f.isSending || f.totalCount === 0}
+            disabled={f.isSending || f.isChecking || f.totalCount === 0}
           >
             {f.isSending
               ? "Envoi en cours…"

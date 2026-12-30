@@ -13,6 +13,7 @@ import { isValidEmail } from "@/modules/invitation/validation";
 import type { InviteStudentsBulkInput } from "@/modules/invitation/student";
 import { useAvailableStudents } from "./useAvailableStudents";
 import { useClassEnrollments } from "./useClassEnrollments";
+import { useEmailEntries } from "./useEmailEntries";
 import { useUserFilter } from "./useUserFilter";
 
 type BulkStudent = InviteStudentsBulkInput["students"][number];
@@ -31,7 +32,7 @@ export function useClassEnrollForm({ classId, onClose }: Params) {
   const studentSelection = useSelection(); // ids = Student.id (liste `available`)
   const groupSelection = useSelection();   // ids = Group.id, partagés par tout le lot
 
-  const [newEmails, setNewEmails] = useState<string[]>([]);
+  const { entries: emailEntries, add: addEntries, remove: removeEmail, keepOnly } = useEmailEntries();
   const [emailInput, setEmailInput] = useState("");
   const [emailIssues, setEmailIssues] = useState<string[]>([]);
   const [failures, setFailures] = useState<{ email: string; error: string }[]>([]);
@@ -74,7 +75,7 @@ export function useClassEnrollForm({ classId, onClose }: Params) {
   // ── Ajout d'emails (collage multiple accepté) ───────────────────────────────
   const addEmails = (raw: string) => {
     const issues: string[] = [];
-    const nextEmails = new Set(newEmails);
+    const nextEmails = new Set<string>();
     const nextIds = new Set(studentSelection.ids);
 
     for (const email of parseEmails(raw)) {
@@ -82,27 +83,40 @@ export function useClassEnrollForm({ classId, onClose }: Params) {
       if (!isValidEmail(email)) issues.push(`${email} : email invalide`);
       else if (enrolledEmails.has(email)) issues.push(`${email} : déjà inscrit dans la classe`);
       else if (pendingEmails.has(email)) issues.push(`${email} : invitation déjà envoyer`);
+      else if (emailEntries.some((e) => e.email === email)) issues.push(`${email} : déjà ajouté`);
       else if (known) nextIds.add(known.id); // étudiant connu de l'org : on le coche
       else nextEmails.add(email);
     }
 
-    setNewEmails([...nextEmails]);
+    addEntries([...nextEmails]); // lance la vérification
     studentSelection.replace(nextIds);
     setEmailIssues(issues);
     setEmailInput("");
   };
 
-  const removeEmail = (email: string) => setNewEmails((prev) => prev.filter((e) => e !== email));
+  /** Renvoie l'adresse dans le champ pour la corriger. */
+  const editEmail = (email: string) => {
+    removeEmail(email);
+    setEmailInput(email);
+  };
+
+  const acceptSuggestion = (email: string, suggestion: string) => {
+    removeEmail(email);
+    addEmails(suggestion);
+  };
 
   // ── Soumission ──────────────────────────────────────────────────────────────
   const selectedStudents = useMemo(
     () => available.filter((s) => studentSelection.has(s.id)),
     [available, studentSelection],
   );
-  const totalCount = selectedStudents.length + newEmails.length;
+  // Une adresse incorrecte n'est jamais envoyée.
+  const sendableEmails = emailEntries.filter((e) => e.status !== "invalid").map((e) => e.email);
+  const isChecking = emailEntries.some((e) => e.status === "checking");
+  const totalCount = selectedStudents.length + sendableEmails.length;
 
   const submit = async () => {
-    if (totalCount === 0) return;
+    if (totalCount === 0 || isChecking) return;
 
     const students: BulkStudent[] = [
       ...selectedStudents.map((s) => ({
@@ -110,7 +124,7 @@ export function useClassEnrollForm({ classId, onClose }: Params) {
         firstName: s.user.firstName ?? undefined,
         lastName: s.user.lastName ?? undefined,
       })),
-      ...newEmails.map((email) => ({ email })),
+      ...sendableEmails.map((email) => ({ email })),
     ];
 
     try {
@@ -130,7 +144,7 @@ export function useClassEnrollForm({ classId, onClose }: Params) {
       studentSelection.replace(
         selectedStudents.filter((s) => failedEmails.has(normalizeEmail(s.user.email))).map((s) => s.id),
       );
-      setNewEmails((prev) => prev.filter((e) => failedEmails.has(e)));
+      keepOnly(failedEmails);
       setFailures(failed);
     } catch {
       // toast géré par onError du hook
@@ -140,7 +154,8 @@ export function useClassEnrollForm({ classId, onClose }: Params) {
   return {
     isLoading,
     // emails saisis
-    emailInput, setEmailInput, addEmails, newEmails, removeEmail, emailIssues,
+    emailInput, setEmailInput, addEmails, emailIssues,
+    emailEntries, isChecking, removeEmail, editEmail, acceptSuggestion,
     // liste des disponibles
     query, setQuery,
     students: filtered,
