@@ -139,7 +139,7 @@ function EvaluationRow({ evaluation, href }: { evaluation: CourseEvaluation; hre
         </span>
         <span className="shrink-0 font-mono text-xs tabular-nums text-foreground/50">
           {section === "toGrade" && `${done}/${total}`}
-          {section === "graded" && average !== null && `moy. ${formatAverage(average)}`}
+          {section === "graded" && average !== null && formatAverage(average)}
         </span>
       </Link>
     </li>
