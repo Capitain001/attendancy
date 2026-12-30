@@ -73,8 +73,8 @@ export function EvaluationGradingScreen({ evaluationId, backHref }: { evaluation
           </p>
         ) : (
           <div className="space-y-4">
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-foreground/15 px-4 py-3 text-xs sm:px-6">
-              <div className="flex flex-col gap-0.5">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-6 border-y border-foreground/15 px-4 py-5 text-xs sm:px-6">
+              <div className="flex flex-col gap-1.5">
                 <dt className="text-foreground/50">
                   {isCompleted ? "Moyenne" : "Saisies"}
                 </dt>
@@ -87,22 +87,22 @@ export function EvaluationGradingScreen({ evaluationId, backHref }: { evaluation
                 </dd>
               </div>
 
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col items-end gap-1.5">
                 <dt className="text-foreground/50">Coefficient</dt>
                 <dd className="font-mono font-medium tabular-nums text-foreground">
                   {evaluation.coefficient}
                 </dd>
               </div>
 
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-foreground/50">Type</dt>
+              <div className="flex flex-col gap-1.5">
+                <dt className="sr-only">Type</dt>
                 <dd className="font-medium text-foreground">
                   {EVALUATION_TYPE_LABELS[evaluation.type]}
                 </dd>
               </div>
 
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-foreground/50">Date</dt>
+              <div className="flex flex-col items-end gap-1.5">
+                <dt className="sr-only">Date</dt>
                 <dd className="font-medium text-foreground">
                   {formatEvaluationDate(evaluation.datedAt)}
                 </dd>
