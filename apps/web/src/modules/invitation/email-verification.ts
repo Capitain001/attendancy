@@ -6,8 +6,8 @@ import "server-only";
 import { Resolver } from "node:dns/promises";
 import { isDisposableEmailDomain } from "disposable-email-domains-js";
 
-/** Passer à true pour refuser les domaines jetables (autorisés tant qu'on est en dev). */
-const BLOCK_DISPOSABLE = false;
+/** Les domaines jetables sont refusés. */
+const BLOCK_DISPOSABLE = true;
 
 const DNS_TIMEOUT = 3000;
 const DNS_TRIES = 2;
