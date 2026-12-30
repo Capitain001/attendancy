@@ -17,7 +17,6 @@ export function NotificationEmptyState() {
 export function NotificationHistorySkeleton() {
   return (
     <div className="space-y-3 px-2 py-1">
-      <Skeleton className="mx-auto h-4 w-28" />
       {Array.from({ length: 4 }).map((_, i) => (
         <div key={i} className="flex items-center gap-3.5 px-1 py-1">
           <Skeleton className="size-9 rounded-xl" />
