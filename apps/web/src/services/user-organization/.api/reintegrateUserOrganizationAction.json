@@ -1,7 +1,7 @@
 {
   "name": "reintegrateUserOrganizationAction",
   "file": "src/services/user-organization/actions/user-organization.mutations.ts",
-  "sig": "(input: ReintegrateUserOrganizationInput) => Promise<{ error: string; data?: undefined; } | { data: { status: UserStatus; }; error?: undefined; }>",
+  "sig": "(input: ReintegrateUserOrganizationInput) => Promise<{ data?: undefined; error: string; code: ErrorCode; } | { error: string; data?: undefined; } | { data: unknown; error?: undefined; }>",
   "calls": [
     "reintegrateUserOrganization"
   ],

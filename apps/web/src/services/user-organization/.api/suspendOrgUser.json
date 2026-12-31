@@ -1,7 +1,7 @@
 {
   "name": "suspendOrgUser",
   "file": "src/services/user-organization/database/user-organization.mutations.ts",
-  "sig": "(userId: string, orgId: string) => Promise<{ status: UserStatus; }>",
+  "sig": "(userId: string, orgId: string) => Promise<unknown>",
   "composes": [],
   "rules": [],
   "why_ref": ""

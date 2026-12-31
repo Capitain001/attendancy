@@ -2,7 +2,7 @@
   "service": "user-organization",
   "path": "src/services/user-organization/",
   "claude_md": "./CLAUDE.md",
-  "derived_at": "3b4d4d0",
+  "derived_at": "fd422a77",
   "utils_dir": null,
   "fns": {
     "suspendOrgUser": {
@@ -15,13 +15,33 @@
       "layer": "db",
       "kind": "mutation"
     },
+    "reintegrateUserOrganizationRaw": {
+      "f": ".api/reintegrateUserOrganizationRaw.json",
+      "layer": "db",
+      "kind": "mutation"
+    },
     "reintegrateUserOrganization": {
       "f": ".api/reintegrateUserOrganization.json",
       "layer": "db",
       "kind": "mutation"
     },
+    "ensureUserOrganization": {
+      "f": ".api/ensureUserOrganization.json",
+      "layer": "db",
+      "kind": "mutation"
+    },
     "getUserOrganizations": {
       "f": ".api/getUserOrganizations.json",
+      "layer": "db",
+      "kind": "query"
+    },
+    "isOrgMember": {
+      "f": ".api/isOrgMember.json",
+      "layer": "db",
+      "kind": "query"
+    },
+    "getUserMembership": {
+      "f": ".api/getUserMembership.json",
       "layer": "db",
       "kind": "query"
     },
@@ -53,12 +73,18 @@
     "activateOrgUser": [
       "activateOrgUserAction"
     ],
+    "reintegrateUserOrganizationRaw": [
+      "reintegrateUserOrganization"
+    ],
     "reintegrateUserOrganization": [
       "reintegrateUserOrganizationAction"
     ],
+    "ensureUserOrganization": [],
     "getUserOrganizations": [
       "getUserOrganizationsAction"
     ],
+    "isOrgMember": [],
+    "getUserMembership": [],
     "suspendOrgUserAction": [],
     "activateOrgUserAction": [],
     "reintegrateUserOrganizationAction": [],

@@ -1,7 +1,7 @@
 {
   "name": "transferStudentEnrollmentAction",
   "file": "src/services/student-enrollment/actions/student-enrollment.mutations.ts",
-  "sig": "(input: TransferStudentEnrollmentInput) => Promise<{ error: string; data?: undefined; } | { data: { ended: any; created: any; }; error?: undefined; }>",
+  "sig": "(input: TransferStudentEnrollmentInput) => Promise<{ data?: undefined; error: string; code: ErrorCode; } | { error: string; data?: undefined; } | { data: { ended: any; created: any; }; error?: undefined; }>",
   "calls": [
     "transferStudentEnrollment"
   ],

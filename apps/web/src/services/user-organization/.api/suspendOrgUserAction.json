@@ -1,7 +1,7 @@
 {
   "name": "suspendOrgUserAction",
   "file": "src/services/user-organization/actions/user-organization.mutations.ts",
-  "sig": "(input: SuspendOrgUserInput) => Promise<{ error: string; data?: undefined; } | { data: { status: UserStatus; }; error?: undefined; }>",
+  "sig": "(input: SuspendOrgUserInput) => Promise<{ data?: undefined; error: string; code: ErrorCode; } | { error: string; data?: undefined; } | { data: unknown; error?: undefined; }>",
   "calls": [
     "suspendOrgUser"
   ],

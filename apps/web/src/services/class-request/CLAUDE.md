@@ -19,5 +19,5 @@ Domaine propriétaire de `ClassRequest` : la demande d'accès d'un utilisateur �
 ## Invariants
 - Une ligne par couple classe et utilisateur, réutilisée.
 - Les primitives avec `tx` n'invalident pas le cache : l'appelant déclenche `CLASS_REQUEST_CHANGED` après le commit.
-- Aucune action d'écriture ici : créer et décider passent par `class-join`, pour que l'inscription soit dans la même transaction.
+- Aucune action d'écriture ici : créer et décider passent par `admission`, pour que l'inscription soit dans la même transaction.
 - L'appelant de `createClassRequest` passe d'abord par `resolveClassScanOutcome` : la primitive réécrit la ligne sans contrôler son statut.

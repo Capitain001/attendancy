@@ -1,7 +1,7 @@
 {
   "name": "enrollStudentsInClassAction",
   "file": "src/services/student-enrollment/actions/student-enrollment.mutations.ts",
-  "sig": "(input: EnrollStudentsInClassInput) => Promise<{ error: string; data?: undefined; } | { data: EnrollmentMutationResult[]; error?: undefined; }>",
+  "sig": "(input: EnrollStudentsInClassInput) => Promise<{ data?: undefined; error: string; code: ErrorCode; } | { error: string; data?: undefined; } | { data: EnrollmentMutationResult[]; error?: undefined; }>",
   "calls": [
     "enrollStudentsInClass"
   ],

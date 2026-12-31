@@ -5,3 +5,5 @@ import "server-only";
 // d'inscription est exposée aux autres modules serveur (ex. acceptation d'invitation).
 export { createStudentEnrollmentRaw } from "./database";
 export { countOrgEnrollments } from "./database";
+
+export { getUserClassEnrollment } from "./database";

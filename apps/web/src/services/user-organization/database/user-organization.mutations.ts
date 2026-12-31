@@ -53,15 +53,23 @@ export async function activateOrgUser(userId: string, orgId: string) {
 //
 // Même pattern que activateOrgUser : une seule requête, garde de
 // concurrence dans le where (status attendu INACTIVE).
-export async function reintegrateUserOrganization(userId: string, orgId: string) {
-  const result = await tryConstraint(
-    prisma.userOrganization.update({
+// Primitive transactionnelle : l'appelant invalide
+// USER_ORGANIZATION_STATUS_CHANGED après le commit.
+export function reintegrateUserOrganizationRaw(
+  client: Pick<typeof prisma | Prisma.TransactionClient, "userOrganization">,
+  { userId, orgId }: { userId: string; orgId: string },
+) {
+  return tryConstraint(
+    client.userOrganization.update({
       where: { userId_orgId: { userId, orgId }, status: INACTIVE_STATUS },
       data: { status: ACTIVE_STATUS },
       select: { status: true },
     }),
   );
+}
 
+export async function reintegrateUserOrganization(userId: string, orgId: string) {
+  const result = await reintegrateUserOrganizationRaw(prisma, { userId, orgId });
   await invalidateEvent("USER_ORGANIZATION_STATUS_CHANGED", orgId, userId);
   return result;
 }

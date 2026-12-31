@@ -2,6 +2,7 @@
 import { AppError } from '@/utils/server/error'
 import { ERROR_CODES } from '@/config'
 import { cacheTag, cacheLife } from "next/cache";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CACHE } from '@/cache/server/key';
 
@@ -152,4 +153,15 @@ export async function countOrgEnrollments(enrollmentIds: string[], orgId: string
   return prisma.studentEnrollment.count({
     where: { id: { in: enrollmentIds }, student: { orgId } },
   })
+}
+
+// Inscription d'un utilisateur à une classe (active ou clôturée), sans cache.
+export function getUserClassEnrollment(
+  client: Pick<Prisma.TransactionClient, "studentEnrollment">,
+  { userId, orgId, classId }: { userId: string; orgId: string; classId: string },
+) {
+  return client.studentEnrollment.findFirst({
+    where: { classId, student: { userId, orgId } },
+    select: { studentId: true, endedAt: true },
+  });
 }

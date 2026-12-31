@@ -1,7 +1,7 @@
 {
   "name": "searchStudentsForEnrollmentAction",
   "file": "src/services/student-enrollment/actions/student-enrollment.queries.ts",
-  "sig": "(input: SearchStudentsForEnrollmentInput) => Promise<{ error: string; data?: undefined; } | { data: any; error?: undefined; }>",
+  "sig": "(input: SearchStudentsForEnrollmentInput) => Promise<{ data?: undefined; error: string; code: ErrorCode; } | { error: string; data?: undefined; } | { data: any; error?: undefined; }>",
   "calls": [
     "searchStudentsForEnrollment"
   ],

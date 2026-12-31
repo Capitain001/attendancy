@@ -17,11 +17,44 @@ export const classRequestSelect = {
 export async function getClassRequests(classId: string, orgId: string) {
   'use cache'
   cacheTag(CACHE.CLASS_REQUEST(orgId, classId))
+  cacheTag(CACHE.STUDENT_ENROLLMENT(orgId, classId)) // un retrait fait ailleurs rafraîchit la liste
   cacheLife(CACHE.CLASS_REQUEST.life)
 
   return prisma.classRequest.findMany({
-    where: { classId, orgId },
+    // En attente, ou acceptées dont l'élève est toujours inscrit.
+    where: {
+      classId,
+      orgId,
+      OR: [
+        { status: 'PENDING' },
+        {
+          status: 'ACCEPTED',
+          user: { student: { some: { orgId, studentEnrollments: { some: { classId, endedAt: null } } } } },
+        },
+      ],
+    },
     select: classRequestSelect,
     orderBy: { updatedAt: 'desc' }, // une ligne réutilisée remonte
+  })
+}
+
+// Lectures sans cache pour les décisions d'admission.
+export function getClassRequestStatus(
+  tx: Prisma.TransactionClient,
+  { classId, orgId, userId }: { classId: string; orgId: string; userId: string },
+) {
+  return tx.classRequest.findUnique({
+    where: { classId_userId: { classId, userId }, orgId },
+    select: { status: true },
+  })
+}
+
+export function getClassRequestById(
+  tx: Prisma.TransactionClient,
+  { classRequestId, orgId }: { classRequestId: string; orgId: string },
+) {
+  return tx.classRequest.findUnique({
+    where: { id: classRequestId, orgId },
+    select: { classId: true, userId: true, status: true },
   })
 }

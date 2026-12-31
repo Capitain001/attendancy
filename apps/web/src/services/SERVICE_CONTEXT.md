@@ -29,6 +29,9 @@ service dans `src/services/*`.
 | `ClassRequest`                                | `class-request`      |
 | ⚠ À ÉTENDRE PAR PROJET — une ligne par modèle |                      |
 
+`admission` est un orchestrateur sans modèle : il compose `class-access`, `class-request`,
+`user-organization` et `student-enrollment` dans une même transaction.
+
 La couche Prisma d'un modèle vit dans son domaine propriétaire — **une seule
 source de vérité, un seul cache, un seul point d'évolution**.
 

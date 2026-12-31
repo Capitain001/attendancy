@@ -10,8 +10,8 @@ import "server-only";
 
 import type { Role } from "@/generated/prisma/browser";
 import type { AppMetadataPatch } from "@/types/user";
-import type { UserStatus } from "@attendancy/user";
-import { createClient } from "@/utils/supabase/server";
+import type { AppMetadata, UserStatus } from "@attendancy/user";
+import { createAdminClient, createClient } from "@/utils/supabase/server";
 
 import { getUserInfo } from "./userInfo";
 import { updateOrganizationsProfile } from "./profile";
@@ -150,4 +150,13 @@ export async function syncUserOrganizationProfile({
     organizations: updatedOrgs,
     organization: updatedOrgs.find((org) => org.id === orgId),
   });
+}
+
+/** Lit les accès (`app_metadata`) d'un utilisateur cible, avant une fusion. */
+export async function getUserAccess(targetUserId: string) {
+  const supabase = await createAdminClient();
+  const { data, error } = await supabase.auth.admin.getUserById(targetUserId);
+  if (error) throw error;
+
+  return data.user.app_metadata as AppMetadata;
 }

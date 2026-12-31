@@ -17,7 +17,8 @@ export function createClassRequest(
   }
 
   return tryConstraint(tx.classRequest.upsert({
-    where: { classId_userId: { classId, userId }, orgId },
+    // Un refus concurrent n'est pas écrasé : la création échoue alors sur l'unicité.
+    where: { classId_userId: { classId, userId }, orgId, status: { not: 'REJECTED' } },
     create: { classId, orgId, userId, ...decision },
     update: decision,
     select: classRequestSelect,

@@ -1,12 +1,12 @@
 // src/services/class-access/policy.ts
-// Client-safe : utilisé par l'UI prof et par le futur module class-join.
+// Client-safe : utilisé par l'UI prof et par le futur module admission.
 //
 // Un seul code par classe, identique pour le QR, le lien et la saisie manuelle.
 //
 // FLOW
 //   1. Le prof ouvre l'accès     openClassAccessAction → openUntil = maintenant + 15 jours
 //                                (le code est créé à la première ouverture, puis conservé)
-//   2. Un élève scanne           class-join → getClassAccessByCode → isClassAccessOpen
+//   2. Un élève scanne           admission → getClassAccessByCode → isClassAccessOpen
 //   3. Fermeture manuelle        closeClassAccessAction → openUntil = null
 //   4. Fermeture automatique     openUntil dépassé : le bouton prof repasse sur « désactivé »
 //

@@ -27,6 +27,6 @@ Régime de suppression : **hard delete** (`delete*`).
 | `validation.ts` | Schémas Valibot |
 ## Contraintes
 - `ensureUserOrganization(client, { userId, orgId, role })` garantit l'unicité de l'adhésion par upsert et est sûre à rejouer.
-- Si l'adhésion existe, la primitive ne modifie ni le rôle ni le statut. Une adhésion `INACTIVE` se réintègre explicitement avec `reintegrateUserOrganization`.
+- Si l'adhésion existe, la primitive ne modifie ni le rôle ni le statut. Une adhésion `INACTIVE` se réintègre explicitement avec `reintegrateUserOrganization` (ou `reintegrateUserOrganizationRaw` dans une transaction : l'appelant invalide après le commit).
 - `ensureUserOrganization` ne détermine pas `isMainOrg` ou `isResponsable`; ces champs relèvent des autres flux et conservent leurs valeurs/defaults DB.
 - Les consommateurs transactionnels externes importent uniquement `ensureUserOrganization` depuis `server.ts`; pas d'import direct de `database/` et pas d'exposition au frontend.

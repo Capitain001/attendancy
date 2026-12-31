@@ -16,6 +16,7 @@ const classAccessScanSelect = {
   classId: true,
   requiresApproval: true,
   openUntil: true,
+  organization: { select: { name: true, slug: true, type: true } },
   class: {
     select: {
       name: true,
@@ -38,4 +39,12 @@ export async function getClassAccess(classId: string, orgId: string) {
 // Pas de cache : l'état doit être celui de l'instant.
 export async function getClassAccessByCode(code: string) {
   return prisma.classAccess.findUnique({ where: { code }, select: classAccessScanSelect })
+}
+
+// Même état que le scan, pour la décision du prof. Pas de cache.
+export function getClassAccessByClassId(
+  tx: Prisma.TransactionClient,
+  { classId, orgId }: { classId: string; orgId: string },
+) {
+  return tx.classAccess.findUnique({ where: { classId, orgId }, select: classAccessScanSelect })
 }
