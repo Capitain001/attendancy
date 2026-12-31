@@ -45,6 +45,20 @@ ALTER TABLE "public"."Schedule"
   ADD CONSTRAINT "check_schedule_time_order"
   CHECK ("startTime" < "endTime");
 
+-- ─── Cohérence des références ────────────────────────────────────────────────
+
+-- Salle, enseignant et cours : clés composées dans schedule.prisma. Le groupe
+-- est ici : groupId optionnel + classId obligatoire, mélange que Prisma gère
+-- mal. groupId NULL (classe entière) : clé non vérifiée (MATCH SIMPLE).
+-- Dépend de l'unicité Group(id, classId), déclarée dans academic.prisma.
+ALTER TABLE "public"."Schedule"
+  DROP CONSTRAINT IF EXISTS "schedule_group_same_class";
+ALTER TABLE "public"."Schedule"
+  ADD CONSTRAINT "schedule_group_same_class"
+  FOREIGN KEY ("groupId", "classId")
+  REFERENCES "public"."Group" ("id", "classId")
+  ON DELETE RESTRICT;
+
 -- ─── Contraintes d'exclusion ─────────────────────────────────────────────────
 
 ALTER TABLE "public"."Schedule" DROP CONSTRAINT IF EXISTS no_room_overlap;

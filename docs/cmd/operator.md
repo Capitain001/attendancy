@@ -80,3 +80,25 @@ git apply -R fin-de-cours-presences.
 
  bun --cwd apps/teacher build:android -target:aarch64
  bun --cwd apps/teacher build:android -target:armv7
+
+
+ # Appliquer le patch
+git apply schedule-org-keys.patch
+
+cd apps/web
+
+# Contrôle du lot 0 d'abord (zéro ligne attendue), puis la migration
+bunx prisma migrate dev --name schedule_org_keys
+
+# Post-migrate : uniquement le fichier modifié
+bunx prisma db execute --file prisma/post-migrate/40_schedule.sql
+
+# Prisma 7 ne régénère plus le client pendant migrate dev
+bunx prisma generate
+
+# db:post-migrate l'enchaînait : à lancer à part
+bun run db:sync-types
+
+----
+bunx prisma migrate resolve --rolled-back 20261231000000_schedule_composite_fks
+bunx prisma migrate deploy

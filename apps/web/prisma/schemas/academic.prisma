@@ -275,6 +275,8 @@ group Group?
 @@index([orgId])
 @@index([classId])
 @@index([termId])
+// Le cours d’une séance doit être de sa classe et de son organisation
+@@unique([id, classId, orgId])
 @@schema("public")
 }
 
@@ -391,6 +393,8 @@ courseId String? @unique @db.Uuid
 course   Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
 
 @@index([classId])
+// Cible de la clé SQL (40_schedule.sql)
+@@unique([id, classId])
 @@schema("public")
 }
 

@@ -48,11 +48,12 @@ model Schedule {
   during         Unsupported("tstzrange")?
   attendances    Attendance[]
   class          Class                     @relation(fields: [classId], references: [id])
-  course         Course                    @relation(fields: [courseId], references: [id])
+  // Clés composées : la référence doit appartenir à la même organisation
+  course         Course                    @relation(fields: [courseId, classId, orgId], references: [id, classId, orgId])
   group          Group?                    @relation(fields: [groupId], references: [id], onDelete: Restrict)
   organization   Organization              @relation(fields: [orgId], references: [id])
-  room           Room                      @relation(fields: [roomId], references: [id])
-  teacher        Teacher                   @relation(fields: [teacherId], references: [id])
+  room           Room                      @relation(fields: [roomId, orgId], references: [id, orgId])
+  teacher        Teacher                   @relation(fields: [teacherId, orgId], references: [id, orgId])
   weekRecurence  WeekRecurence?            @relation(fields: [weekRecurrenceId], references: [id], onDelete: SetNull)
   session        Session?
   justifications Justification[]
@@ -184,6 +185,8 @@ model Room {
 
   @@unique([name, orgId])
   @@index([orgId])
+  // Cible de la clé composée de Schedule
+  @@unique([id, orgId])
   @@schema("public")
 }
 
