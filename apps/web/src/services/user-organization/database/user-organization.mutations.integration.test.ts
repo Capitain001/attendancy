@@ -71,7 +71,7 @@ beforeAll(async () => {
   programTrackId = programTrack.id;
 
   const class_ = await db.class.create({
-    data: { name: className, programTrackId, academicYearId },
+    data: { name: className, orgId: organizationId, programTrackId, academicYearId },
     select: { id: true },
   });
   classId = class_.id;

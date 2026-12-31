@@ -31,7 +31,7 @@ async function createFixtures(): Promise<Fixture> {
   const year = await db.academicYear.create({
     data: { name: `__year_${TS}`, startDate: new Date('2029-09-01'), endDate: new Date('2030-06-30'), orgId: org.id },
   })
-  const cls  = await db.class.create({ data: { name: `__class_${TS}`, programTrackId: pt.id, academicYearId: year.id } })
+  const cls  = await db.class.create({ data: { name: `__class_${TS}`, orgId: org.id, programTrackId: pt.id, academicYearId: year.id } })
   const room = await db.room.create({ data: { name: `__room_${TS}`, orgId: org.id } })
   const user = await db.user.create({ data: { email: `__conflict_${TS}@test.local` } })
   const teacher = await db.teacher.create({ data: { userId: user.id, orgId: org.id } })

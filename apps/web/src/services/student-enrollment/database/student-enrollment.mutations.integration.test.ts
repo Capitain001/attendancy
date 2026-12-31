@@ -62,6 +62,7 @@ beforeAll(async () => {
   const class_ = await db.class.create({
     data: {
       name: `Test class ${suffix}`,
+      orgId: organizationId,
       programTrackId: programTrack.id,
       academicYearId: academicYear.id,
     },

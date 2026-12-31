@@ -24,6 +24,7 @@ export async function createClass(data: CreateClassOutput & { orgId: string }) {
       name:           data.name,
       level:          data.level ,
       programTrackId: data.programTrackId,
+      orgId:          data.orgId, // même organisation que la filière (vérifiée par la base)
       academicYearId: yearId,
     },
     select: {
@@ -99,6 +100,7 @@ export async function createPersonalClass(params: CreatePersonalClassOutput & { 
           name,
           level: 'L1',
           programTrackId: programTrack.id,
+          orgId,
           academicYearId: academicYear.id,
         },
         select: { id: true, name: true },

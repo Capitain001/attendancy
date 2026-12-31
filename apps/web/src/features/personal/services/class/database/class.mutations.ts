@@ -52,7 +52,7 @@ async function insertPersonalClass(tx: Tx, { orgId, name, type }: CreatePersonal
   })
 
   const created = await tx.class.create({
-    data: { name, type, level: 'L1', programTrackId: programTrack.id, academicYearId: academicYear.id },
+    data: { name, type, level: 'L1', orgId, programTrackId: programTrack.id, academicYearId: academicYear.id },
     select: { id: true },
   })
 

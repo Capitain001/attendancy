@@ -195,6 +195,8 @@ name               String
 createdAt          DateTime            @default(now())
 updatedAt          DateTime            @updatedAt
 deletedAt          DateTime?
+// Copie de l’orgId du parcours, garantie égale par la clé composée
+orgId              String              @db.Uuid
 programTrackId     String              @db.Uuid
 level              Level               @default(L1)
 programId          String?             @db.Uuid
@@ -204,7 +206,7 @@ type               ClassType           @default(COHORT)
 channels           Channel[]
 academicYear       AcademicYear        @relation(fields: [academicYearId], references: [id])
 program            Program?            @relation(fields: [programId], references: [id], onDelete: SetNull)
-programTrack       ProgramTrack        @relation(fields: [programTrackId], references: [id])
+programTrack       ProgramTrack        @relation(fields: [programTrackId, orgId], references: [id, orgId])
 courses            Course[]
 groups             Group[]
 schedules          Schedule[]
@@ -218,6 +220,10 @@ terms              Term[]
 @@unique([programTrackId, name, academicYearId])
 @@index([programId])
 @@index([academicYearId])
+// Lister les classes d’une organisation
+@@index([orgId])
+// Cible de la clé composée de Course
+@@unique([id, orgId])
 @@schema("public")
 }
 
@@ -268,7 +274,8 @@ credits       Float                @default(2)
 description   String?
 ueCourseId    String               @db.Uuid
 termId        String?              @db.Uuid
-class         Class                @relation(fields: [classId], references: [id], onDelete: Cascade)
+// Clé composée : la classe est de l’organisation du cours
+class         Class                @relation(fields: [classId, orgId], references: [id, orgId], onDelete: Cascade)
 organization  Organization         @relation(fields: [orgId], references: [id])
 term          Term?                @relation(fields: [termId], references: [id], onDelete: SetNull)
 // Clé composée : même organisation
