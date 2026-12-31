@@ -39,6 +39,8 @@ userOrganizations UserOrganization[]
 
 @@unique([name, orgId])
 @@index([orgId])
+// Cible d’une clé composée : même organisation
+@@unique([id, orgId])
 @@schema("public")
 }
 
@@ -52,11 +54,14 @@ orgId        String       @db.Uuid
 departmentId String       @db.Uuid
 classes      Class[]
 programs     Program[]
-department   Department   @relation(fields: [departmentId], references: [id])
+// Clé composée : même organisation
+department   Department   @relation(fields: [departmentId, orgId], references: [id, orgId])
 organization Organization @relation(fields: [orgId], references: [id])
 
 @@unique([name, departmentId])
 @@index([orgId])
+// Cible d’une clé composée : même organisation
+@@unique([id, orgId])
 @@schema("public")
 }
 
@@ -79,7 +84,8 @@ isLocked       Boolean      @default(false)
 programTrackId String       @db.Uuid
 classes        Class[]
 organization   Organization @relation(fields: [orgId], references: [id])
-programTrack   ProgramTrack @relation(fields: [programTrackId], references: [id])
+// Clé composée : même organisation
+programTrack   ProgramTrack @relation(fields: [programTrackId, orgId], references: [id, orgId])
 programUEs     ProgramUE[]
 
 @@unique([name, programTrackId])
@@ -143,6 +149,8 @@ ueCourses    UECourse[]
 @@unique([name, departmentId])
 @@index([orgId])
 @@index([departmentId])
+// Cible d’une clé composée : même organisation
+@@unique([id, orgId])
 @@schema("public")
 }
 
@@ -166,12 +174,15 @@ code         String?
 order        Int?
 courses      Course[]
 organization Organization @relation(fields: [orgId], references: [id])
-ue           UE           @relation(fields: [ueId], references: [id], onDelete: Restrict)
+// Clé composée : même organisation
+ue           UE           @relation(fields: [ueId, orgId], references: [id, orgId], onDelete: Restrict)
 
 @@unique([name, ueId])
 // Sert aussi les lookups par ueId (préfixe) — pas d'index simple redondant.
 @@unique([ueId, order])
 @@index([orgId])
+// Cible d’une clé composée : même organisation
+@@unique([id, orgId])
 @@schema("public")
 }
 
@@ -259,7 +270,8 @@ termId        String?              @db.Uuid
 class         Class                @relation(fields: [classId], references: [id], onDelete: Cascade)
 organization  Organization         @relation(fields: [orgId], references: [id])
 term          Term?                @relation(fields: [termId], references: [id], onDelete: SetNull)
-ueCourse      UECourse             @relation(fields: [ueCourseId], references: [id])
+// Clé composée : même organisation
+ueCourse      UECourse             @relation(fields: [ueCourseId, orgId], references: [id, orgId])
 teachers      CourseTeacher[]
 evaluations   Evaluation[]
 schedules     Schedule[]

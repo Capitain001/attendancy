@@ -51,6 +51,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS "uecourse_active_order_unique_idx"
   ON "public"."UECourse" ("ueId", "order")
   WHERE "deletedAt" IS NULL;
 
+-- ─── Cohérence des références ────────────────────────────────────────────────
+
+-- MODEL: UE
+-- La table garde sa clé Prisma simple (SetNull) ; celle-ci impose en plus la
+-- même organisation. departmentId NULL : non vérifiée (MATCH SIMPLE).
+-- Sans ON DELETE : NO ACTION est contrôlé après le SetNull, RESTRICT le bloquerait.
+ALTER TABLE "public"."UE"
+  DROP CONSTRAINT IF EXISTS "ue_department_same_org";
+ALTER TABLE "public"."UE"
+  ADD CONSTRAINT "ue_department_same_org"
+  FOREIGN KEY ("departmentId", "orgId")
+  REFERENCES "public"."Department" ("id", "orgId");
+
 -- ─── Fonctions ───────────────────────────────────────────────────────────────
 
 -- MODEL: StudentGroup
