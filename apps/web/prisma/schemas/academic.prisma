@@ -24,6 +24,8 @@ optionalUEs  OptionalUE[]
 @@unique([name, orgId])
 @@index([orgId, isCurrent])
 @@index([orgId, isActive])
+// Cible de la clé composée de Class
+@@unique([id, orgId])
 @@schema("public")
 }
 
@@ -204,7 +206,8 @@ academicYearId     String              @db.Uuid
 isActive           Boolean             @default(true)
 type               ClassType           @default(COHORT)
 channels           Channel[]
-academicYear       AcademicYear        @relation(fields: [academicYearId], references: [id])
+// Clé composée : l’année est de l’organisation de la classe
+academicYear       AcademicYear        @relation(fields: [academicYearId, orgId], references: [id, orgId])
 program            Program?            @relation(fields: [programId], references: [id], onDelete: SetNull)
 programTrack       ProgramTrack        @relation(fields: [programTrackId, orgId], references: [id, orgId])
 courses            Course[]
