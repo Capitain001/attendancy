@@ -30,10 +30,14 @@ export async function updateDepartment(departmentId: string, orgId: string, data
 }
 
 export async function deleteDepartment(departmentId: string, orgId: string) {
+  // Transaction : détacher puis supprimer, tout ou rien
   await tryConstraint(
-    prisma.department.delete({
-      where: { id: departmentId, orgId },
-    })
+    prisma.$transaction([
+      // Seul departmentId est vidé : orgId reste
+      prisma.teacher.updateMany({ where: { departmentId, orgId }, data: { departmentId: null } }),
+      prisma.uE.updateMany({ where: { departmentId, orgId }, data: { departmentId: null } }),
+      prisma.department.delete({ where: { id: departmentId, orgId } }),
+    ])
   )
 
   await invalidateEvent('DEPARTMENT_DELETED', orgId)

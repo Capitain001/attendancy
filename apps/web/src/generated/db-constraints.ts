@@ -210,7 +210,8 @@ export const DATABASE_CONSTRAINTS = {
     "WEEKLY_SLOT_ROOM_ID_FKEY": "WeeklySlot_roomId_fkey",
     "WEEKLY_SLOT_TEACHER_ID_FKEY": "WeeklySlot_teacherId_fkey",
     "WEEKLY_SLOT_TEMPLATE_ID_FKEY": "WeeklySlot_templateId_fkey",
-    "WEEKLY_TEMPLATE_ORG_ID_FKEY": "WeeklyTemplate_orgId_fkey"
+    "WEEKLY_TEMPLATE_ORG_ID_FKEY": "WeeklyTemplate_orgId_fkey",
+    "SCHEDULE_GROUP_SAME_CLASS": "schedule_group_same_class"
   }
 } as const;
 

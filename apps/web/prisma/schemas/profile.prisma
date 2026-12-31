@@ -33,7 +33,8 @@ model Teacher {
   courses      CourseTeacher[]
   schedules    Schedule[]
   unavailabilities TeacherUnavailability[]
-  department   Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  // Même organisation ; deleteDepartment détache avant de supprimer
+  department   Department?     @relation(fields: [departmentId, orgId], references: [id, orgId], onDelete: Restrict)
   user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   
   courseHours TeacherCourseHours[]

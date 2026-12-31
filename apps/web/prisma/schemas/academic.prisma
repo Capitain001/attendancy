@@ -139,7 +139,8 @@ isOptional   Boolean   @default(false) // consever pr ne pas casser l'existant s
 type         UEType       @default(FONDAMENTALE)
 optionalUEs  OptionalUE[]
 programUEs   ProgramUE[]
-department   Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+// Même organisation ; deleteDepartment détache avant de supprimer
+department   Department?  @relation(fields: [departmentId, orgId], references: [id, orgId], onDelete: Restrict)
 organization Organization @relation(fields: [orgId], references: [id])
 ueCourses    UECourse[]
 
@@ -405,7 +406,7 @@ courseId String? @unique @db.Uuid
 course   Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
 
 @@index([classId])
-// Cible de la clé SQL (40_schedule.sql)
+// Cible de la clé composée de Schedule
 @@unique([id, classId])
 @@schema("public")
 }

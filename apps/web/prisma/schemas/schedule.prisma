@@ -50,7 +50,8 @@ model Schedule {
   class          Class                     @relation(fields: [classId], references: [id])
   // Clés composées : la référence doit appartenir à la même organisation
   course         Course                    @relation(fields: [courseId, classId, orgId], references: [id, classId, orgId])
-  group          Group?                    @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  // Clé composée : le groupe est de la classe de la séance (NULL = classe entière)
+  group          Group?                    @relation(fields: [groupId, classId], references: [id, classId], onDelete: Restrict)
   organization   Organization              @relation(fields: [orgId], references: [id])
   room           Room                      @relation(fields: [roomId, orgId], references: [id, orgId])
   teacher        Teacher                   @relation(fields: [teacherId, orgId], references: [id, orgId])

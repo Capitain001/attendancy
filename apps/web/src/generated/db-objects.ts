@@ -41,10 +41,7 @@ export const DATABASE_OBJECTS = {
     "NOTE_LINK_CHECK": "note_link_check",
     "NOTIFICATION_RESOURCE_ID_NEEDS_TYPE": "notification_resource_id_needs_type",
     "PERMISSION_RESOURCE_ID_REQUIRES_RESOURCE": "permission_resource_id_requires_resource",
-    "SCHEDULE_GROUP_SAME_CLASS": "schedule_group_same_class",
-    "SHARE_TARGET_ID_NEEDS_RESOURCE_TYPE": "share_target_id_needs_resource_type",
-    "TEACHER_DEPARTMENT_SAME_ORG": "teacher_department_same_org",
-    "UE_DEPARTMENT_SAME_ORG": "ue_department_same_org"
+    "SHARE_TARGET_ID_NEEDS_RESOURCE_TYPE": "share_target_id_needs_resource_type"
   },
   "FUNCTIONS": {
     "CHAT_GET_CLASS_CHANNEL_ID": "chat_get_class_channel_id",
