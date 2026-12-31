@@ -189,9 +189,9 @@ const UNIQUE_CONSTRAINT_ERROR = {
   [SCHEMA.UNIQUES.UE_ID_ORG_ID_KEY]: 'Cette UE existe déjà dans cette organisation',
 
   // ── Accès classe par code (QR / lien) ───────────────────────────────────────
-  [SCHEMA.UNIQUES.CLASS_CODE_CLASS_ID_KEY]: "Un code d'accès existe déjà pour cette classe",
-  [SCHEMA.UNIQUES.CLASS_CODE_CLASS_ID_ORG_ID_KEY]: "Un code d'accès existe déjà pour cette classe dans cette organisation",
-  [SCHEMA.UNIQUES.CLASS_CODE_CODE_KEY]: "Ce code d'accès est déjà utilisé",
+  [SCHEMA.UNIQUES.CLASS_ACCESS_CLASS_ID_KEY]: "Un accès existe déjà pour cette classe",
+  [SCHEMA.UNIQUES.CLASS_ACCESS_CLASS_ID_ORG_ID_KEY]: "Un accès existe déjà pour cette classe dans cette organisation",
+  [SCHEMA.UNIQUES.CLASS_ACCESS_CODE_KEY]: "Ce code d'accès est déjà utilisé",
   [SCHEMA.UNIQUES.CLASS_REQUEST_CLASS_ID_USER_ID_KEY]: "Une demande d'accès existe déjà pour cet utilisateur dans cette classe",
 } as const satisfies Record<UniqueConstraintName, string>
 

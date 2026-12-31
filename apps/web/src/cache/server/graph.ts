@@ -69,7 +69,7 @@ import { GRADE_GRAPH } from "@/services/grade/cache";
 import { MESSAGE_GRAPH } from "@/services/message/cache";
 import { CHANNEL_MEMBER_GRAPH } from "@/services/channel-member/cache";
 import { CHANNEL_GRAPH } from "@/services/channel/cache";
-import { CLASS_CODE_GRAPH } from "@/services/class-code/cache";
+import { CLASS_ACCESS_GRAPH } from "@/services/class-access/cache";
 import { CLASS_REQUEST_GRAPH } from "@/services/class-request/cache";
 // ⚠ À ÉTENDRE PAR PROJET — un import par service à données cachées :
 
@@ -119,7 +119,7 @@ export const CACHE_GRAPH = {
   ...MESSAGE_GRAPH,
   ...CHANNEL_MEMBER_GRAPH,
   ...CHANNEL_GRAPH,
-  ...CLASS_CODE_GRAPH,
+  ...CLASS_ACCESS_GRAPH,
   ...CLASS_REQUEST_GRAPH,
 // ⚠ À ÉTENDRE PAR PROJET — spreader chaque <SERVICE>_GRAPH importé :
 } as const;

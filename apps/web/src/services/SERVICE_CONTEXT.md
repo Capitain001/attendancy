@@ -25,7 +25,7 @@ service dans `src/services/*`.
 | `UserDevice` & `UserSession`                  | `device`             |
 | `Evaluation`                                  | `evaluation`         |
 | `Grade`                                       | `grade`             |
-| `ClassCode`                                   | `class-code`         |
+| `ClassAccess`                                   | `class-access`         |
 | `ClassRequest`                                | `class-request`      |
 | ⚠ À ÉTENDRE PAR PROJET — une ligne par modèle |                      |
 

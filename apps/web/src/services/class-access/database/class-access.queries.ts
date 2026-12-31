@@ -1,17 +1,17 @@
-// src/services/class-code/database/class-code.queries.ts
+// src/services/class-access/database/class-access.queries.ts
 import { cacheLife, cacheTag } from 'next/cache'
 import { CACHE } from '@/cache/server/key'
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
 
-export const classCodeSelect = {
+export const classAccessSelect = {
   classId: true,
   code: true,
   requiresApproval: true,
   openUntil: true,
-} as const satisfies Prisma.ClassCodeSelect
+} as const satisfies Prisma.ClassAccessSelect
 
-const classCodeScanSelect = {
+const classAccessScanSelect = {
   orgId: true,
   classId: true,
   requiresApproval: true,
@@ -24,18 +24,18 @@ const classCodeScanSelect = {
       academicYear: { select: { isActive: true } },
     },
   },
-} as const satisfies Prisma.ClassCodeSelect
+} as const satisfies Prisma.ClassAccessSelect
 
-export async function getClassCode(classId: string, orgId: string) {
+export async function getClassAccess(classId: string, orgId: string) {
   'use cache'
-  cacheTag(CACHE.CLASS_CODE(orgId, classId))
-  cacheLife(CACHE.CLASS_CODE.life)
+  cacheTag(CACHE.CLASS_ACCESS(orgId, classId))
+  cacheLife(CACHE.CLASS_ACCESS.life)
 
-  return prisma.classCode.findUnique({ where: { classId, orgId }, select: classCodeSelect })
+  return prisma.classAccess.findUnique({ where: { classId, orgId }, select: classAccessSelect })
 }
 
 // Point d'entrée du scan : l'org est inconnue à ce stade, c'est le code qui la donne.
 // Pas de cache : l'état doit être celui de l'instant.
-export async function getClassCodeByCode(code: string) {
-  return prisma.classCode.findUnique({ where: { code }, select: classCodeScanSelect })
+export async function getClassAccessByCode(code: string) {
+  return prisma.classAccess.findUnique({ where: { code }, select: classAccessScanSelect })
 }

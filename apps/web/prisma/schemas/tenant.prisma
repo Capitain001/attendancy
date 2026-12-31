@@ -128,7 +128,7 @@ model Organization {
   // feeWaivers              FeeWaiver[]
   notes                   Note[]
   notifications           Notification[]
-  classCodes              ClassCode[]
+  classAccesses           ClassAccess[]
   classRequests           ClassRequest[]
 
   // Un nom peut être réutilisé par les espaces personnels, mais pas par les institutions.

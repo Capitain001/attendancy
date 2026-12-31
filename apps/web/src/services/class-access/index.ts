@@ -1,4 +1,4 @@
-// src/services/class-code/index.ts
+// src/services/class-access/index.ts
 export * from './actions'
 export * from './types'
 export * from './validation'
