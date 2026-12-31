@@ -25,6 +25,8 @@ service dans `src/services/*`.
 | `UserDevice` & `UserSession`                  | `device`             |
 | `Evaluation`                                  | `evaluation`         |
 | `Grade`                                       | `grade`             |
+| `ClassCode`                                   | `class-code`         |
+| `ClassRequest`                                | `class-request`      |
 | ⚠ À ÉTENDRE PAR PROJET — une ligne par modèle |                      |
 
 La couche Prisma d'un modèle vit dans son domaine propriétaire — **une seule

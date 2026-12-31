@@ -61,6 +61,8 @@ export const CACHE = {
   EVALUATION: key("evaluation"),
   MESSAGE: key("message"),
   CHANNEL: key("channel"),
+  CLASS_CODE: key("class-code"),
+  CLASS_REQUEST: key("class-request"),
 // ⚠ À ÉTENDRE PAR PROJET — une entrée par entité cachée :
   // ENTITY: key("entity"),
   // RESOURCE: key("resource", CACHE_LIFE.SHORT),
