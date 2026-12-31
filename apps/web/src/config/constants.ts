@@ -175,6 +175,16 @@ const UNIQUE_CONSTRAINT_ERROR = {
   [SCHEMA.UNIQUES.EVENT_PARTICIPANT_EVENT_ID_USER_ID_KEY]: 'Cet utilisateur participe déjà à cet événement',
   [SCHEMA.UNIQUES.REALTIME_ITEM_ITEM_ID_CHANNEL_ID_KEY]: 'Cet élément est déjà présent dans ce canal',
   [SCHEMA.UNIQUES.NOTIFICATION_DEDUPE_KEY_KEY]: 'Cette notification a déjà été enregistrée',
+
+  // ── Clés techniques composées (cibles de FK multi-tenant) ───────────────────
+  [SCHEMA.UNIQUES.COURSE_ID_CLASS_ID_ORG_ID_KEY]: 'Ce cours existe déjà dans cette classe et cette organisation',
+  [SCHEMA.UNIQUES.DEPARTMENT_ID_ORG_ID_KEY]: 'Ce département existe déjà dans cette organisation',
+  [SCHEMA.UNIQUES.GROUP_ID_CLASS_ID_KEY]: 'Ce groupe existe déjà dans cette classe',
+  [SCHEMA.UNIQUES.PROGRAM_TRACK_ID_ORG_ID_KEY]: 'Cette filière existe déjà dans cette organisation',
+  [SCHEMA.UNIQUES.ROOM_ID_ORG_ID_KEY]: 'Cette salle existe déjà dans cette organisation',
+  [SCHEMA.UNIQUES.TEACHER_ID_ORG_ID_KEY]: 'Cet enseignant existe déjà dans cette organisation',
+  [SCHEMA.UNIQUES.UECOURSE_ID_ORG_ID_KEY]: 'Cette matière existe déjà dans cette organisation',
+  [SCHEMA.UNIQUES.UE_ID_ORG_ID_KEY]: 'Cette UE existe déjà dans cette organisation',
 } as const satisfies Record<UniqueConstraintName, string>
 
 const FK_CONSTRAINT_ERROR = {
