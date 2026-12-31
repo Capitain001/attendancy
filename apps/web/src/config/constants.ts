@@ -177,6 +177,8 @@ const UNIQUE_CONSTRAINT_ERROR = {
   [SCHEMA.UNIQUES.NOTIFICATION_DEDUPE_KEY_KEY]: 'Cette notification a déjà été enregistrée',
 
   // ── Clés techniques composées (cibles de FK multi-tenant) ───────────────────
+  [SCHEMA.UNIQUES.ACADEMIC_YEAR_ID_ORG_ID_KEY]: 'Cette année académique existe déjà dans cette organisation',
+  [SCHEMA.UNIQUES.CLASS_ID_ORG_ID_KEY]: 'Cette classe existe déjà dans cette organisation',
   [SCHEMA.UNIQUES.COURSE_ID_CLASS_ID_ORG_ID_KEY]: 'Ce cours existe déjà dans cette classe et cette organisation',
   [SCHEMA.UNIQUES.DEPARTMENT_ID_ORG_ID_KEY]: 'Ce département existe déjà dans cette organisation',
   [SCHEMA.UNIQUES.GROUP_ID_CLASS_ID_KEY]: 'Ce groupe existe déjà dans cette classe',
@@ -185,6 +187,12 @@ const UNIQUE_CONSTRAINT_ERROR = {
   [SCHEMA.UNIQUES.TEACHER_ID_ORG_ID_KEY]: 'Cet enseignant existe déjà dans cette organisation',
   [SCHEMA.UNIQUES.UECOURSE_ID_ORG_ID_KEY]: 'Cette matière existe déjà dans cette organisation',
   [SCHEMA.UNIQUES.UE_ID_ORG_ID_KEY]: 'Cette UE existe déjà dans cette organisation',
+
+  // ── Accès classe par code (QR / lien) ───────────────────────────────────────
+  [SCHEMA.UNIQUES.CLASS_CODE_CLASS_ID_KEY]: "Un code d'accès existe déjà pour cette classe",
+  [SCHEMA.UNIQUES.CLASS_CODE_CLASS_ID_ORG_ID_KEY]: "Un code d'accès existe déjà pour cette classe dans cette organisation",
+  [SCHEMA.UNIQUES.CLASS_CODE_CODE_KEY]: "Ce code d'accès est déjà utilisé",
+  [SCHEMA.UNIQUES.CLASS_REQUEST_CLASS_ID_USER_ID_KEY]: "Une demande d'accès existe déjà pour cet utilisateur dans cette classe",
 } as const satisfies Record<UniqueConstraintName, string>
 
 const FK_CONSTRAINT_ERROR = {

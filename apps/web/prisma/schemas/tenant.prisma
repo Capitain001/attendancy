@@ -67,6 +67,8 @@ model User {
   devices                UserDevice[]
   notificationPreference NotificationPreference?
   sessions               UserSession[]
+  classRequests          ClassRequest[] @relation("ClassRequester")
+  classDecisions         ClassRequest[] @relation("ClassDecider")
   // payments               Payment[]
   // feeWaivers             FeeWaiver[]
 
@@ -126,6 +128,8 @@ model Organization {
   // feeWaivers              FeeWaiver[]
   notes                   Note[]
   notifications           Notification[]
+  classCodes              ClassCode[]
+  classRequests           ClassRequest[]
 
   // Un nom peut être réutilisé par les espaces personnels, mais pas par les institutions.
   @@unique([name], where: { type: "INSTITUTION" }, map: "organization_institution_name_unique")

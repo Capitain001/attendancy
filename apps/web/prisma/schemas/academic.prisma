@@ -215,6 +215,8 @@ groups             Group[]
 schedules          Schedule[]
 studentEnrollments StudentEnrollment[]
 terms              Term[]
+code               ClassCode?
+requests           ClassRequest[]
 // feeStructure       FeeStructure?       @relation(fields: [feeStructureId], references: [id])
 // feeStructureId     String?             @db.Uuid
 
@@ -466,4 +468,59 @@ COHORT // Cohorte institutionnelle (ex: Terminale S1)
 THEMATIC // Groupe thématique / Matière (ex: Masterclass React)
 
 @@schema("public")
+}
+
+// ─── Code de classe (QR ou lien) et demandes ───────────────────────────────
+
+/// Accès d'une classe : un seul par classe.
+model ClassCode {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId            String    @db.Uuid
+  classId          String    @unique @db.Uuid
+  code             String    @unique
+  requiresApproval Boolean   @default(false)
+  /// null = fermé. Écrit par le système uniquement.
+  openUntil        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // Clé composée : le lien est de l'organisation de la classe
+  class        Class        @relation(fields: [classId, orgId], references: [id, orgId], onDelete: Cascade)
+  organization Organization @relation(fields: [orgId], references: [id])
+
+  @@unique([classId, orgId]) // exigé par Prisma pour le 1-1 composé
+  @@index([orgId])
+  @@schema("public")
+}
+
+model ClassRequest {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId       String            @db.Uuid
+  classId     String            @db.Uuid
+  userId      String            @db.Uuid
+  status      ClassRequestStatus @default(PENDING)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  /// null ⇔ status = PENDING (CHECK en post-migrate)
+  decidedAt   DateTime?
+  /// null si entrée automatique
+  decidedById String?           @db.Uuid
+
+  class        Class        @relation(fields: [classId, orgId], references: [id, orgId], onDelete: Cascade)
+  organization Organization @relation(fields: [orgId], references: [id])
+  user         User         @relation("ClassRequester", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy    User?        @relation("ClassDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@unique([classId, userId])
+  @@index([userId])
+  @@index([orgId])
+  @@schema("public")
+}
+
+enum ClassRequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+
+  @@schema("public")
 }

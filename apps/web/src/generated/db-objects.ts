@@ -32,6 +32,7 @@ export const DATABASE_OBJECTS = {
     "UECOURSE_ACTIVE_ORDER_UNIQUE_IDX": "uecourse_active_order_unique_idx"
   },
   "CONSTRAINTS": {
+    "CLASS_REQUEST_DECIDED_AT_CHECK": "ClassRequest_decidedAt_check",
     "CHECK_SCHEDULE_TIME_ORDER": "check_schedule_time_order",
     "INVITATION_RESOLVED_CONSISTENCY": "invitation_resolved_consistency",
     "NO_CLASS_OVERLAP_GLOBAL": "no_class_overlap_global",

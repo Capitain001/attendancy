@@ -231,3 +231,10 @@ BEFORE UPDATE OF "deletedAt" ON "public"."UECourse"
 FOR EACH ROW
 WHEN (OLD."deletedAt" IS NOT NULL AND NEW."deletedAt" IS NULL)
 EXECUTE FUNCTION "public"."fn_uecourse_restore_order"();
+
+-- ClassRequest : decidedAt est vide si et seulement si la demande est en attente
+ALTER TABLE "public"."ClassRequest"
+  DROP CONSTRAINT IF EXISTS "ClassRequest_decidedAt_check";
+ALTER TABLE "public"."ClassRequest"
+  ADD CONSTRAINT "ClassRequest_decidedAt_check"
+  CHECK (("status" = 'PENDING') = ("decidedAt" IS NULL));
