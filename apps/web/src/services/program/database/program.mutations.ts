@@ -15,46 +15,52 @@ export async function createProgram({
   data: CreateProgramOutput
   orgId: string
 }) {
+  // Transaction : si la classe est refusée, rien n'est enregistré
   const program = await tryConstraint(
-    prisma.program.create({
-      data: {
-        name: data.name,
-        description: data.description,
-        programTrackId: data.programTrackId,
-        orgId,
-      },
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        programTrackId: true,
-        classes: {
-          select: {
-            id: true,
-            name: true,
-            programTrack: { select: { id: true, name: true } },
-            academicYear: { select: { id: true, name: true } },
+    prisma.$transaction(async (tx) => {
+      const program = await tx.program.create({
+        data: {
+          name: data.name,
+          description: data.description,
+          programTrackId: data.programTrackId,
+          orgId,
+        },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          programTrackId: true,
+          classes: {
+            select: {
+              id: true,
+              name: true,
+              programTrack: { select: { id: true, name: true } },
+              academicYear: { select: { id: true, name: true } },
+            },
+          },
+          programTrack: {
+            select: {
+              id: true,
+              name: true,
+              department: { select: { id: true, name: true } },
+            },
           },
         },
-        programTrack: {
-          select: {
-            id: true,
-            name: true,
-            department: { select: { id: true, name: true } },
-          },
-        },
-      },
+      })
+
+      if (data.classId) {
+        // La classe doit appartenir à mon organisation (via son parcours)
+        await tx.class.update({
+          where: { id: data.classId, programTrack: { orgId } },
+          data: { programId: program.id },
+        })
+      }
+      return program
     })
   )
 
-  if (data.classId) {
-    await prisma.class.update({
-      where: { id: data.classId },
-      data: { programId: program.id },
-    })
-    await invalidateEvent("CLASS_UPDATED", orgId, data.classId)
-  }
-
+  // Invalidations après le commit
+  if (data.classId) await invalidateEvent("CLASS_UPDATED", orgId, data.classId)
   await invalidateEvent("PROGRAM_CREATED", orgId)
   return program
 }
@@ -65,42 +71,49 @@ export async function updateProgram(
 ) {
   const { classId, ...programData } = data
 
+  // Transaction : si la classe est refusée, rien n'est enregistré
   const program = await tryConstraint(
-    prisma.program.update({
-      where: { id: programId },
-      data: programData,
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        programTrackId: true,
-        classes: {
-          select: {
-            id: true,
-            name: true,
-            programTrack: { select: { id: true, name: true } },
-            academicYear: { select: { id: true, name: true } },
+    prisma.$transaction(async (tx) => {
+      const program = await tx.program.update({
+        // orgId : impossible de modifier le programme d’une autre organisation
+        where: { id: programId, orgId },
+        data: programData,
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          programTrackId: true,
+          classes: {
+            select: {
+              id: true,
+              name: true,
+              programTrack: { select: { id: true, name: true } },
+              academicYear: { select: { id: true, name: true } },
+            },
+          },
+          programTrack: {
+            select: {
+              id: true,
+              name: true,
+              department: { select: { id: true, name: true } },
+            },
           },
         },
-        programTrack: {
-          select: {
-            id: true,
-            name: true,
-            department: { select: { id: true, name: true } },
-          },
-        },
-      },
+      })
+
+      if (classId) {
+        // La classe doit appartenir à mon organisation (via son parcours)
+        await tx.class.update({
+          where: { id: classId, programTrack: { orgId } },
+          data: { programId },
+        })
+      }
+      return program
     })
   )
 
-  if (classId) {
-    await prisma.class.update({
-      where: { id: classId },
-      data: { programId },
-    })
-    await invalidateEvent("CLASS_UPDATED", orgId, classId)
-  }
-
+  // Invalidations après le commit
+  if (classId) await invalidateEvent("CLASS_UPDATED", orgId, classId)
   await invalidateEvent("PROGRAM_UPDATED", orgId, programId)
   return program
 }
@@ -122,7 +135,7 @@ export async function removeProgram({
 
   const result = await tryConstraint(
     prisma.program.update({
-      where: { id: programId, orgId },
+        where: { id: programId, orgId },
       data: { deletedAt: new Date() },
       select: { id: true },
     })
@@ -142,7 +155,7 @@ export async function toggleProgramLock({
 }) {
   const result = await tryConstraint(
     prisma.program.update({
-      where: { id: programId, orgId },
+        where: { id: programId, orgId },
       data: { isLocked },
       select: { id: true, isLocked: true },
     })
@@ -162,7 +175,7 @@ export async function toggleProgramActive({
 }) {
   const result = await tryConstraint(
     prisma.program.update({
-      where: { id: programId, orgId },
+        where: { id: programId, orgId },
       data: { isActive },
       select: { id: true, isActive: true },
     })
