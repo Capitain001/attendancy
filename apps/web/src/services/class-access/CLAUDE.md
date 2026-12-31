@@ -13,6 +13,7 @@ Domaine propriétaire de `ClassAccess` : le code d'accès d'une classe (QR, lien
 | `database/class-access.mutations.ts` | `openClassAccess`, `closeClassAccess`, `renewClassAccess`, `setClassAccessApproval` |
 | `policy.ts` | Flux d'ouverture et `isClassAccessOpen` |
 | `utils.ts` | Génération du code et calcul de `openUntil` (serveur) |
+| `join-link.ts` | `buildClassJoinUrl` (lien `/join/<code>`, client-safe) |
 | `constants.ts` | Alphabet, longueur, durée d'ouverture |
 | `validation.ts` | Schémas Valibot |
 | `cache.ts` | `CLASS_ACCESS_CHANGED` |

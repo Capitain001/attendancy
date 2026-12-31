@@ -18,19 +18,26 @@ export async function getClassRequests(classId: string, orgId: string) {
   'use cache'
   cacheTag(CACHE.CLASS_REQUEST(orgId, classId))
   cacheTag(CACHE.STUDENT_ENROLLMENT(orgId, classId)) // un retrait fait ailleurs rafraîchit la liste
+  cacheTag(CACHE.USER_ORGANIZATION(orgId)) // le statut du membre change le filtre
   cacheLife(CACHE.CLASS_REQUEST.life)
 
+  const enrolled = {
+    student: { some: { orgId, studentEnrollments: { some: { classId, endedAt: null } } } },
+  } satisfies Prisma.UserWhereInput
+
+  // Inscrit et non désactivé : sa demande n'a plus rien à décider.
+  const settled = {
+    ...enrolled,
+    userOrganizations: { none: { orgId, status: 'INACTIVE' } },
+  } satisfies Prisma.UserWhereInput
+
   return prisma.classRequest.findMany({
-    // En attente, ou acceptées dont l'élève est toujours inscrit.
     where: {
       classId,
       orgId,
       OR: [
-        { status: 'PENDING' },
-        {
-          status: 'ACCEPTED',
-          user: { student: { some: { orgId, studentEnrollments: { some: { classId, endedAt: null } } } } },
-        },
+        { status: 'ACCEPTED', user: enrolled },
+        { status: { in: ['PENDING', 'REJECTED'] }, NOT: { user: settled } },
       ],
     },
     select: classRequestSelect,

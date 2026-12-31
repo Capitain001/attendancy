@@ -65,6 +65,12 @@ export const CACHE_KEYS = {
     FILTER: (filter: string) => ["inbox", "list", filter] as const,
     UNREAD_COUNT: ["inbox", "unread-count"] as const,
   },
+  CLASS_ACCESS: {
+    BY_CLASS: subKey("class-access", "by-class"),
+  },
+  CLASS_REQUESTS: {
+    BY_CLASS: subKey("class-requests", "by-class"),
+  },
   INVITATIONS: {
     ALL: ["invitations", "all"] as const,
     BY_CLASS: (classId: string, statuses?: readonly InvitationStatus[]) =>

@@ -13,6 +13,8 @@ Orchestrateur sans modèle Prisma : un élève rejoint une classe par code (QR, 
 | `validation.ts` | Code saisi et décision |
 | `access.ts` | `grantStudentOrgAccess` (après commit, sans changer l'espace actif) |
 | `invalidation.ts` | Caches touchés par une admission |
+| `signal.ts` | Ping Realtime vide après une demande (`joinClassAction`) |
+| `constants.ts` | Sujet, événement et délai du signal (client-safe) |
 
 ## Invariants
 - L'ordre des règles de scan vit dans `class-request/policy.ts`.

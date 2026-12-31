@@ -12,6 +12,7 @@ import { grantStudentOrgAccess } from '../access'
 import { decideClassJoin, joinClass } from '../database'
 import { invalidateAdmission } from '../invalidation'
 import { isClassOpenForEnrollment } from '../policy'
+import { signalClassAccess } from '../signal'
 import { classCodeSchema, classJoinDecisionSchema } from '../validation'
 import type { ClassCodeInput, ClassJoinDecisionInput } from '../validation'
 
@@ -38,6 +39,7 @@ export async function joinClassAction(input: ClassCodeInput) {
 
     if (outcome.kind === 'REQUEST') {
       await invalidateAdmission({ orgId, classId, userId, enrolled: outcome.status === 'ACCEPTED' })
+      signalClassAccess(classId)
       logAuditAsync({
         userId,
         orgId,

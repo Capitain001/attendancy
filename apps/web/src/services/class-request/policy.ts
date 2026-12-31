@@ -26,11 +26,11 @@ export function resolveClassScanOutcome(scan: {
   if (!scan.isJoinable) return { kind: 'REFUSED', reason: 'CLOSED' } as const
   if (scan.orgRole && scan.orgRole !== 'STUDENT') return { kind: 'REFUSED', reason: 'ROLE' } as const
   if (scan.orgStatus === 'SUSPENDED') return { kind: 'REFUSED', reason: 'SUSPENDED' } as const
-  if (scan.requestStatus === 'REJECTED') return { kind: 'REFUSED', reason: 'REJECTED' } as const
-  if (scan.requestStatus === 'PENDING') return { kind: 'ALREADY_PENDING' } as const
-
+  // L'inscription active prime sur une demande restée refusée ou en attente.
   const isInactive = scan.orgStatus === 'INACTIVE'
   if (scan.enrollment === 'ACTIVE' && !isInactive) return { kind: 'ALREADY_ENROLLED' } as const
+  if (scan.requestStatus === 'REJECTED') return { kind: 'REFUSED', reason: 'REJECTED' } as const
+  if (scan.requestStatus === 'PENDING') return { kind: 'ALREADY_PENDING' } as const
 
   // Élève retiré ou membre inactif : le prof revalide, même en entrée automatique.
   const needsReview = scan.requiresApproval || scan.enrollment === 'ENDED' || isInactive

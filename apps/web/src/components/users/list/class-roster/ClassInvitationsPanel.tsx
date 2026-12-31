@@ -42,10 +42,6 @@ export function ClassInvitationsPanel({
 
   return (
     <div className="flex flex-col gap-4 px-7 pt-2 pb-24">
-      <h2 className="text-sm font-semibold text-foreground/70">
-        Invitations en attente
-      </h2>
-
       {isLoading ? (
         <Message>Chargement…</Message>
       ) : isError ? (

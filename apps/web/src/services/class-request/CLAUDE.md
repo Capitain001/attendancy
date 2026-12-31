@@ -21,3 +21,7 @@ Domaine propriétaire de `ClassRequest` : la demande d'accès d'un utilisateur �
 - Les primitives avec `tx` n'invalident pas le cache : l'appelant déclenche `CLASS_REQUEST_CHANGED` après le commit.
 - Aucune action d'écriture ici : créer et décider passent par `admission`, pour que l'inscription soit dans la même transaction.
 - L'appelant de `createClassRequest` passe d'abord par `resolveClassScanOutcome` : la primitive réécrit la ligne sans contrôler son statut.
+
+## Liste du prof
+- `getClassRequests` rend les `PENDING` et `REJECTED` (hors élèves déjà inscrits et actifs) et les `ACCEPTED` encore inscrits.
+- Au scan, une inscription active prime sur `REJECTED` et `PENDING`.

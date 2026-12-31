@@ -22,6 +22,8 @@ describe('resolveClassScanOutcome', () => {
     [{ orgRole: 'STUDENT' as const }, { kind: 'REQUEST', status: 'ACCEPTED' }],
     [{ orgStatus: 'SUSPENDED' as const, enrollment: 'ACTIVE' as const }, { kind: 'REFUSED', reason: 'SUSPENDED' }],
     [{ orgStatus: 'INACTIVE' as const, enrollment: 'ACTIVE' as const }, { kind: 'REQUEST', status: 'PENDING' }],
+    [{ enrollment: 'ACTIVE' as const, requestStatus: 'REJECTED' as const }, { kind: 'ALREADY_ENROLLED' }],
+    [{ enrollment: 'ACTIVE' as const, requestStatus: 'PENDING' as const }, { kind: 'ALREADY_ENROLLED' }],
   ])('%o', (patch, expected) => {
     expect(resolveClassScanOutcome({ ...scan, ...patch })).toEqual(expected)
   })
