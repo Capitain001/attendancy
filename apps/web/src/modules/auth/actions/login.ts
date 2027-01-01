@@ -1,6 +1,7 @@
 // src/modules/auth/actions/login.ts
   //src/modules/auth/actions/login.ts
   "use server";
+  import { resolveSafeNextPath } from "../next-path";
   import { redirect } from "next/navigation";
   import { redirectUser } from "@/config/redirects";
   import { getUserInfo } from "@/modules/user";
@@ -48,10 +49,7 @@
     }
     // met a jour le cache serveur
     await setUserInfo({ isConnected: true });
-    const redirectPath =
-      next && next.startsWith("/") && !next.startsWith("//")
-        ? next
-        : redirectUser(user);
+    const redirectPath = resolveSafeNextPath(next) ?? redirectUser(user);
     redirect(redirectPath); // navigation serveur directe, pas de round-trip client
   }
 

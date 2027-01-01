@@ -12,13 +12,15 @@ const initialState: SignupState = null
 
 type Props = {
   action: (prevState: SignupState, formData: FormData) => Promise<SignupState>
+  next?: string
 }
 
-export function SignupPersonalForm({ action }: Props) {
+export function SignupPersonalForm({ action, next }: Props) {
   const [state, formAction, pending] = useActionState(action, initialState)
 
   return (
     <form action={formAction} className="space-y-4">
+      {next && <input type="hidden" name="next" value={next} />}
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Input id="email" name="email" type="email" autoComplete="email" required />

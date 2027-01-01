@@ -51,8 +51,8 @@ export async function signupPersonal(input: unknown) {
     return { error: parsed.issues[0]?.message ?? "Validation échouée" };
   }
 
-  const { email, password } = parsed.output;
-  const { data, error } = await signUpPersonal(email, password);
+  const { email, password, next } = parsed.output;
+  const { data, error } = await signUpPersonal(email, password, next);
   if (error || !data.user) {
     return { error: error?.message ?? "Inscription échouée" };
   }
@@ -75,6 +75,7 @@ export async function signupPersonalAction(_prev: SignupState, formData: FormDat
   const result = await signupPersonal({
     email: formData.get("email"),
     password: formData.get("password"),
+    next: formData.get("next") ?? undefined,
   });
 
   if (!result.data) {

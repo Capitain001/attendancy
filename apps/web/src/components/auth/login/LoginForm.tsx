@@ -73,7 +73,7 @@ export function LoginForm({ next }: { next?: string }) {
             </div>
 
             <div className="flex flex-col gap-y-2">
-              <GoogleSignInButton className="w-full rounded-md border-2"/>
+              <GoogleSignInButton next={next} className="w-full rounded-md border-2"/>
               <div className=" space-y-2">
                 <p className="text-center text-sm text-muted-foreground">
                   Pas encore de compte ?{" "}

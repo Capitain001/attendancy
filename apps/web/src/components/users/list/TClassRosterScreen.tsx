@@ -3,13 +3,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, QrCode, UserPlus } from "lucide-react";
+import { ChevronLeft, QrCode, Settings, UserPlus } from "lucide-react";
 import { HorizontalNavigator } from "@ui/components/navigation/horizontal-navigator";
 
 import { ClassEnrollModal } from "@/components/personal/teacher/class/enrollment/ClassEnrollModal";
 import { Button } from "@/components/ui/button";
 import { useClassAccessSignal } from "@/hooks/data/class-access/use-class-access-signal";
 import { useClassRequests } from "@/hooks/data/class-access/use-class-requests";
+import { ClassAccessSettingsSheet } from "./class-roster/ClassAccessSettingsSheet";
 import { ClassAccessSheet } from "./class-roster/ClassAccessSheet";
 import {
   CLASS_ROSTER_REQUESTS_VIEW_INDEX,
@@ -33,6 +34,7 @@ export function TClassRosterScreen({
 }: TClassRosterScreenProps) {
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
   const [isAccessSheetOpen, setIsAccessSheetOpen] = useState(false);
+  const [isAccessSettingsOpen, setIsAccessSettingsOpen] = useState(false);
   const [viewIndex, setViewIndex] = useState(0);
   useClassAccessSignal(classId);
   const { pending } = useClassRequests(classId);
@@ -58,15 +60,28 @@ export function TClassRosterScreen({
         <h2 className="min-w-0 truncate text-sm font-semibold text-foreground/70">
           {CLASS_ROSTER_VIEW_LABELS[viewIndex]}
         </h2>
-        {requestsShortcutLabel && (
+        {viewIndex === CLASS_ROSTER_REQUESTS_VIEW_INDEX ? (
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            onClick={() => setViewIndex(CLASS_ROSTER_REQUESTS_VIEW_INDEX)}
+            size="icon"
+            aria-label="Paramètres des demandes"
+            className="size-8 text-muted-foreground hover:text-foreground"
+            onClick={() => setIsAccessSettingsOpen(true)}
           >
-            {requestsShortcutLabel}
+            <Settings aria-hidden="true" className="size-4" />
           </Button>
+        ) : (
+          requestsShortcutLabel && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setViewIndex(CLASS_ROSTER_REQUESTS_VIEW_INDEX)}
+            >
+              {requestsShortcutLabel}
+            </Button>
+          )
         )}
       </div>
 
@@ -106,6 +121,11 @@ export function TClassRosterScreen({
       </div>
 
       <ClassAccessSheet classId={classId} open={isAccessSheetOpen} onOpenChange={setIsAccessSheetOpen} />
+      <ClassAccessSettingsSheet
+        classId={classId}
+        open={isAccessSettingsOpen}
+        onOpenChange={setIsAccessSettingsOpen}
+      />
 
       {isEnrollModalOpen && (
         <ClassEnrollModal

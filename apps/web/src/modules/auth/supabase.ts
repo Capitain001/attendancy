@@ -12,6 +12,7 @@ import { AppMetadataPatch } from '@/types/user';
 import { Functions, UserStatus, UserInfo } from '@attendancy/user';
 import { Role } from '@/generated/prisma/browser';
 import { updateUserAccess } from '@/modules/user/access';
+import { buildPathWithNext } from './next-path';
 
 type SignUpInfo = Partial<Pick<UserInfo, "name" | "phone" | "avatar_url">>;
 
@@ -31,14 +32,15 @@ export async function signUp(
   email: string,
   password: string,
   info?: SignUpInfo,
-  access?: AppMetadataPatch
+  access?: AppMetadataPatch,
+  next?: string
 ) {
   const supabase = await createClient();
   const result = await supabase.auth.signUp({
     email,
     password,
     options: {
-      emailRedirectTo: CALL_BACK,
+      emailRedirectTo: buildPathWithNext(CALL_BACK, next),
       data: { ...(info || {}) },
     },
   });
@@ -76,8 +78,8 @@ export async function signUpPrincipal(email: string, password: string, info?: Si
 /**
  * Compte "personal" (espace hors organisation institution),
  */
-export async function signUpPersonal(email: string, password: string, info?: SignUpInfo) {
-  return signUp(email, password, info);
+export async function signUpPersonal(email: string, password: string, next?: string) {
+  return signUp(email, password, undefined, undefined, next);
 }
 
 // ── Auth opérations courantes ─────────────────────────────────────────────────

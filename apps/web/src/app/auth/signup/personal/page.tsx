@@ -1,8 +1,20 @@
 // src/app/auth/signup/personal/page.tsx
-// app/auth/signup/page.tsx
+import { Suspense } from 'react'
+
 import { SignupPersonalForm } from '@/components/auth/signup/SignupPersonalForm'
 import { signupPersonalAction } from '@/modules/auth/actions/signup'
 
-export default function SignupPage() {
-  return <SignupPersonalForm action={signupPersonalAction} />
+type Props = { searchParams: Promise<{ next?: string }> }
+
+export default function SignupPage({ searchParams }: Props) {
+  return (
+    <Suspense>
+      <SignupPersonal searchParams={searchParams} />
+    </Suspense>
+  )
+}
+
+async function SignupPersonal({ searchParams }: Props) {
+  const { next } = await searchParams
+  return <SignupPersonalForm action={signupPersonalAction} next={next} />
 }

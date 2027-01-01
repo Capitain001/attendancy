@@ -1,7 +1,7 @@
 // src/modules/auth/validation.ts
 // src/services/auth/validation.ts
 // Schémas Valibot
-import { object, string, pipe, email, minLength, trim } from "valibot";
+import { object, string, pipe, email, minLength, trim, optional } from "valibot";
 import type { InferInput, InferOutput } from "valibot";
 
 export const signupSchema = object({
@@ -18,6 +18,7 @@ export type SignupOutput = InferOutput<typeof signupSchema>;
 export const signupPersonalSchema = object({
   email: pipe(string(), trim(), email("Email invalide")),
   password: pipe(string(), minLength(8, "Mot de passe trop court")),
+  next: optional(string()),
 });
 
 export type SignupPersonalInput = InferInput<typeof signupPersonalSchema>;

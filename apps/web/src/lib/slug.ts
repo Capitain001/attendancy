@@ -78,7 +78,7 @@ export const PERSONAL_SLUG_PREFIX = ORG_SLUG_POLICY.PERSONAL.slugPrefix;
 // Segments racine déjà occupés par l'arbre de routes : un slug institutionnel
 // ne doit pas les masquer (ex. `personal` → (attendancy)/personal/[slug]/...).
 // ⚠️ À compléter avec les segments réels de src/app (auth, api, ...).
-export const RESERVED_SLUGS = ["personal"] as const;
+export const RESERVED_SLUGS = ["personal", "join"] as const;
 
 const SLUG_MAX_LENGTH = 50;
 const SUFFIX_LENGTH = 6;

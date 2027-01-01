@@ -4,6 +4,8 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
 import { getUserInfo } from '@/modules/user'
 import { redirectUser } from '@/config/redirects'
+import { createUserRecord } from '@/modules/auth/database'
+import { resolveSafeNextPath } from '@/modules/auth/next-path'
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
@@ -30,6 +32,14 @@ export async function GET(request: NextRequest) {
 
   if (!user) {
     return NextResponse.redirect(new URL('/login', request.url))
+  }
+
+  // Destination demandée (ex. /join/<code>) : prioritaire sur la création d'établissement.
+  const nextPath = resolveSafeNextPath(searchParams.get('next'))
+  if (nextPath && user.id && user.email) {
+    // Un compte Google neuf n'a pas encore sa ligne User.
+    await createUserRecord({ id: user.id, email: user.email })
+    return NextResponse.redirect(new URL(nextPath, request.url))
   }
 
   // DIRECTION sans org → setup de l'organisation
