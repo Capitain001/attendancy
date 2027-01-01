@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { getUserInfo } from '@/modules/user'
 import { ORG_PROFILE_URL } from '@/config'
+import { getCurrentUserOrganizationsAction } from '@/services/user-organization'
 import type { Organization, Role } from '@attendancy/user'
 
 type OrganizationProfilePresentation = {
@@ -61,10 +62,9 @@ export default async function OrganizationInfoPage({
   const [user, params] = await Promise.all([getUserInfo(), searchParams])
   if (!user?.id) redirect('/login')
 
-  const organizations = [...(user.organizations ?? [])]
-  if (user.organization?.id && !organizations.some((org) => org.id === user.organization?.id)) {
-    organizations.unshift(user.organization)
-  }
+  const result = await getCurrentUserOrganizationsAction()
+  if ('error' in result) throw new Error(result.error)
+  const organizations = result.data
 
   const personalOrg = organizations.find((org) => org.type === 'PERSONAL')
   const institutionalOrgs = organizations.filter((org) => org.type !== 'PERSONAL')

@@ -16,7 +16,7 @@ import {
   BadgeCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { UserInfo, UserStatus } from "@attendancy/user";
+import type { Organization, UserInfo, UserStatus } from "@attendancy/user";
 import UserIcon from "../UserIcon";
 import AvatarUploader from "../AvatarUploader";
 import { getStatusLabel } from "@/services/user";
@@ -31,6 +31,7 @@ import { getStatusLabel } from "@/services/user";
 
 export interface UserProfileCardProps {
   user: UserInfo;
+  organizations: Organization[];
   /** Édition de l'avatar / bouton "Modifier le profil" en haut. */
   onEditProfile?: () => void;
   /** Édition des champs de la carte "Détails du profil". */
@@ -132,6 +133,7 @@ const PLACEHOLDER_SESSIONS = [
 
 export function UserProfileCard({
   user,
+  organizations,
   onEditProfile,
   onEditDetails,
   className,
@@ -258,7 +260,7 @@ export function UserProfileCard({
       </div>
 
       {/* ── Organisations ───────────────────────────────────────────── */}
-      {user.organizations && user.organizations.length > 1 && (
+      {organizations.length > 1 && (
         <div className="mt-4 rounded-[1em] border border-border bg-card p-6 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="font-heading text-base font-semibold text-heading">
@@ -266,12 +268,12 @@ export function UserProfileCard({
             </h2>
 
             <span className="text-xs text-muted-foreground">
-              {user.organizations.length} organisations
+              {organizations.length} organisations
             </span>
           </div>
 
           <div className="mt-4 space-y-3">
-            {user.organizations.map((org) => (
+            {organizations.map((org) => (
               <div
                 key={org.id ?? org.slug ?? org.name}
                 className="flex items-center gap-3 rounded-lg border border-border p-3"

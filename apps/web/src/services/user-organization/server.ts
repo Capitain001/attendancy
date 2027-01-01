@@ -3,6 +3,7 @@ import "server-only";
 
 export {
   ensureUserOrganization,
+  getOrganizationSnapshot,
   getUserMembership,
   isOrgMember,
   reintegrateUserOrganizationRaw,

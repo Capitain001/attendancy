@@ -3,11 +3,17 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import type { UserInfo } from "@attendancy/user";
+import type { Organization, UserInfo } from "@attendancy/user";
 import { UserProfileCard } from "./UserProfileCard";
 import { EditProfileForm } from "./EditProfileForm";
 
-export function ProfileSection({ user }: { user: UserInfo }) {
+export function ProfileSection({
+  user,
+  organizations,
+}: {
+  user: UserInfo;
+  organizations: Organization[];
+}) {
   const [isEditing, setIsEditing] = useState(false);
 
   return (
@@ -23,6 +29,7 @@ export function ProfileSection({ user }: { user: UserInfo }) {
           >
             <UserProfileCard
               user={user}
+              organizations={organizations}
               onEditProfile={() => setIsEditing(true)}
               onEditDetails={() => setIsEditing(true)}
             />
