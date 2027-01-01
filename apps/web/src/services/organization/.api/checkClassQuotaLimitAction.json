@@ -1,7 +1,7 @@
 {
   "name": "checkClassQuotaLimitAction",
   "file": "src/services/organization/actions/organization.queries.ts",
-  "sig": "() => Promise<{ error: string; data?: undefined; } | { data: { activeCount: number; maxClasses: number | null; limitReached: boolean; }; error?: undefined; }>",
+  "sig": "() => Promise<{ data?: undefined; error: string; code: ErrorCode; } | { error: string; data?: undefined; } | { data: { activeCount: any; maxClasses: any; limitReached: boolean; }; error?: undefined; }>",
   "calls": [
     "checkClassQuotaLimit"
   ],

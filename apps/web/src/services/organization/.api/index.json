@@ -2,7 +2,7 @@
   "service": "organization",
   "path": "src/services/organization/",
   "claude_md": "./CLAUDE.md",
-  "derived_at": "0d1ed622",
+  "derived_at": "ccab6a56",
   "utils_dir": null,
   "fns": {
     "createOrgWithDefaults": {
@@ -230,9 +230,15 @@
     "checkClassQuotaLimitAction": [],
     "getActiveClassesCount": [
       "checkClassQuotaLimit"
+    ],
+    "getOrganizationSnapshot": [
+      "updateOrgIdentityAction",
+      "setCurrentOrganizationAction",
+      "selectOrganizationProfileAction"
     ]
   },
   "deps": {
-    "getActiveClassesCount": "class"
+    "getActiveClassesCount": "class",
+    "getOrganizationSnapshot": "user-organization"
   }
 }

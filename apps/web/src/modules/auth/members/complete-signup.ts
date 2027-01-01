@@ -21,7 +21,7 @@ import {
 } from "./utils";
 import { logAuditAsync } from "@/utils/server";
 import { DatabaseInvitationDetails } from "@/types/invitation";
-import { ensureUserOrganization } from "@/services/user-organization/database";
+import { ensureUserOrganization, getOrganizationSnapshot } from "@/services/user-organization/server";
 import { ensureParentRelation } from "@/services/parent-relation/server";
 
 /* =========================
@@ -256,15 +256,15 @@ export async function completeSignup(): Promise<
     // 6. Poser l'accès (app_metadata) depuis la ligne Invitation : role, function et
     //    organisation viennent de la base, jamais des metadata de l'invité.
     //    L'id de l'organisation est forcé à `invitation.orgId` (valeur de la base).
-    const organization = injectRoleProfileId({ ...details.organization, id: orgId }, role, profileId);
-    const current = await getUserInfo({ refresh: true });
+    const organization =
+      (await getOrganizationSnapshot(createdUserId, orgId)) ??
+      injectRoleProfileId({ ...details.organization, id: orgId }, role, profileId);
 
     await setUserAccess({
       role,
       function: details.function,
       status: "ACTIVE",
       organization,
-      organizations: [...(current?.organizations ?? []).filter((org) => org.id !== orgId), organization],
     });
 
     // 7. Logger l'audit — maintenant asynchrone

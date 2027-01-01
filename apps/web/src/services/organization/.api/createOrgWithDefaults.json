@@ -1,7 +1,7 @@
 {
   "name": "createOrgWithDefaults",
   "file": "src/services/organization/database/organization.mutations.ts",
-  "sig": "(params: CreateOrgParams) => Promise<{ org: { id: string; name: string; slug: string; }; directionId: string; }>",
+  "sig": "(params: CreateOrgParams) => Promise<unknown>",
   "composes": [],
   "rules": [],
   "why_ref": ""

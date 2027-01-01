@@ -1,9 +1,10 @@
 {
   "name": "updateOrgIdentityAction",
   "file": "src/services/organization/actions/organization.mutations.ts",
-  "sig": "(input: UpdateOrgIdentityInput) => Promise<{ error: string; data?: undefined; } | { data: { name: string; id: string; slug: string | null; }; error?: undefined; }>",
+  "sig": "(input: UpdateOrgIdentityInput) => Promise<{ data?: undefined; error: string; code: ErrorCode; } | { error: string; data?: undefined; } | { data: unknown; error?: undefined; }>",
   "calls": [
-    "updateOrganization"
+    "updateOrganization",
+    "getOrganizationSnapshot"
   ],
   "auth": {},
   "rules": [],

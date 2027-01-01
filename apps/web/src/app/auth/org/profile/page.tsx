@@ -15,6 +15,7 @@ import { getRoleProfileKey, getUserInfo } from '@/modules/user'
 import { PERSONAL_ROLES } from '@/modules/auth/constants'
 import { ORG_INFO_URL } from '@/config'
 import { selectOrganizationProfileAction } from '@/services/organization'
+import { getCurrentUserOrganizationsAction } from '@/services/user-organization'
 import type { Role } from '@attendancy/user'
 import { PersonalRolePicker } from '@/components/personal/organization/profile/PersonalRolePicker'
 import { PersonalRoleOptions } from '@/components/personal/organization/profile/PersonalRoleOptions'
@@ -46,10 +47,11 @@ export default async function OrganizationProfilePage({
   if (!user?.id) redirect('/login')
   if (!params.organizationId) redirect(ORG_INFO_URL)
 
-  const organizations = user.organizations ?? []
+  const result = await getCurrentUserOrganizationsAction()
+  if ('error' in result) throw new Error(result.error)
+  const organizations = result.data
   const isPersonalKeyword = params.organizationId === 'personal'
   const existingPersonalOrg = organizations.find((item) => item.type === 'PERSONAL')
-    ?? (user.organization?.type === 'PERSONAL' ? user.organization : undefined)
 
   // Si le mot-clé 'personal' est demandé, utiliser l'org existante si elle existe, sinon org virtuelle
   const targetOrgId = isPersonalKeyword
@@ -58,8 +60,7 @@ export default async function OrganizationProfilePage({
 
   const organization = (targetOrgId === 'personal')
     ? { id: 'personal', name: 'Espace personnel', type: 'PERSONAL' as const }
-    : (organizations.find((item) => item.id === targetOrgId)
-       ?? (user.organization?.id === targetOrgId ? user.organization : undefined))
+    : organizations.find((item) => item.id === targetOrgId)
 
   if (!organization) redirect(`${ORG_INFO_URL}?error=unavailable`)
 

@@ -1,7 +1,7 @@
 {
   "name": "getOrgClassQuota",
   "file": "src/services/organization/database/organization.queries.ts",
-  "sig": "(orgId: string) => Promise<{ maxClasses: number | null; } | null>",
+  "sig": "(orgId: string) => Promise<any>",
   "composes": [],
   "rules": [],
   "why_ref": ""

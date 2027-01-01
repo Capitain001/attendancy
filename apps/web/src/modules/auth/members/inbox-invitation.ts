@@ -20,7 +20,7 @@ import {
   setInvitationNotificationStatus,
   createInvitationNotification,
 } from '@/services/notification/server'
-import { ensureUserOrganization } from '@/services/user-organization/server'
+import { ensureUserOrganization, getOrganizationSnapshot } from '@/services/user-organization/server'
 import { ensureParentRelation } from '@/services/parent-relation/server'
 import { revokePendingInvitationsForResource } from '@/modules/invitation/server'
 import {
@@ -199,38 +199,38 @@ export async function acceptInboxInvitationAction(input: { invitationId: string 
       { maxWait: 10000, timeout: 20000 },
     )
 
-    // 2. Post-commit : mise à jour des accès session sans écraser l'org active
+    // 2. Post-commit : mise à jour des accès session sans écraser une autre org active
     let sessionWarning: string | undefined
     try {
-      const orgData = injectRoleProfileId(
-        {
-          ...details.organization,
-          id: orgId,
-          name: invitation.organization.name,
-          slug: invitation.organization.slug ?? undefined,
-        },
-        role,
-        profileId,
-      )
       const currentUser = await getUserInfo({ refresh: true })
       const hasActiveOrg = !!currentUser?.organization?.id
+      const isActiveOrg = currentUser?.organization?.id === orgId
 
-      const updatedOrgs = [
-        ...(currentUser?.organizations ?? []).filter((o) => o.id !== orgId),
-        orgData,
-      ]
+      if (!hasActiveOrg || isActiveOrg) {
+        const snapshot =
+          (await getOrganizationSnapshot(userId, orgId)) ??
+          injectRoleProfileId(
+            {
+              ...(isActiveOrg ? currentUser?.organization : details.organization),
+              id: orgId,
+              name: invitation.organization.name,
+              slug: invitation.organization.slug ?? undefined,
+            },
+            role,
+            profileId,
+          )
 
-      await setUserAccess({
-        status: 'ACTIVE',
-        organizations: updatedOrgs,
-        ...(hasActiveOrg
-          ? {}
-          : {
+        await setUserAccess({
+          status: 'ACTIVE',
+          organization: snapshot,
+          ...(!hasActiveOrg && {
             role,
             function: details.function,
-            organization: orgData,
           }),
-      })
+        })
+      } else if (currentUser?.status !== 'ACTIVE') {
+        await setUserAccess({ status: 'ACTIVE' })
+      }
     } catch (sessionErr) {
       console.error('[acceptInboxInvitationAction] Erreur setUserAccess non bloquante:', sessionErr)
       sessionWarning = 'Adhésion validée, reconnectez-vous si vos accès tardent à s’actualiser.'
