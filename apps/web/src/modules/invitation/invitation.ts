@@ -26,7 +26,7 @@ export async function sendSupabaseInvitation(
 ) {
   const adminClient = await createClient();
 
-  const { error } = await adminClient.auth.admin.inviteUserByEmail(email, {
+  const { data, error } = await adminClient.auth.admin.inviteUserByEmail(email, {
     redirectTo: INVITE_URL,
     data: pickInviteUserMetadata(metadata),
   });
@@ -37,5 +37,5 @@ export async function sendSupabaseInvitation(
     return { success: false, error: error.message };
   }
 
-  return { success: true };
+  return { success: true, userId: data.user?.id };
 }

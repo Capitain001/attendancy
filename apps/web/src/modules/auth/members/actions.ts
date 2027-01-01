@@ -34,17 +34,13 @@ export async function signupMemberAction(
     password: result.output.password,
   })
 
-  if (error) return { error: error.message }
+  // `same_password` : nouvel essai après un échec de completeSignup, le mot de passe est déjà posé
+  if (error && error.code !== 'same_password') return { error: error.message }
 
-  // Création des enregistrements DB en arrière-plan — ne bloque pas la réponse.
-  // En cas d'échec, logAudit + monitoring doivent alerter (TODO).
-  setImmediate(async () => {
-    const result = await completeSignup()
-    if ('error' in result) {
-      console.error('[signupMemberAction] completeSignup failed:', result.error)
-    }  
-  })  
-  
+  // Attendu avant de rediriger : le profil a besoin du rôle et de l'organisation
+  const signup = await completeSignup()
+  if ('error' in signup) return { error: signup.error }
+
   //setup profile url
   redirect(PROFILE_URL)
 }    

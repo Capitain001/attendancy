@@ -6,11 +6,25 @@ import { getUserInfo } from '@/modules/user'
 import { redirectUser } from '@/config/redirects'
 import { createUserRecord } from '@/modules/auth/database'
 import { resolveSafeNextPath } from '@/modules/auth/next-path'
+import { UPDATE_PASSWORD_PATH } from '@/config/url'
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
   const code = searchParams.get('code')
   const inviteToken = searchParams.get('inviteToken')
+  const nextPath = resolveSafeNextPath(searchParams.get('next'))
+
+  // Supabase renvoie ses erreurs (lien expiré, accès refusé…) sans `code`
+  if (searchParams.get('error_code') === 'otp_expired') {
+    // Lien de réinitialisation : on redemande un lien, pas un email d'inscription
+    const target = nextPath === UPDATE_PASSWORD_PATH
+      ? '/auth/forgot-password?error=expired'
+      : '/auth/link-expired'
+    return NextResponse.redirect(new URL(target, request.url))
+  }
+  if (searchParams.get('error')) {
+    return NextResponse.redirect(new URL('/login?error=callback_failed', request.url))
+  }
 
   if (!code) {
     return NextResponse.redirect(new URL('/login', request.url))
@@ -34,11 +48,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  // Destination demandée (ex. /join/<code>) : prioritaire sur la création d'établissement.
-  const nextPath = resolveSafeNextPath(searchParams.get('next'))
-  if (nextPath && user.id && user.email) {
-    // Un compte Google neuf n'a pas encore sa ligne User.
+  // Un compte Google neuf n'a pas encore sa ligne User : elle est requise par
+  // l'espace personnel comme par l'établissement (idempotent).
+  if (user.id && user.email) {
     await createUserRecord({ id: user.id, email: user.email })
+  }
+
+  // Destination demandée (ex. /join/<code>) : prioritaire sur la création d'établissement.
+  if (nextPath) {
     return NextResponse.redirect(new URL(nextPath, request.url))
   }
 

@@ -20,7 +20,7 @@ function SubmitButton() {
   );
 }
 
-export default function ForgotPassword() {
+export default function ForgotPassword({ notice }: { notice?: string }) {
   const [state, formAction, isPending] = useActionState(forgotPassword, null);
 
   if (state && 'success' in state) {
@@ -43,6 +43,10 @@ export default function ForgotPassword() {
           Entrez votre email pour recevoir un lien de réinitialisation.
         </p>
       </div>
+
+      {notice && (
+        <p role="alert" className="text-sm text-destructive">{notice}</p>
+      )}
 
       <form action={formAction} className="space-y-4">
         <div className="space-y-2">
@@ -72,7 +76,7 @@ export default function ForgotPassword() {
 
       <p className="text-center text-sm text-muted-foreground">
         Vous souvenez ?{' '}
-        <a href="/auth/login" className="underline">
+        <a href="/login" className="underline">
           Se connecter
         </a>
       </p>

@@ -49,7 +49,7 @@ export function getOrganizationRolePath(
  * Résout la destination post-login selon le profil utilisateur.
  *
  * Règles :
- * - Pas d'organisation → /auth/org/info (aucune distinction de fonction/rôle)
+ * - Pas d'organisation → /auth/org/setup pour le PRINCIPAL, sinon /auth/org/info
  * - Pas de rôle (ou rôle inconnu) → /login (fallback, sans préfixe)
  * - Espace personnel + TEACHER → /personal/{orgSlug}/teacher
  * - Sinon → /{orgSlug}/{rolePath} (aucune distinction pour GUEST)
@@ -58,6 +58,8 @@ export function redirectUser(user: UserInfo): string {
   const { organization: org, role } = user;
 
   if (!org?.slug) {
+    // Fondateur : il lui reste à créer son établissement (connexion comme callback)
+    if (user.function === "PRINCIPAL") return "/auth/org/setup";
     return "/auth/org/info";
   }
 

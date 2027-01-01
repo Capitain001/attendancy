@@ -13,7 +13,6 @@ interface ProfileData {
   sex: Sex
   dateOfBirth: string
   phone: string
-  avatar_url: string
 }
 
 export function useProfileStepper() {
@@ -25,7 +24,6 @@ export function useProfileStepper() {
   const [sex, setSex] = useState<Sex | "">("")
   const [dateOfBirth, setDateOfBirth] = useState("")
   const [phone, setPhone] = useState("")
-  const [avatarUrl, setAvatarUrl] = useState("")
 
   // Navigation
   const nextStep = () => setCurrentStep(2)
@@ -63,8 +61,7 @@ export function useProfileStepper() {
     lastName,
     sex: sex as Sex,
     dateOfBirth,
-    phone,
-    avatar_url: avatarUrl
+    phone
   })
 
   return {
@@ -84,8 +81,7 @@ export function useProfileStepper() {
       lastName, setLastName,
       sex, setSex,
       dateOfBirth, setDateOfBirth,
-      phone, setPhone,
-      avatarUrl, setAvatarUrl
+      phone, setPhone
     },
     
     // Helpers

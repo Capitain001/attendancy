@@ -18,7 +18,7 @@ function SubmitButton() {
   )
 }
 
-export function LoginForm({ next }: { next?: string }) {
+export function LoginForm({ next, notice }: { next?: string; notice?: string }) {
   const [state, formAction] = useActionState(login, null)
 
   return (
@@ -61,8 +61,8 @@ export function LoginForm({ next }: { next?: string }) {
           />
         </div>
 
-        {state?.error && (
-          <p role="alert" className="text-sm text-destructive">{state.error}</p>
+        {(state?.error ?? notice) && (
+          <p role="alert" className="text-sm text-destructive">{state?.error ?? notice}</p>
         )}
 
         <SubmitButton />

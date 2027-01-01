@@ -1,23 +1,31 @@
 // src/app/auth/forgot-password/page.tsx
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation'
-import { getUserInfo } from '@/modules/user'
-import { redirectUser } from '@/config/redirects'
+import { Suspense } from 'react'
 import ForgotPassword from '@/components/auth/password/ForgotPassword'
-import { LOGIN_URL } from '@/config'
 
 export const metadata: Metadata = {
   title: 'Mot de passe oublié | Attendancy',
   robots: { index: false, follow: false },
 }
 
-export default async function ForgotPasswordPage() {
-  const user = await getUserInfo()
-  if (!user) redirect(LOGIN_URL)
+type Props = { searchParams: Promise<{ error?: string }> }
 
+// Page publique : on la visite justement quand on ne peut pas se connecter
+export default function ForgotPasswordPage({ searchParams }: Props) {
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
-      <ForgotPassword />
+      <Suspense>
+        <ForgotPasswordContent searchParams={searchParams} />
+      </Suspense>
     </div>
+  )
+}
+
+async function ForgotPasswordContent({ searchParams }: Props) {
+  const { error } = await searchParams
+  return (
+    <ForgotPassword
+      notice={error === 'expired' ? 'Ce lien a expiré. Demandez-en un nouveau.' : undefined}
+    />
   )
 }

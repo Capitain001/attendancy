@@ -10,7 +10,6 @@ interface ProfileData {
   sex: "MALE" | "FEMALE"
   dateOfBirth: string
   phone: string
-  avatar_url: string
 }
 
 export function useProfileMutations() {

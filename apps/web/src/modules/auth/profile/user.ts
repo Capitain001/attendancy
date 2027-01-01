@@ -58,7 +58,9 @@ export async function upsertUserProfile(params: {
   dateOfBirth: string
   phone?: string
 }) {
-  const { firstName, lastName, sex, dateOfBirth, phone } = params
+  const { firstName, lastName, sex, dateOfBirth } = params
+  // User.phone est unique : un champ vide doit rester NULL, jamais ""
+  const phone = params.phone?.trim() || null
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()

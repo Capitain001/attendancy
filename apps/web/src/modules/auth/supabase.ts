@@ -7,7 +7,7 @@
 import "server-only";
 
 import { createClient, createAdminClient } from '@/utils/supabase/server';
-import { CALL_BACK, SITE_URL } from '@/config/url';
+import { CALL_BACK, UPDATE_PASSWORD_PATH } from '@/config/url';
 import { AppMetadataPatch } from '@/types/user';
 import { Functions, UserStatus, UserInfo } from '@attendancy/user';
 import { Role } from '@/generated/prisma/browser';
@@ -112,7 +112,8 @@ export async function resendSignupEmail(email: string) {
 export async function resetPassword(email: string) {
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${SITE_URL}/auth/update-password`,
+    // Passe par le callback : c'est lui qui échange le code contre une session
+    redirectTo: buildPathWithNext(CALL_BACK, UPDATE_PASSWORD_PATH),
   });
   return { success: !error, error: error?.message ?? null };
 }

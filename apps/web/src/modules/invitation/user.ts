@@ -17,6 +17,7 @@ import { getAuthorization } from "../auth/persmission";
 import { prisma } from "@/lib/prisma";
 import { isOrgMember } from "@/services/user-organization/server";
 import { UserStatus } from "@attendancy/user";
+import { updateUserAccess } from "@/modules/user/access";
 // : Promise<InvitationResult>
 
 export async function inviteUser(params: InvitationParams) {
@@ -82,6 +83,8 @@ export async function inviteUser(params: InvitationParams) {
     //             si utilisateur existant, aucun appel Supabase : la remise est la notification in-app (étape 7).
     const deliveryMethod = params.deliveryMethod ?? "email";
     let invitationLink: string | undefined;
+    // Compte Auth créé ou visé par la remise (absent : notification in-app seule)
+    let invitedUserId: string | undefined;
 
     if (deliveryMethod === "link") {
       const linkResult = existingUser
@@ -91,11 +94,18 @@ export async function inviteUser(params: InvitationParams) {
         return { error: linkResult.error || "Erreur Supabase" };
       }
       invitationLink = linkResult.link;
+      if ("userId" in linkResult && typeof linkResult.userId === "string") invitedUserId = linkResult.userId;
     } else if (!existingUser) {
       const invitationResult = await sendSupabaseInvitation(params.email, metadata);
       if (!invitationResult.success) {
         return { error: invitationResult.error || "Erreur Supabase" };
       }
+      invitedUserId = invitationResult.userId;
+    }
+
+    // Sans `NEW`, le statut retombe sur PENDING et /auth/welcome ne demande pas de mot de passe
+    if (!existingUser && invitedUserId) {
+      await updateUserAccess(invitedUserId, { status: UserStatus.NEW });
     }
 
     // ---------------------------------------------------------

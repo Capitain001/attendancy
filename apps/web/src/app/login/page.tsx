@@ -13,12 +13,18 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-type Props = { searchParams: Promise<{ next?: string }> }
+// Seuls ces codes sont affichés : le texte de l'URL n'est jamais recopié dans la page
+const ERROR_NOTICES: Record<string, string> = {
+  callback_failed:
+    'La connexion a échoué. Ouvrez le lien reçu dans le navigateur qui a fait la demande, ou connectez-vous avec votre mot de passe.',
+}
+
+type Props = { searchParams: Promise<{ next?: string; error?: string }> }
 
 export default async function LoginPage({ searchParams }: Props) {
   const user = await getUserInfo()
   if (user?.id) redirect(redirectUser(user))
-  const { next } = await searchParams
+  const { next, error } = await searchParams
 
   return (
     <main className="flex h-[calc(100dvh-3.625rem)] bg-background">
@@ -36,7 +42,7 @@ export default async function LoginPage({ searchParams }: Props) {
       </div>
            {/* Colonne droite : formulaire */}
       <div className="flex w-full lg:w-1/2 items-center justify-center p-4">
-        <LoginForm next={next} />
+        <LoginForm next={next} notice={error ? ERROR_NOTICES[error] : undefined} />
       </div>
     </main>
   )
