@@ -8,6 +8,19 @@ import { Organization, UserInfo } from '@attendancy/user';
 export { UserStatus } from '@attendancy/user';
 import * as _prisma_client_runtime_client from '@prisma/client/runtime/client';
 
+declare const ERROR_CODES: {
+    readonly UNAUTHORIZED: "UNAUTHORIZED";
+    readonly FORBIDDEN: "FORBIDDEN";
+    readonly NOT_FOUND: "NOT_FOUND";
+    readonly BAD_REQUEST: "BAD_REQUEST";
+    readonly SERVER: "SERVER";
+    readonly ORG_NOT_FOUND: "ORG_NOT_FOUND";
+    readonly CONFLICT: "CONFLICT";
+    readonly UNAVAILABLE: "UNAVAILABLE";
+    readonly VALIDATION: "VALIDATION";
+};
+type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
+
 type ScheduleFilterParams = Partial<Pick<Schedule, 'classId' | 'groupId' | 'teacherId' | 'roomId' | 'weekRecurrenceId' | 'status' | 'confirmed'>> & {
     orgId: string;
     academicYearId?: string;
@@ -19,65 +32,60 @@ declare function getSchedules(params: ScheduleFilterParams): Promise<({
     teacher: {
         id: string;
         user: {
-            avatar_url: string | null;
             firstName: string | null;
             lastName: string | null;
+            avatar_url: string | null;
         };
     };
     room: {
-        id: string;
         name: string;
+        id: string;
     };
     class: {
-        id: string;
         name: string;
+        id: string;
     };
     group: {
-        id: string;
         name: string;
+        id: string;
     } | null;
     course: {
-        id: string;
         name: string;
+        id: string;
     };
 } & {
     id: string;
-    classId: string;
-    groupId: string | null;
-    courseId: string;
-    teacherId: string;
-    roomId: string;
-    weekRecurrenceId: string | null;
     createdAt: Date;
-    deletedAt: Date | null;
     updatedAt: Date;
+    deletedAt: Date | null;
+    isLocked: boolean;
+    classId: string;
+    teacherId: string;
+    courseId: string;
+    scheduleType: __generated_prisma_enums.ScheduleType;
+    groupId: string | null;
     status: __generated_prisma_enums.ScheduleStatus;
     notes: string | null;
-    endTime: Date;
+    roomId: string;
     startTime: Date;
-    isLocked: boolean;
-    confirmed: boolean;
-    notifiedAt: Date | null;
-    notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
-    scheduleType: __generated_prisma_enums.ScheduleType;
+    endTime: Date;
     statusChangedAt: Date | null;
+    confirmed: boolean;
+    weekRecurrenceId: string | null;
+    notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
+    notifiedAt: Date | null;
 })[]>;
 type ScheduleDaysFilterParams = Partial<Pick<Schedule, 'teacherId' | 'classId' | 'groupId' | 'roomId' | 'weekRecurrenceId' | 'status' | 'confirmed'>>;
 declare function getTeacherNextSchedule(teacherId: string, orgId: string): Promise<{
     id: string;
     status: __generated_prisma_enums.ScheduleStatus;
     notes: string | null;
-    endTime: Date;
     startTime: Date;
+    endTime: Date;
     confirmed: boolean;
-    session: {
-        id: string;
-        status: __generated_prisma_enums.SessionStatus;
-        checkIn: Date | null;
-    } | null;
     room: {
-        locationId: string | null;
         name: string;
+        locationId: string | null;
     };
     class: {
         name: string;
@@ -98,22 +106,22 @@ declare function getTeacherNextSchedule(teacherId: string, orgId: string): Promi
             code: string | null;
         };
     };
-} | null>;
-declare function getTeacherDailySchedule(teacherId: string, orgId: string, dayKey: string): Promise<{
-    id: string;
-    status: __generated_prisma_enums.ScheduleStatus;
-    notes: string | null;
-    endTime: Date;
-    startTime: Date;
-    confirmed: boolean;
     session: {
         id: string;
         status: __generated_prisma_enums.SessionStatus;
         checkIn: Date | null;
     } | null;
+} | null>;
+declare function getTeacherDailySchedule(teacherId: string, orgId: string, dayKey: string): Promise<{
+    id: string;
+    status: __generated_prisma_enums.ScheduleStatus;
+    notes: string | null;
+    startTime: Date;
+    endTime: Date;
+    confirmed: boolean;
     room: {
-        locationId: string | null;
         name: string;
+        locationId: string | null;
     };
     class: {
         name: string;
@@ -131,6 +139,11 @@ declare function getTeacherDailySchedule(teacherId: string, orgId: string, dayKe
     course: {
         name: string;
     };
+    session: {
+        id: string;
+        status: __generated_prisma_enums.SessionStatus;
+        checkIn: Date | null;
+    } | null;
 }[]>;
 
 type GetSchedulesDto = Awaited<ReturnType<typeof getSchedules>>;
@@ -186,6 +199,10 @@ type GetTeacherDailyScheduleInput = v.InferInput<typeof getTeacherDailyScheduleS
 declare function getTeacherNextScheduleAction({ teacherId }: {
     teacherId: string;
 }): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -193,17 +210,12 @@ declare function getTeacherNextScheduleAction({ teacherId }: {
         id: string;
         status: __generated_prisma_enums.ScheduleStatus;
         notes: string | null;
-        endTime: Date;
         startTime: Date;
+        endTime: Date;
         confirmed: boolean;
-        session: {
-            id: string;
-            status: __generated_prisma_enums.SessionStatus;
-            checkIn: Date | null;
-        } | null;
         room: {
-            locationId: string | null;
             name: string;
+            locationId: string | null;
         };
         class: {
             name: string;
@@ -224,10 +236,19 @@ declare function getTeacherNextScheduleAction({ teacherId }: {
                 code: string | null;
             };
         };
+        session: {
+            id: string;
+            status: __generated_prisma_enums.SessionStatus;
+            checkIn: Date | null;
+        } | null;
     } | null;
     error?: undefined;
 }>;
 declare function getSchedulesAction(params: Omit<ScheduleFilterParams, 'orgId'>): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -235,48 +256,48 @@ declare function getSchedulesAction(params: Omit<ScheduleFilterParams, 'orgId'>)
         teacher: {
             id: string;
             user: {
-                avatar_url: string | null;
                 firstName: string | null;
                 lastName: string | null;
+                avatar_url: string | null;
             };
         };
         room: {
-            id: string;
             name: string;
+            id: string;
         };
         class: {
-            id: string;
             name: string;
+            id: string;
         };
         group: {
-            id: string;
             name: string;
+            id: string;
         } | null;
         course: {
-            id: string;
             name: string;
+            id: string;
         };
     } & {
         id: string;
-        classId: string;
-        groupId: string | null;
-        courseId: string;
-        teacherId: string;
-        roomId: string;
-        weekRecurrenceId: string | null;
         createdAt: Date;
-        deletedAt: Date | null;
         updatedAt: Date;
+        deletedAt: Date | null;
+        isLocked: boolean;
+        classId: string;
+        teacherId: string;
+        courseId: string;
+        scheduleType: __generated_prisma_enums.ScheduleType;
+        groupId: string | null;
         status: __generated_prisma_enums.ScheduleStatus;
         notes: string | null;
-        endTime: Date;
+        roomId: string;
         startTime: Date;
-        isLocked: boolean;
-        confirmed: boolean;
-        notifiedAt: Date | null;
-        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
-        scheduleType: __generated_prisma_enums.ScheduleType;
+        endTime: Date;
         statusChangedAt: Date | null;
+        confirmed: boolean;
+        weekRecurrenceId: string | null;
+        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
+        notifiedAt: Date | null;
     })[];
     error?: undefined;
 }>;
@@ -285,6 +306,10 @@ type GetScheduleDaysInput = {
     filters?: ScheduleDaysFilterParams;
 };
 declare function getScheduleDaysAction({ month, filters }: GetScheduleDaysInput): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -292,6 +317,10 @@ declare function getScheduleDaysAction({ month, filters }: GetScheduleDaysInput)
     error?: undefined;
 }>;
 declare function getTeacherSchedulesAction(params: Omit<ScheduleFilterParams, 'orgId' | 'classId' | 'roomId'>): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -299,52 +328,56 @@ declare function getTeacherSchedulesAction(params: Omit<ScheduleFilterParams, 'o
         teacher: {
             id: string;
             user: {
-                avatar_url: string | null;
                 firstName: string | null;
                 lastName: string | null;
+                avatar_url: string | null;
             };
         };
         room: {
-            id: string;
             name: string;
+            id: string;
         };
         class: {
-            id: string;
             name: string;
+            id: string;
         };
         group: {
-            id: string;
             name: string;
+            id: string;
         } | null;
         course: {
-            id: string;
             name: string;
+            id: string;
         };
     } & {
         id: string;
-        classId: string;
-        groupId: string | null;
-        courseId: string;
-        teacherId: string;
-        roomId: string;
-        weekRecurrenceId: string | null;
         createdAt: Date;
-        deletedAt: Date | null;
         updatedAt: Date;
+        deletedAt: Date | null;
+        isLocked: boolean;
+        classId: string;
+        teacherId: string;
+        courseId: string;
+        scheduleType: __generated_prisma_enums.ScheduleType;
+        groupId: string | null;
         status: __generated_prisma_enums.ScheduleStatus;
         notes: string | null;
-        endTime: Date;
+        roomId: string;
         startTime: Date;
-        isLocked: boolean;
-        confirmed: boolean;
-        notifiedAt: Date | null;
-        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
-        scheduleType: __generated_prisma_enums.ScheduleType;
+        endTime: Date;
         statusChangedAt: Date | null;
+        confirmed: boolean;
+        weekRecurrenceId: string | null;
+        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
+        notifiedAt: Date | null;
     })[];
     error?: undefined;
 }>;
 declare function getTeacherDailyScheduleAction(input?: GetTeacherDailyScheduleInput): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -352,17 +385,12 @@ declare function getTeacherDailyScheduleAction(input?: GetTeacherDailyScheduleIn
         id: string;
         status: __generated_prisma_enums.ScheduleStatus;
         notes: string | null;
-        endTime: Date;
         startTime: Date;
+        endTime: Date;
         confirmed: boolean;
-        session: {
-            id: string;
-            status: __generated_prisma_enums.SessionStatus;
-            checkIn: Date | null;
-        } | null;
         room: {
-            locationId: string | null;
             name: string;
+            locationId: string | null;
         };
         class: {
             name: string;
@@ -380,11 +408,20 @@ declare function getTeacherDailyScheduleAction(input?: GetTeacherDailyScheduleIn
         course: {
             name: string;
         };
+        session: {
+            id: string;
+            status: __generated_prisma_enums.SessionStatus;
+            checkIn: Date | null;
+        } | null;
     }[];
     error?: undefined;
 }>;
 
 declare function createScheduleAction(data: CreateScheduleOutput): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -394,53 +431,57 @@ declare function createScheduleAction(data: CreateScheduleOutput): Promise<{
             userId: string;
             user: {
                 id: string;
-                avatar_url: string | null;
                 firstName: string | null;
                 lastName: string | null;
+                avatar_url: string | null;
             };
         };
         room: {
-            id: string;
             name: string;
+            id: string;
         };
         class: {
-            id: string;
             name: string;
+            id: string;
         };
         group: {
-            id: string;
             name: string;
+            id: string;
         } | null;
         course: {
-            id: string;
             name: string;
+            id: string;
         };
     } & {
-        orgId: string;
         id: string;
-        classId: string;
-        groupId: string | null;
-        courseId: string;
-        teacherId: string;
-        roomId: string;
-        weekRecurrenceId: string | null;
+        orgId: string;
         createdAt: Date;
-        deletedAt: Date | null;
         updatedAt: Date;
+        deletedAt: Date | null;
+        isLocked: boolean;
+        classId: string;
+        teacherId: string;
+        courseId: string;
+        scheduleType: __generated_prisma_enums.ScheduleType;
+        groupId: string | null;
         status: __generated_prisma_enums.ScheduleStatus;
         notes: string | null;
-        endTime: Date;
+        roomId: string;
         startTime: Date;
-        isLocked: boolean;
-        confirmed: boolean;
-        notifiedAt: Date | null;
-        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
-        scheduleType: __generated_prisma_enums.ScheduleType;
+        endTime: Date;
         statusChangedAt: Date | null;
+        confirmed: boolean;
+        weekRecurrenceId: string | null;
+        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
+        notifiedAt: Date | null;
     };
     error?: undefined;
 }>;
 declare function updateScheduleAction(input: UpdateScheduleInput): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -450,53 +491,57 @@ declare function updateScheduleAction(input: UpdateScheduleInput): Promise<{
             userId: string;
             user: {
                 id: string;
-                avatar_url: string | null;
                 firstName: string | null;
                 lastName: string | null;
+                avatar_url: string | null;
             };
         };
         room: {
-            id: string;
             name: string;
+            id: string;
         };
         class: {
-            id: string;
             name: string;
+            id: string;
         };
         group: {
-            id: string;
             name: string;
+            id: string;
         } | null;
         course: {
-            id: string;
             name: string;
+            id: string;
         };
     } & {
-        orgId: string;
         id: string;
-        classId: string;
-        groupId: string | null;
-        courseId: string;
-        teacherId: string;
-        roomId: string;
-        weekRecurrenceId: string | null;
+        orgId: string;
         createdAt: Date;
-        deletedAt: Date | null;
         updatedAt: Date;
+        deletedAt: Date | null;
+        isLocked: boolean;
+        classId: string;
+        teacherId: string;
+        courseId: string;
+        scheduleType: __generated_prisma_enums.ScheduleType;
+        groupId: string | null;
         status: __generated_prisma_enums.ScheduleStatus;
         notes: string | null;
-        endTime: Date;
+        roomId: string;
         startTime: Date;
-        isLocked: boolean;
-        confirmed: boolean;
-        notifiedAt: Date | null;
-        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
-        scheduleType: __generated_prisma_enums.ScheduleType;
+        endTime: Date;
         statusChangedAt: Date | null;
+        confirmed: boolean;
+        weekRecurrenceId: string | null;
+        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
+        notifiedAt: Date | null;
     };
     error?: undefined;
 }>;
 declare function deleteScheduleAction(scheduleId: string): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -504,6 +549,10 @@ declare function deleteScheduleAction(scheduleId: string): Promise<{
     error?: undefined;
 }>;
 declare function restoreScheduleAction(scheduleId: string): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -513,49 +562,49 @@ declare function restoreScheduleAction(scheduleId: string): Promise<{
             userId: string;
             user: {
                 id: string;
-                avatar_url: string | null;
                 firstName: string | null;
                 lastName: string | null;
+                avatar_url: string | null;
             };
         };
         room: {
-            id: string;
             name: string;
+            id: string;
         };
         class: {
-            id: string;
             name: string;
+            id: string;
         };
         group: {
-            id: string;
             name: string;
+            id: string;
         } | null;
         course: {
-            id: string;
             name: string;
+            id: string;
         };
     } & {
-        orgId: string;
         id: string;
-        classId: string;
-        groupId: string | null;
-        courseId: string;
-        teacherId: string;
-        roomId: string;
-        weekRecurrenceId: string | null;
+        orgId: string;
         createdAt: Date;
-        deletedAt: Date | null;
         updatedAt: Date;
+        deletedAt: Date | null;
+        isLocked: boolean;
+        classId: string;
+        teacherId: string;
+        courseId: string;
+        scheduleType: __generated_prisma_enums.ScheduleType;
+        groupId: string | null;
         status: __generated_prisma_enums.ScheduleStatus;
         notes: string | null;
-        endTime: Date;
+        roomId: string;
         startTime: Date;
-        isLocked: boolean;
-        confirmed: boolean;
-        notifiedAt: Date | null;
-        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
-        scheduleType: __generated_prisma_enums.ScheduleType;
+        endTime: Date;
         statusChangedAt: Date | null;
+        confirmed: boolean;
+        weekRecurrenceId: string | null;
+        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
+        notifiedAt: Date | null;
     };
     error?: undefined;
 }>;
@@ -566,6 +615,10 @@ declare function getStudentScheduleAction(params: {
     rangeStart: Date;
     rangeEnd: Date;
 }): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -573,48 +626,48 @@ declare function getStudentScheduleAction(params: {
         teacher: {
             id: string;
             user: {
-                avatar_url: string | null;
                 firstName: string | null;
                 lastName: string | null;
+                avatar_url: string | null;
             };
         };
         room: {
-            id: string;
             name: string;
+            id: string;
         };
         class: {
-            id: string;
             name: string;
+            id: string;
         };
         group: {
-            id: string;
             name: string;
+            id: string;
         } | null;
         course: {
-            id: string;
             name: string;
+            id: string;
         };
     } & {
         id: string;
-        classId: string;
-        groupId: string | null;
-        courseId: string;
-        teacherId: string;
-        roomId: string;
-        weekRecurrenceId: string | null;
         createdAt: Date;
-        deletedAt: Date | null;
         updatedAt: Date;
+        deletedAt: Date | null;
+        isLocked: boolean;
+        classId: string;
+        teacherId: string;
+        courseId: string;
+        scheduleType: __generated_prisma_enums.ScheduleType;
+        groupId: string | null;
         status: __generated_prisma_enums.ScheduleStatus;
         notes: string | null;
-        endTime: Date;
+        roomId: string;
         startTime: Date;
-        isLocked: boolean;
-        confirmed: boolean;
-        notifiedAt: Date | null;
-        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
-        scheduleType: __generated_prisma_enums.ScheduleType;
+        endTime: Date;
         statusChangedAt: Date | null;
+        confirmed: boolean;
+        weekRecurrenceId: string | null;
+        notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
+        notifiedAt: Date | null;
     })[];
     error?: undefined;
 }>;
@@ -629,53 +682,57 @@ declare function getStudentSchedules(groupIds: string[], params: {
     teacher: {
         id: string;
         user: {
-            avatar_url: string | null;
             firstName: string | null;
             lastName: string | null;
+            avatar_url: string | null;
         };
     };
     room: {
-        id: string;
         name: string;
+        id: string;
     };
     class: {
-        id: string;
         name: string;
+        id: string;
     };
     group: {
-        id: string;
         name: string;
+        id: string;
     } | null;
     course: {
-        id: string;
         name: string;
+        id: string;
     };
 } & {
     id: string;
-    classId: string;
-    groupId: string | null;
-    courseId: string;
-    teacherId: string;
-    roomId: string;
-    weekRecurrenceId: string | null;
     createdAt: Date;
-    deletedAt: Date | null;
     updatedAt: Date;
+    deletedAt: Date | null;
+    isLocked: boolean;
+    classId: string;
+    teacherId: string;
+    courseId: string;
+    scheduleType: __generated_prisma_enums.ScheduleType;
+    groupId: string | null;
     status: __generated_prisma_enums.ScheduleStatus;
     notes: string | null;
-    endTime: Date;
+    roomId: string;
     startTime: Date;
-    isLocked: boolean;
-    confirmed: boolean;
-    notifiedAt: Date | null;
-    notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
-    scheduleType: __generated_prisma_enums.ScheduleType;
+    endTime: Date;
     statusChangedAt: Date | null;
+    confirmed: boolean;
+    weekRecurrenceId: string | null;
+    notifyState: __generated_prisma_enums.ScheduleNotifyState | null;
+    notifiedAt: Date | null;
 })[]>;
 
 type GetStudentSchedulesDto = Awaited<ReturnType<typeof getStudentSchedules>>;
 
 declare function getPlanningResourcesAction(classId: string): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -685,12 +742,12 @@ declare function getPlanningResourcesAction(classId: string): Promise<{
             name: string;
         };
         rooms: {
-            id: string;
             name: string;
+            id: string;
         }[];
         groups: {
-            id: string;
             name: string;
+            id: string;
         }[];
         courses: {
             id: string;
@@ -707,13 +764,17 @@ declare function getPlanningResourcesAction(classId: string): Promise<{
     error?: undefined;
 }>;
 declare function getOrgPlanningResourcesAction(): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
     data: {
         classes: {
-            id: string;
             name: string;
+            id: string;
         }[];
         teachers: {
             id: string;
@@ -721,8 +782,8 @@ declare function getOrgPlanningResourcesAction(): Promise<{
             avatarUrl: string | null;
         }[];
         rooms: {
-            id: string;
             name: string;
+            id: string;
         }[];
     };
     error?: undefined;
@@ -822,6 +883,10 @@ type CheckConflictsActionParams = {
     excludeScheduleId?: string;
 };
 declare function checkConflictsAction(params: CheckConflictsActionParams): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -835,12 +900,12 @@ declare function getPlanningResources(classId: string, orgId: string): Promise<{
         name: string;
     };
     rooms: {
-        id: string;
         name: string;
+        id: string;
     }[];
     groups: {
-        id: string;
         name: string;
+        id: string;
     }[];
     courses: {
         id: string;
@@ -865,8 +930,8 @@ declare function getPlanningResources(classId: string, orgId: string): Promise<{
  */
 declare function getOrgPlanningResources(orgId: string): Promise<{
     classes: {
-        id: string;
         name: string;
+        id: string;
     }[];
     teachers: {
         id: string;
@@ -874,8 +939,8 @@ declare function getOrgPlanningResources(orgId: string): Promise<{
         avatarUrl: string | null;
     }[];
     rooms: {
-        id: string;
         name: string;
+        id: string;
     }[];
 }>;
 
@@ -893,26 +958,30 @@ declare function getClassesAction({ yearId, programTrackId, name, level }?: {
     name?: string;
     level?: Level;
 }): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
     data: {
-        id: string;
-        academicYearId: string;
-        programTrackId: string;
         name: string;
+        id: string;
+        programTrackId: string;
         level: Level;
+        academicYearId: string;
+        academicYear: {
+            name: string;
+            id: string;
+        };
+        programTrack: {
+            name: string;
+            id: string;
+        };
         _count: {
             courses: number;
             studentEnrollments: number;
-        };
-        academicYear: {
-            id: string;
-            name: string;
-        };
-        programTrack: {
-            id: string;
-            name: string;
         };
     }[];
     error?: undefined;
@@ -924,14 +993,18 @@ declare const getPersonalClassesSchema: v.ObjectSchema<{
 type GetPersonalClassesInput = v.InferInput<typeof getPersonalClassesSchema>;
 
 declare function getPersonalClassesAction(input?: GetPersonalClassesInput): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
     data: {
-        type: __generated_prisma_enums.ClassType;
-        id: string;
         name: string;
+        id: string;
         updatedAt: Date;
+        type: __generated_prisma_enums.ClassType;
         _count: {
             courses: number;
             studentEnrollments: number;
@@ -951,22 +1024,22 @@ declare function getClasses({ orgId, yearId, programTrackId, name, level }: {
     name?: string;
     level?: Level$1;
 }): Promise<{
-    id: string;
-    academicYearId: string;
-    programTrackId: string;
     name: string;
+    id: string;
+    programTrackId: string;
     level: Level$1;
+    academicYearId: string;
+    academicYear: {
+        name: string;
+        id: string;
+    };
+    programTrack: {
+        name: string;
+        id: string;
+    };
     _count: {
         courses: number;
         studentEnrollments: number;
-    };
-    academicYear: {
-        id: string;
-        name: string;
-    };
-    programTrack: {
-        id: string;
-        name: string;
     };
 }[]>;
 
@@ -1000,8 +1073,8 @@ declare function registerDeviceAction(input: RegisterDeviceInput): Promise<{
         };
         session: {
             id: string;
-            deviceId: string;
             createdAt: Date;
+            deviceId: string;
         };
         publicKeyMismatch: boolean;
     };
@@ -1025,6 +1098,7 @@ declare function setPushTokenAction(input: SetPushTokenInput): Promise<{
 declare const signupPersonalSchema: v.ObjectSchema<{
     readonly email: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.TrimAction, v.EmailAction<string, "Email invalide">]>;
     readonly password: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.MinLengthAction<string, 8, "Mot de passe trop court">]>;
+    readonly next: v.OptionalSchema<v.StringSchema<undefined>, undefined>;
 }, undefined>;
 type SignupPersonalInput = InferInput<typeof signupPersonalSchema>;
 
@@ -1039,11 +1113,15 @@ declare function signupPersonalDesktopAction(input: SignupPersonalInput): Promis
 }>;
 
 declare function getCurrentUserAction(): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
+    error: "Not authenticated, please login first.";
+    data?: undefined;
+} | {
     data: _attendancy_user.ClientUser;
     error?: undefined;
-} | {
-    error: string;
-    data?: undefined;
 }>;
 
 declare const resourceTypeSchema: v.EnumSchema<{
@@ -1080,42 +1158,54 @@ declare const updateCourseReminderSchema: v.ObjectSchema<{
 type UpdateCourseReminderInput = v.InferInput<typeof updateCourseReminderSchema>;
 
 declare function getNotifications(limit?: number): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
     data: {
-        metadata: _prisma_client_runtime_client.JsonValue;
-        message: string;
-        orgId: string | null;
         id: string;
+        orgId: string | null;
         createdAt: Date;
         updatedAt: Date;
-        resourceId: string | null;
+        message: string;
         resourceType: __generated_prisma_enums.Resource | null;
-        read: boolean;
+        resourceId: string | null;
         event: __generated_prisma_enums.NotificationEvent | null;
+        read: boolean;
+        metadata: _prisma_client_runtime_client.JsonValue;
     }[];
     error?: undefined;
 }>;
 declare function getUnread(limit?: number): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
     data: {
-        metadata: _prisma_client_runtime_client.JsonValue;
-        message: string;
-        orgId: string | null;
         id: string;
+        orgId: string | null;
         createdAt: Date;
         updatedAt: Date;
-        resourceId: string | null;
+        message: string;
         resourceType: __generated_prisma_enums.Resource | null;
-        read: boolean;
+        resourceId: string | null;
         event: __generated_prisma_enums.NotificationEvent | null;
+        read: boolean;
+        metadata: _prisma_client_runtime_client.JsonValue;
     }[];
     error?: undefined;
 }>;
 declare function getUnreadCount(): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1124,6 +1214,10 @@ declare function getUnreadCount(): Promise<{
 }>;
 
 declare function markNotificationAsRead(notificationId: string): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1131,6 +1225,10 @@ declare function markNotificationAsRead(notificationId: string): Promise<{
     error?: undefined;
 }>;
 declare function markAllRead(): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1138,6 +1236,10 @@ declare function markAllRead(): Promise<{
     error?: undefined;
 }>;
 declare function deleteNotification(notificationId: string): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1146,6 +1248,10 @@ declare function deleteNotification(notificationId: string): Promise<{
 }>;
 
 declare function getCourseReminderPreferenceAction(): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1156,6 +1262,10 @@ declare function getCourseReminderPreferenceAction(): Promise<{
 }>;
 
 declare function updateCourseReminderPreferenceAction(input: UpdateCourseReminderInput): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1180,6 +1290,10 @@ type NotifyChannelMembersInput = v.InferInput<typeof notifyChannelMembersSchema>
  * `excludedIds` ne peut que réduire la liste des destinataires, jamais l'élargir.
  */
 declare function notifyChannelMembersAction(input: NotifyChannelMembersInput): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1188,28 +1302,28 @@ declare function notifyChannelMembersAction(input: NotifyChannelMembersInput): P
 }>;
 
 declare function getNotificationsForUser(userId: string, limit?: number): Promise<{
-    metadata: _prisma_client_runtime_client.JsonValue;
-    message: string;
-    orgId: string | null;
     id: string;
+    orgId: string | null;
     createdAt: Date;
     updatedAt: Date;
-    resourceId: string | null;
+    message: string;
     resourceType: __generated_prisma_enums.Resource | null;
-    read: boolean;
+    resourceId: string | null;
     event: __generated_prisma_enums.NotificationEvent | null;
+    read: boolean;
+    metadata: _prisma_client_runtime_client.JsonValue;
 }[]>;
 declare function getUnreadNotificationsForUser(userId: string, limit?: number): Promise<{
-    metadata: _prisma_client_runtime_client.JsonValue;
-    message: string;
-    orgId: string | null;
     id: string;
+    orgId: string | null;
     createdAt: Date;
     updatedAt: Date;
-    resourceId: string | null;
+    message: string;
     resourceType: __generated_prisma_enums.Resource | null;
-    read: boolean;
+    resourceId: string | null;
     event: __generated_prisma_enums.NotificationEvent | null;
+    read: boolean;
+    metadata: _prisma_client_runtime_client.JsonValue;
 }[]>;
 declare function getUnreadCountForUser(userId: string): Promise<number>;
 
@@ -1309,18 +1423,18 @@ declare function getMessagesAction(input: GetMessagesInput): Promise<{
             } | null;
         } | null;
         id: string;
-        channelId: string;
-        parentId: string | null;
         createdAt: Date;
         updatedAt: Date;
+        channelId: string;
         content: string;
         editedAt: Date | null;
+        parentId: string | null;
         user: {
             id: string;
             updatedAt: Date;
-            avatar_url: string | null;
             firstName: string | null;
             lastName: string | null;
+            avatar_url: string | null;
         } | null;
     }[];
     error?: undefined;
@@ -1355,18 +1469,18 @@ declare function getOlderMessagesAction(input: GetOlderMessagesInput): Promise<{
                 } | null;
             } | null;
             id: string;
-            channelId: string;
-            parentId: string | null;
             createdAt: Date;
             updatedAt: Date;
+            channelId: string;
             content: string;
             editedAt: Date | null;
+            parentId: string | null;
             user: {
                 id: string;
                 updatedAt: Date;
-                avatar_url: string | null;
                 firstName: string | null;
                 lastName: string | null;
+                avatar_url: string | null;
             } | null;
         }[];
         hasMore: boolean;
@@ -1375,20 +1489,8 @@ declare function getOlderMessagesAction(input: GetOlderMessagesInput): Promise<{
     code?: undefined;
 }>;
 
-declare const ERROR_CODES: {
-    readonly UNAUTHORIZED: "UNAUTHORIZED";
-    readonly FORBIDDEN: "FORBIDDEN";
-    readonly NOT_FOUND: "NOT_FOUND";
-    readonly BAD_REQUEST: "BAD_REQUEST";
-    readonly SERVER: "SERVER";
-    readonly ORG_NOT_FOUND: "ORG_NOT_FOUND";
-    readonly CONFLICT: "CONFLICT";
-    readonly UNAVAILABLE: "UNAVAILABLE";
-    readonly VALIDATION: "VALIDATION";
-};
-type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
-
 declare function createMessageAction(input: CreateMessageInput): Promise<{
+    data?: undefined;
     error: string;
     code: ErrorCode;
 } | {
@@ -1399,6 +1501,10 @@ declare function createMessageAction(input: CreateMessageInput): Promise<{
     };
 }>;
 declare function updateMessageAction(input: UpdateMessageInput): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1414,23 +1520,27 @@ declare function updateMessageAction(input: UpdateMessageInput): Promise<{
             } | null;
         } | null;
         id: string;
-        channelId: string;
-        parentId: string | null;
         createdAt: Date;
         updatedAt: Date;
+        channelId: string;
         content: string;
         editedAt: Date | null;
+        parentId: string | null;
         user: {
             id: string;
             updatedAt: Date;
-            avatar_url: string | null;
             firstName: string | null;
             lastName: string | null;
+            avatar_url: string | null;
         } | null;
     };
     error?: undefined;
 }>;
 declare function removeMessageAction(messageId: string): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1452,18 +1562,18 @@ declare function getMessages(channelId: string, orgId: string, limit?: number): 
         } | null;
     } | null;
     id: string;
-    channelId: string;
-    parentId: string | null;
     createdAt: Date;
     updatedAt: Date;
+    channelId: string;
     content: string;
     editedAt: Date | null;
+    parentId: string | null;
     user: {
         id: string;
         updatedAt: Date;
-        avatar_url: string | null;
         firstName: string | null;
         lastName: string | null;
+        avatar_url: string | null;
     } | null;
 }[]>;
 
@@ -1516,12 +1626,12 @@ declare function getBridgeMessagesAction(input: GetBridgeMessagesInput): Promise
         items: {
             signature: string | null;
             id: string;
-            userId: string | null;
-            channelId: string;
-            parentId: string | null;
             createdAt: Date;
             updatedAt: Date;
+            userId: string | null;
+            channelId: string;
             content: string;
+            parentId: string | null;
             user: {
                 firstName: string | null;
                 lastName: string | null;
@@ -1531,6 +1641,7 @@ declare function getBridgeMessagesAction(input: GetBridgeMessagesInput): Promise
         next: BridgeCursor;
         channelId: string;
     } | {
+        data?: undefined;
         error: string;
         code: ErrorCode;
         channelId: string;
@@ -1558,6 +1669,10 @@ declare const completeSessionSchema: v.ObjectSchema<{
 type CompleteSessionInput = v.InferInput<typeof completeSessionSchema>;
 
 declare function getTeacherPastSessionsAction(input: GetTeacherPastSessionsInput): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1568,8 +1683,8 @@ declare function getTeacherPastSessionsAction(input: GetTeacherPastSessionsInput
             attendanceValidatedAt: Date | null;
             schedule: {
                 id: string;
-                endTime: Date;
                 startTime: Date;
+                endTime: Date;
                 room: {
                     name: string;
                 };
@@ -1592,6 +1707,10 @@ declare function getTeacherPastSessionsAction(input: GetTeacherPastSessionsInput
     error?: undefined;
 }>;
 declare function getSessionReportAction(sessionId: string): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1661,6 +1780,10 @@ type StartSessionInput$1 = {
     } | null;
 };
 declare function startSessionAction({ scheduleId, coords }: StartSessionInput$1): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1674,6 +1797,10 @@ declare function startSessionAction({ scheduleId, coords }: StartSessionInput$1)
     error?: undefined;
 }>;
 declare function completeSessionAction(input: CompleteSessionInput): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1691,6 +1818,10 @@ declare function completeSessionAction(input: CompleteSessionInput): Promise<{
 }>;
 
 declare function generateTokenAction(sessionId: string): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1709,8 +1840,8 @@ declare function getTeacherPastSessions(teacherId: string, orgId: string, page: 
         attendanceValidatedAt: Date | null;
         schedule: {
             id: string;
-            endTime: Date;
             startTime: Date;
+            endTime: Date;
             room: {
                 name: string;
             };
@@ -1736,6 +1867,10 @@ type GetTeacherPastSessionsDto = Awaited<ReturnType<typeof getTeacherPastSession
 declare function getScheduleAttendancesAction({ scheduleId }: {
     scheduleId: string;
 }): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1746,9 +1881,9 @@ declare function getScheduleAttendancesAction({ scheduleId }: {
         student: {
             user: {
                 id: string;
-                avatar_url: string | null;
                 firstName: string | null;
                 lastName: string | null;
+                avatar_url: string | null;
             };
         };
     }[];
@@ -1757,6 +1892,10 @@ declare function getScheduleAttendancesAction({ scheduleId }: {
 declare function getScheduleClosingRosterAction({ scheduleId }: {
     scheduleId: string;
 }): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1785,6 +1924,10 @@ declare function getScheduleClosingRosterAction({ scheduleId }: {
 declare function confirmAttendanceAction({ attendanceId }: {
     attendanceId: string;
 }): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1799,6 +1942,10 @@ declare function confirmAttendanceAction({ attendanceId }: {
 declare function confirmAllAttendancesAction({ scheduleId }: {
     scheduleId: string;
 }): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1809,16 +1956,23 @@ declare function confirmAllAttendancesAction({ scheduleId }: {
     error?: undefined;
 }>;
 
-declare function getScheduleAttendances(scheduleId: string): Promise<{
+/**
+ * Présences d'une séance, cloisonnées par organisation.
+ * `teacherId` limite en plus la lecture aux séances de cet enseignant.
+ */
+declare function getScheduleAttendances(scheduleId: string, { orgId, teacherId }: {
+    orgId: string;
+    teacherId?: string;
+}): Promise<{
     id: string;
     status: AttendanceStatus;
     recordedAt: Date;
     student: {
         user: {
             id: string;
-            avatar_url: string | null;
             firstName: string | null;
             lastName: string | null;
+            avatar_url: string | null;
         };
     };
 }[]>;
@@ -1869,31 +2023,39 @@ declare function updateChannelMuteByUserAction(input: UpdateChannelMuteInput): P
 }>;
 
 declare function getChannelsAction(): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
     data: {
-        type: __generated_prisma_enums.ChannelType;
+        name: string | null;
         id: string;
+        createdAt: Date;
+        type: __generated_prisma_enums.ChannelType;
         classId: string | null;
         groupId: string | null;
-        name: string | null;
-        createdAt: Date;
         isPrivate: boolean;
     }[];
     error?: undefined;
 }>;
 declare function getChannelAction(channelId: string): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
     data: {
-        type: __generated_prisma_enums.ChannelType;
+        name: string | null;
         id: string;
+        createdAt: Date;
+        type: __generated_prisma_enums.ChannelType;
         classId: string | null;
         groupId: string | null;
-        name: string | null;
-        createdAt: Date;
         isPrivate: boolean;
     } | null;
     error?: undefined;
@@ -1939,36 +2101,48 @@ declare const updateChannelSchema: v.ObjectSchema<Record<"channelId", v.SchemaWi
 type UpdateChannelInput = v.InferInput<typeof updateChannelSchema>;
 
 declare function createChannelAction(input: CreateChannelInput): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
     data: {
-        type: __generated_prisma_enums.ChannelType;
+        name: string | null;
         id: string;
+        createdAt: Date;
+        type: __generated_prisma_enums.ChannelType;
         classId: string | null;
         groupId: string | null;
-        name: string | null;
-        createdAt: Date;
         isPrivate: boolean;
     };
     error?: undefined;
 }>;
 declare function updateChannelAction(input: UpdateChannelInput): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
     data: {
-        type: __generated_prisma_enums.ChannelType;
+        name: string | null;
         id: string;
+        createdAt: Date;
+        type: __generated_prisma_enums.ChannelType;
         classId: string | null;
         groupId: string | null;
-        name: string | null;
-        createdAt: Date;
         isPrivate: boolean;
     };
     error?: undefined;
 }>;
 declare function removeChannelAction(channelId: string): Promise<{
+    data?: undefined;
+    error: string;
+    code: ErrorCode;
+} | {
     error: string;
     data?: undefined;
 } | {
@@ -1979,21 +2153,21 @@ declare function removeChannelAction(channelId: string): Promise<{
 }>;
 
 declare function getChannels(orgId: string): Promise<{
-    type: __generated_prisma_enums.ChannelType;
+    name: string | null;
     id: string;
+    createdAt: Date;
+    type: __generated_prisma_enums.ChannelType;
     classId: string | null;
     groupId: string | null;
-    name: string | null;
-    createdAt: Date;
     isPrivate: boolean;
 }[]>;
 declare function getChannel(channelId: string, orgId: string): Promise<{
-    type: __generated_prisma_enums.ChannelType;
+    name: string | null;
     id: string;
+    createdAt: Date;
+    type: __generated_prisma_enums.ChannelType;
     classId: string | null;
     groupId: string | null;
-    name: string | null;
-    createdAt: Date;
     isPrivate: boolean;
 } | null>;
 
@@ -2060,8 +2234,8 @@ declare const ACTIONS: {
  * Champs critiques : servent à autoriser ou à rejouer une invitation.
  * Ne doivent jamais atteindre un composant client.
  */
-declare const SENSITIVE_USER_KEYS: readonly ["organizations", "invited_by", "invitationType"];
-declare const SENSITIVE_ORGANIZATION_KEYS: readonly ["responsable", "departmentId", "studentId", "teacherId", "parentId", "directionId"];
+declare const SENSITIVE_USER_KEYS: readonly ["invited_by", "invitationType"];
+declare const SENSITIVE_ORGANIZATION_KEYS: readonly ["responsable", "studentId", "teacherId", "parentId", "directionId"];
 type PublicOrganization = Omit<Organization, (typeof SENSITIVE_ORGANIZATION_KEYS)[number]>;
 /**
  * UserInfo sans les champs critiques : le type à utiliser dans tous les composants client.

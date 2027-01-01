@@ -65,7 +65,6 @@ export interface AppMetadata {
   function?: Functions;
   status?: UserStatus;
   organization?: Organization;
-  organizations?: Organization[];
 }
 
 /**
@@ -93,7 +92,6 @@ export const APP_METADATA_KEYS = [
   "function",
   "status",
   "organization",
-  "organizations",
 ] as const satisfies readonly AppMetadataKey[];
 
 export const USER_METADATA_KEYS = [

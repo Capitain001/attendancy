@@ -27,7 +27,6 @@ export type AppMetadataPatch = Patch<AppMetadata>
  * Ne doivent jamais atteindre un composant client.
  */
 export const SENSITIVE_USER_KEYS = [
-  'organizations',    // chaque entrée porte les ids de profils
   'invited_by',
   // 'invitationToken', // token est safe et est utiliser
   'invitationType',
@@ -77,16 +76,7 @@ export type SupabaseUser = Omit<User, 'app_metadata' | 'user_metadata'> & {
     "slug": "havard-1",
     "logo": "https://kyitmnunzsqyhqbkzekk.supabase.co/storage/v1/object/public/logos/organizations/2f9867e8-99f8-4b30-8883-8b992cc107c4/logo.png",
     "permissions": [ "READ:COURSE", "UPDATE:STUDENT", "DELETE:STUDENT"] // peut etre adapter 
-  },
-  "organizations": [
-    {
-      "id": "2f9867e8-99f8-4b30-8883-8b992cc107c4",
-      "name": "havard",
-      "slug": "havard-1",
-      "logo": "https://kyitmnunzsqyhqbkzekk.supabase.co/storage/v1/object/public/logos/organizations/2f9867e8-99f8-4b30-8883-8b992cc107c4/logo.png",
-      "permissions": []
-    }
-  ]
+  }
 }
 
 // user_metadata (profil, modifiable par le client)

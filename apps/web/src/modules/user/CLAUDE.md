@@ -8,7 +8,7 @@ Récupérer et maintenir les informations de l'utilisateur courant avec un cache
 
 Les schémas de [types/user.ts](../../types/user.ts) sont la source unique des types et des clés :
 
-- `AppMetadataSchema` / `AppMetadata` / `APP_METADATA_KEYS` : `role`, `function`, `status`, `organization`, `organizations`. Ces données servent à l'accès et sont lues exclusivement depuis `app_metadata`.
+- `AppMetadataSchema` / `AppMetadata` / `APP_METADATA_KEYS` : `role`, `function`, `status`, `organization`. Ces données servent à l'accès et sont lues exclusivement depuis `app_metadata`.
 - `UserMetadataSchema` / `UserMetadata` / `USER_METADATA_KEYS` : `name`, `avatar_url`, `phone`, `isConnected`, `invited_by`, `invitationToken`, `invitationType`. Ce sont des données de profil modifiables par l'utilisateur ; elles ne doivent jamais servir à autoriser une action.
 - `AuthMetadata` : identifiant, email, états de confirmation et champs natifs/calculés — ce ne sont pas des clés de metadata à écrire.
 
@@ -57,9 +57,9 @@ Voir [userInfo.ts](userInfo.ts).
 
 - Dans les consommateurs serveur, préférer `getUserInfo()` plutôt que reconstruire manuellement la vue utilisateur.
 - Ne jamais autoriser une action à partir de `user_metadata`.
-- Ne jamais lire `role`, `function`, `status`, `organization` ou `organizations` dans `user_metadata`.
+- Ne jamais lire `role`, `function`, `status` ou `organization` dans `user_metadata`.
 - Toute modification d'accès passe par les helpers de [access.ts](access.ts), et invalide/rafraîchit le cache selon le helper utilisé.
 - `setUserAccess()` invalide le LRU après écriture ; la donnée fraîche doit être relue lors de la requête suivante. Ne pas relire `getUserInfo({ refresh: true })` après l'écriture dans la même requête, car `React.cache()` peut restaurer la valeur pré-écriture.
 - Après mutation profil → `removeUser(userId)` ou `getUserInfo({ refresh: true })`.
 - `UserInfo` est `Partial<>` — toujours guard les champs avant usage.
-- Dans `app_metadata`, `organization` représente l'organisation **courante / active** et `organizations` les appartenances connues.
+- Dans `app_metadata`, `organization` représente l'organisation **courante / active** ; la liste des adhésions se lit en base (service `user-organization`).

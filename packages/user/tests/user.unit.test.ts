@@ -32,7 +32,7 @@ describe("mapUserInfo", () => {
     expect(info.role).toBe(UserRoles.GUEST);
     expect(info.function).toBe(Functions.MEMBER);
     expect(info.status).toBe(UserStatus.PENDING);
-    expect(info.organizations).toEqual([]);
+    expect(info.organization).toBeUndefined();
     expect(info.name).toBe("alice");
     expect(info.email_verified).toBe(false);
     expect(info.phone_verified).toBe(false);
@@ -80,6 +80,18 @@ describe("mapUserInfo", () => {
   });
 });
 
+describe("legacy organizations key", () => {
+  it("is no longer mapped, even when still stored on the account", () => {
+    const info = mapUserInfo({
+      user: makeSupabaseUser({
+        app_metadata: { organizations: [{ id: "org-1" }] },
+      }),
+    });
+
+    expect(info).not.toHaveProperty("organizations");
+  });
+});
+
 describe("toPresenceUser", () => {
   it("emits only PRESENCE_USER_KEYS and strips sensitive fields", () => {
     const info = mapUserInfo({
@@ -88,7 +100,6 @@ describe("toPresenceUser", () => {
         app_metadata: {
           role: UserRoles.TEACHER,
           organization: { id: "org-1", teacherId: "t-1" },
-          organizations: [{ id: "org-1" }],
         },
         user_metadata: {
           name: "Prof. Ada",

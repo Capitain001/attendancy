@@ -10,11 +10,11 @@ import {
 
 /**
  * Construit `UserInfo` à partir d'un utilisateur Supabase en fusionnant ses trois sources :
- * - `app_metadata`  : role, function, status, organization(s) (lu SANS repli sur user_metadata)
+ * - `app_metadata`  : role, function, status, organization (lu SANS repli sur user_metadata)
  * - `user_metadata` : name, avatar_url, phone, invitation... (profil, non fiable pour autoriser)
  * - champs natifs   : id, email, email_verified / phone_verified (dérivés de *_confirmed_at)
  *
- * Valeurs par défaut les plus restrictives : GUEST, PENDING, organizations = [].
+ * Valeurs par défaut les plus restrictives : GUEST, PENDING, aucune organisation.
  * L'appelant n'a pas à savoir de quel magasin provient une valeur.
  */
 export function mapUserInfo({ user }: { user: SupabaseUser }): UserInfo {
@@ -30,7 +30,6 @@ export function mapUserInfo({ user }: { user: SupabaseUser }): UserInfo {
     function: access.function || Functions.MEMBER,
     status: access.status || UserStatus.PENDING,
     organization: access.organization ?? undefined,
-    organizations: access.organizations || [],
     name: profile.name || user.email?.split("@")[0] || "",
     avatar_url: profile.avatar_url,
     phone: profile.phone,

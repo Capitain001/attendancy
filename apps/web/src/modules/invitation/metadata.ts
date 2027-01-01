@@ -51,7 +51,6 @@ export function generateInvitationMetadata(
     name: params.name,
     function: params.function || undefined,
     organization,
-    organizations: [organization],
     invited_by,
     status: userStatus,
     invitationStatus: "PENDING",

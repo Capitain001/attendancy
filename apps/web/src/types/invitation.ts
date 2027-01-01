@@ -44,7 +44,7 @@ export interface InvitationDetails {
  * le profil (complet et littéral, là où user_metadata les stocke en Partial / string).
  */
 export type InvitationMetadata =
-  Required<Pick<AppMetadata, 'role' | 'status' | 'organization' | 'organizations'>> &
+  Required<Pick<AppMetadata, 'role' | 'status' | 'organization'>> &
   Required<Pick<UserMetadata, 'invitationToken'>> & {
     name?: string
     function?: Functions

@@ -105,7 +105,7 @@ export class CacheInvalidation {
 
   /**
    * Invalide le cache après suppression d'une organisation
-   * Vérifie à la fois organization et organizations[]
+   * Cible les utilisateurs dont c'est l'organisation active, la seule gardée en cache
    * 
    * @param orgSlug - Slug de l'organisation supprimée
    * @returns Nombre d'utilisateurs invalidés
@@ -119,7 +119,7 @@ export class CacheInvalidation {
    *   // Suppression en base
    *   await deleteOrganization(orgSlug)
    *   
-   *   // Invalider tous les utilisateurs ayant accès à cette org
+   *   // Invalider les utilisateurs dont cette org est active
    *   const count = CacheInvalidation.onOrganizationDeleted(orgSlug)
    *   
    *   return Response.json({ success: true, invalidated: count })

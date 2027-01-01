@@ -157,8 +157,9 @@ export function removeUsersByOrg(orgSlug: string): number {
 }
 
 /**
- * Supprime tous les utilisateurs qui ont accès à une organisation spécifique
- * (vérifie à la fois organization et organizations[])
+ * Supprime du cache les utilisateurs dont l'organisation active est `orgSlug`.
+ * Une entrée du cache ne porte que l'organisation active : les autres adhésions
+ * n'y sont pas, il n'y a rien à invalider pour elles.
  * 
  * Utile quand:
  * - Une organisation est supprimée
@@ -172,29 +173,11 @@ export function removeUsersByOrg(orgSlug: string): number {
  * ```typescript
  * // Après suppression d'une organisation
  * const deleted = removeUsersByOrgAccess('acme-corp')
- * console.log(`${deleted} utilisateurs invalidés (organization + organizations)`)
+ * console.log(`${deleted} utilisateurs invalidés (organisation active)`)
  * ```
  */
 export function removeUsersByOrgAccess(orgSlug: string): number {
-  let deleted = 0
-  
-  for (const [userId, userInfo] of cache.entries()) {
-    // Vérifier l'organisation principale
-    const hasMainOrg = userInfo.organization?.slug === orgSlug
-    
-    // Vérifier dans la liste des organisations
-    const hasInOrgs = userInfo.organizations?.some(
-      org => org?.slug === orgSlug
-    ) || false
-    
-    // Si l'utilisateur a accès à cette organisation
-    if (hasMainOrg || hasInOrgs) {
-      cache.delete(userId)
-      deleted++
-    }
-  }
-  
-  return deleted
+  return removeUsersByOrg(orgSlug)
 }
 
 /**

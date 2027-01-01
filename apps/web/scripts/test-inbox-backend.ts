@@ -120,14 +120,6 @@ async function run() {
         slug: orgSlug,
         logo: 'https://example.com/logo.png',
       },
-      organizations: [
-        {
-          id: orgId,
-          name: org.name,
-          slug: orgSlug,
-          logo: 'https://example.com/logo.png',
-        },
-      ],
     }
 
     // Appel de la VRAIE fonction de production qui génère les métadonnées lors d'une invitation

@@ -22,7 +22,7 @@ Orchestre l'authentification, le contrôle d'accès (`authAccess`), l'inscriptio
 
 - **`orgId` toujours depuis `auth.data.orgId`** — jamais du body, des query params ou des headers.
 - **Dual-mode transparent** : `authAccess()` et `getUserInfo()` supportent nativement les cookies SSR (Web) et l'en-tête `Authorization: Bearer <token>` (clients Tauri via `/api/rpc/[action]`, vérifié par `createBearerClient()` dans `src/utils/supabase/bearer.ts`).
-- **Séparation `app_metadata` / `user_metadata`** : `role`, `function`, `status`, `organization` et `organizations` sont lus/écrits exclusivement dans `app_metadata` (`src/modules/user/access.ts`), jamais dans `user_metadata`.
+- **Séparation `app_metadata` / `user_metadata`** : `role`, `function`, `status` et `organization` sont lus/écrits exclusivement dans `app_metadata` (`src/modules/user/access.ts`), jamais dans `user_metadata`.
 - `"use server"` uniquement sur les fichiers d'actions (`actions/`, `members/actions.ts`, `members/complete-signup.ts`, `members/inbox-invitation.ts`, `profile/user.ts`, `rpc/actions.ts`).
 - Les helpers DB dans [`members/utils.ts`](./members/utils.ts) utilisent `import 'server-only'` et reçoivent le client Prisma ou transactionnel (`tx`) fourni par leur appelant.
 - `enrollStudentInClass` délègue à `createStudentEnrollmentRaw` du service `student-enrollment` ; les groupes ajoutés sont idempotents (`skipDuplicates: true`).
