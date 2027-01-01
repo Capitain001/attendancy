@@ -25,15 +25,14 @@ export async function createRoleSpecificEntity(
   tx: Omit<PrismaClient, "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends">,
   userId: string,
   role: Role,
-  orgId: string,
-  departmentId?: string | null
+  orgId: string
 ) {
   switch (role) {
     case "TEACHER":
       return await tx.teacher.upsert({
         where: { userId_orgId: { userId, orgId } },
-        create: { userId, orgId, departmentId: departmentId || undefined },
-        update: { deletedAt: null, ...(departmentId ? { departmentId } : {}) },
+        create: { userId, orgId },
+        update: { deletedAt: null },
       });
 
     case "STUDENT":

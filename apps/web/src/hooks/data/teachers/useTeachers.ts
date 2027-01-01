@@ -14,32 +14,29 @@ import type { GetTeacherItem } from "@/services/teacher/types";
  * @example
  * ```tsx
  * const { data, loading, error, refetch } = useTeachers({
- *   departmentId: "dep-123",
  *   status: "ACTIVE"
  * });
  * ```
  */
 export function useTeachers({
-  departmentId,
   status,
   staleTime,
   enabled = true,
 }: {
-  departmentId?: string;
   status?: "ACTIVE" | "INACTIVE";
   staleTime?: number;
   enabled?: boolean;
 }) {
   const fetchFn = useCallback(async () => {
-    const response = await getTeachersAction({departmentId});
+    const response = await getTeachersAction();
 
     if ("error" in response) {
       throw new Error(response.error);
     }
     return response.data || [];
-  }, [departmentId, status]);
+  }, [status]);
 
-  const entityName = `teachers-${departmentId}-${status}`;
+  const entityName = `teachers-${status}`;
 
   const entity = useEntity<GetTeacherItem>({
     entityName,

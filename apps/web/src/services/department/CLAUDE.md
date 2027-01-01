@@ -21,7 +21,7 @@ Gère les départements d'une organisation.
 ## Invariants
 
 - Pas de `deletedAt` — suppression = hard delete (`deleteDepartment`)
-- Suppression bloquée par P2003 si programTracks / teachers / UEs attachés (mappé dans `CONSTRAINT_ERROR`)
+- Suppression bloquée par P2003 si programTracks / UEs attachés (mappé dans `CONSTRAINT_ERROR`)
 - `@@unique([name, orgId])` → contrainte mappée dans `CONSTRAINT_ERROR`
 - Seule la DIRECTION peut créer / modifier / supprimer
 

@@ -9,6 +9,8 @@ import { FormDialog } from '@/components/ui/FormDialog'
 import { DialogFooter } from '@/components/ui/dialog'
 import { GetDepartmentsDto } from '@/services/department'
 import type { GetUEByIdDto } from '@/services/ue'
+import { UE_TYPE_LABELS } from '@/services/ue/constants'
+import type { UEType } from '@/generated/prisma/enums'
 
 type UE = NonNullable<GetUEByIdDto>
 
@@ -24,8 +26,9 @@ function EditForm({ ue, departments, close }: { ue: UE; departments: GetDepartme
     const departmentId = (fd.get('departmentId') as string) || null
     const description  = (fd.get('description') as string) || null
     const isOptional   = fd.get('isOptional') === 'true'
+    const type         = fd.get('type') as UEType
 
-    await update?.({ id: ue.id, data: { name, code, departmentId, description, isOptional } })
+    await update?.({ id: ue.id, data: { name, code, departmentId, description, isOptional, type } })
     
     close()
   }
@@ -68,8 +71,17 @@ function EditForm({ ue, departments, close }: { ue: UE; departments: GetDepartme
       )}
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="ue-type" className={input.label}>Type d'UE</label>
-        <select id="ue-type" name="isOptional" defaultValue={ue.isOptional ? 'true' : 'false'} className={input.base}>
+        <label htmlFor="ue-type" className={input.label}>Type d&apos;UE</label>
+        <select id="ue-type" name="type" defaultValue={ue.type} className={input.base}>
+          {Object.entries(UE_TYPE_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="ue-optional" className={input.label}>Caractère</label>
+        <select id="ue-optional" name="isOptional" defaultValue={ue.isOptional ? 'true' : 'false'} className={input.base}>
           <option value="false">Obligatoire</option>
           <option value="true">Optionnelle</option>
         </select>

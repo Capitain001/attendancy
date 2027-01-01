@@ -35,7 +35,6 @@ export const SENSITIVE_USER_KEYS = [
 
 export const SENSITIVE_ORGANIZATION_KEYS = [
   'responsable',
-  'departmentId',
   'studentId',
   'teacherId',
   'parentId',

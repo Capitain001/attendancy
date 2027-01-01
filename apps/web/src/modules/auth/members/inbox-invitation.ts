@@ -83,7 +83,6 @@ export async function acceptInboxInvitationAction(input: { invitationId: string 
   }
 
   const orgId = invitation.orgId
-  const departmentId = details.organization?.departmentId
   const senderId = details.invited_by?.id
   const enrollment = {
     classId:
@@ -131,7 +130,7 @@ export async function acceptInboxInvitationAction(input: { invitationId: string 
         await ensureUserOrganization(tx, { userId, orgId, role })
 
         // C. Créer l'entité métier selon le rôle (Teacher, Student, Parent, etc.)
-        const profile = await createRoleSpecificEntity(tx, userId, role, orgId, departmentId)
+        const profile = await createRoleSpecificEntity(tx, userId, role, orgId)
 
         // D. Assigner les fonctions
         await assignFunctionToUser(tx, userId, orgId, details.function, details.invited_by?.id)

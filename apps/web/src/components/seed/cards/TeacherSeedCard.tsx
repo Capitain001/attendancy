@@ -7,32 +7,22 @@ import { useSeedAction } from '@/hooks/data/seed'
 import { ButtonX } from '@/components/design/ButtonX'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { card, typography } from '@attendancy/ui/styles'
 import { cn } from '@/lib/utils'
 import { GraduationCap, Loader2, CheckCircle2, XCircle } from 'lucide-react'
 
 interface TeacherSeedCardProps {
   orgId: string
-  departments?: { id: string; name: string }[]
 }
 
-export function TeacherSeedCard({ orgId, departments = [] }: TeacherSeedCardProps) {
+export function TeacherSeedCard({ orgId }: TeacherSeedCardProps) {
   const [count, setCount] = useState<number>(10)
-  const [departmentId, setDepartmentId] = useState<string>('all')
 
   const { execute, isPending, result, error } = useSeedAction(generateTeachersAction)
 
   const handleGenerate = () => {
     execute(orgId, {
       count: Number(count) || 10,
-      departmentId: departmentId !== 'all' ? departmentId : undefined,
     })
   }
 
@@ -55,7 +45,7 @@ export function TeacherSeedCard({ orgId, departments = [] }: TeacherSeedCardProp
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="space-y-3">
         <div className="space-y-1.5">
           <Label htmlFor="teacher-count" className="text-xs">Nombre à générer</Label>
           <Input
@@ -67,22 +57,6 @@ export function TeacherSeedCard({ orgId, departments = [] }: TeacherSeedCardProp
             onChange={(e) => setCount(Math.max(1, parseInt(e.target.value) || 1))}
             disabled={isPending}
           />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="teacher-dept" className="text-xs">Département d'attachement</Label>
-          <Select value={departmentId} onValueChange={setDepartmentId} disabled={isPending}>
-            <SelectTrigger id="teacher-dept" className="w-full">
-              <SelectValue placeholder="Choisir un département" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Aléatoire (Aucun spécifique)</SelectItem>
-              {departments.map((dept) => (
-                <SelectItem key={dept.id} value={dept.id}>
-                  {dept.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
       </div>
 

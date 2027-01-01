@@ -35,9 +35,7 @@ name              String
 orgId             String             @db.Uuid
 organization      Organization       @relation(fields: [orgId], references: [id])
 programTracks     ProgramTrack[]
-teachers          Teacher[]
 ues               UE[]
-userOrganizations UserOrganization[]
 
 @@unique([name, orgId])
 @@index([orgId])

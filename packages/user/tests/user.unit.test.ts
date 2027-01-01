@@ -87,7 +87,7 @@ describe("toPresenceUser", () => {
         email: "teacher@example.com",
         app_metadata: {
           role: UserRoles.TEACHER,
-          organization: { id: "org-1", teacherId: "t-1", departmentId: "d-1" },
+          organization: { id: "org-1", teacherId: "t-1" },
           organizations: [{ id: "org-1" }],
         },
         user_metadata: {

@@ -20,7 +20,7 @@ export type AddUEData = Pick<
   | "description"
   | "imageUrl"
   | "isOptional"
->;
+> & Partial<Pick<UE, "type">>;
 
 
 export type CreateUeData = Omit<AddUEData, "orgId">;
@@ -35,6 +35,7 @@ export async function createUE(data: CreateUEOutput & { orgId: string }) {
         description:  data.description ?? null,
         departmentId: data.departmentId ?? null,
         isOptional:   data.isOptional,
+        type:         data.type,
         orgId:        data.orgId,
       },
       select: { id: true, name: true, code: true },
@@ -49,7 +50,7 @@ export async function updateUE(ueId: string, orgId: string, data: UpdateUEData) 
     prisma.uE.update({
       where: { id: ueId, orgId, deletedAt: null },
       data,
-      select: { id: true, name: true, code: true, description: true, departmentId: true, isOptional: true },
+      select: { id: true, name: true, code: true, description: true, departmentId: true, isOptional: true, type: true },
     })
   )
   // Fix : c'était 'UE_CREATED' — event dédié UE_UPDATED (ajouté dans cache.ts)

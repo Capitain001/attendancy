@@ -24,6 +24,7 @@ Catalogue des Unités d'Enseignement d'une organisation.
 - `deletedAt` = archivage (soft delete) — convention du projet : UE archivée reste dans l'historique
 - `removeUE` (DB) = soft delete → `archiveUEAction` (action) expose le terme domaine
 - @@unique([code, orgId]) + @@unique([name, departmentId]) mappés dans CONSTRAINT_ERROR
+- `type` (`UEType`) porte la nature de l'UE (ex. libre), jamais son nom ; libellés dans `constants.ts`
 - `departmentId` nullable — UE sans département autorisée
 - Pas de getAuthorization sur `getUEsAction` — lecture accessible à tout membre org authentifié
 

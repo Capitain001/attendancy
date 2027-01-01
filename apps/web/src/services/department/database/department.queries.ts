@@ -12,7 +12,7 @@ export async function getDepartments(orgId: string) {
     select: {
       id: true,
       name: true,
-      _count: { select: { programTracks: true, teachers: true, ues: true } },
+      _count: { select: { programTracks: true, ues: true } },
     },
     orderBy: { name: 'asc' },
   })

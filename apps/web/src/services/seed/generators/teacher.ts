@@ -1,7 +1,6 @@
 // src/services/seed/generators/teacher.ts
 import { prisma } from "@/lib/prisma";
 import { generateFakeIdentity } from "../utils/identity";
-import { pickRandom } from "../utils/random";
 import { buildSeedMark, createSeedBatchId } from "../tag/tag";
 import { ensureSeedingAllowed } from "../guards/guard";
 
@@ -9,10 +8,6 @@ export interface GenerateTeachersOptions {
   // Nombre d'enseignants à générer — c'est le "props" mentionné : optionnel,
   // défaut raisonnable pour un jeu de test.
   count?: number;
-  // Si fourni, tous les profs générés sont rattachés à ce département.
-  // Sinon, un département de l'org est tiré au hasard par prof (ou aucun,
-  // si l'org n'a pas encore de département — Teacher.departmentId est nullable).
-  departmentId?: string;
 }
 
 export interface GenerateTeacherResultItem {
@@ -33,16 +28,11 @@ export async function generateTeachers(
   const count = options.count ?? 10;
   const seedBatchId = createSeedBatchId();
 
-  const departments = options.departmentId
-    ? [{ id: options.departmentId }]
-    : await prisma.department.findMany({ where: { orgId }, select: { id: true } });
-
   const results: GenerateTeacherResultItem[] = [];
 
   for (let i = 0; i < count; i++) {
     try {
       const identity = generateFakeIdentity();
-      const departmentId = pickRandom(departments)?.id;
 
       const user = await prisma.user.create({
         data: {
@@ -54,7 +44,7 @@ export async function generateTeachers(
           dateOfBirth: identity.dateOfBirth,
           details: buildSeedMark(seedBatchId, "teacher"),
           userOrganizations: { create: { orgId, role: "TEACHER" } },
-          teacher: { create: { orgId, departmentId } },
+          teacher: { create: { orgId } },
         },
         select: {
           id: true,

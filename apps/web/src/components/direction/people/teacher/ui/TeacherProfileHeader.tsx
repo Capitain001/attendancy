@@ -2,7 +2,7 @@
 import UserIcon from '@/components/users/UserIcon'
 import { card } from '@attendancy/ui/styles'
 import { cn } from '@/lib/utils'
-import { Mail, Phone, Building2 } from 'lucide-react'
+import { Mail, Phone } from 'lucide-react'
 import type { GetTeacherNotNull } from '@/services/teacher'
 import { BackgroundPattern } from '@/components/design/BackgroundPattern'
 
@@ -89,23 +89,6 @@ export function TeacherProfileHeader({ teacher }: { teacher: GetTeacherNotNull }
           )}
         </div>
       </div>
-
-      {/* Section Département avec séparateur intégré (après contact) */}
-      {teacher.department && (
-        <div className="mt-6 space-y-3">
-          <div className="flex items-center gap-3">
-            <span className="text-[10px] sm:text-[11px] font-medium tracking-widest uppercase text-muted-foreground shrink-0">
-              DÉPARTEMENT
-            </span>
-            <div className="h-px bg-border/60 flex-1" />
-          </div>
-
-          <div className="flex items-center gap-2 text-xs sm:text-sm text-foreground">
-            <Building2 className="size-3.5 sm:size-4 text-muted-foreground stroke-[1.5] shrink-0" />
-            <span className="font-mono text-xs sm:text-sm">{teacher.department.name}</span>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

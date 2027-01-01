@@ -122,7 +122,7 @@ export function SeedPanel({ initialOrgId = '' }: SeedPanelProps) {
 
       {/* Grid of generator cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <TeacherSeedCard orgId={orgId} departments={departments} />
+        <TeacherSeedCard orgId={orgId} />
         <StudentSeedCard orgId={orgId} classes={classes} />
         <ParentSeedCard orgId={orgId} />
         <CourseTeacherSeedCard orgId={orgId} classes={classes} />

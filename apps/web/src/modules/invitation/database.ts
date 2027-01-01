@@ -46,7 +46,6 @@ function createAuditDetails(
     orgId: metadata.organization?.id!,
     role: metadata.role,
     function: metadata.function || undefined,
-    departmentId: metadata.organization?.departmentId || undefined,
   };
 }
 

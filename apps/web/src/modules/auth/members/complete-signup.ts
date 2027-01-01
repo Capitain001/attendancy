@@ -82,7 +82,6 @@ function extractInvitationContext(invitation: InvitationRecord) {
     role: (details.role ?? "STUDENT") as Role,
     firstName: details.name?.split(" ")[0] || invitation.email.split("@")[0],
     lastName: details.name?.split(" ").slice(1).join(" ") || "",
-    departmentId: details.organization?.departmentId,
   };
 }
 
@@ -95,7 +94,6 @@ async function createUserInOrganization(
     lastName: string;
     orgId: string;
     role: Role;
-    departmentId?: string;
   },
 ) {
   // tx.user.upsert
@@ -119,7 +117,7 @@ async function createUserInOrganization(
   });
 
   // 3. Créer l'entité métier selon le rôle (Student, Teacher, Parent, etc.)
-  const profile = await createRoleSpecificEntity(tx, createdUser.id, params.role, params.orgId, params.departmentId);
+  const profile = await createRoleSpecificEntity(tx, createdUser.id, params.role, params.orgId);
 
   return { createdUser, profile };
 }
@@ -155,7 +153,6 @@ function logSignupAudit(params: {
   invitationEmail: string;
   orgId: string;
   details: DatabaseInvitationDetails;
-  departmentId?: string;
 }) {
   logAuditAsync({
     userId: params.userId,
@@ -168,7 +165,6 @@ function logSignupAudit(params: {
       name: params.details.name,
       role: params.details.role,
       function: params.details.function,
-      departmentId: params.departmentId,
       invited_by: params.details.invited_by,
       invitationId: params.invitationId,
       action_type: "ACCEPT_INVITATION",
@@ -193,7 +189,7 @@ export async function completeSignup(): Promise<
 
     // 2. Valider l'invitation en base (jeton + correspondance avec l'email du compte)
     const invitation = await fetchAndValidateInvitation(user.invitationToken, user.email);
-    const { details, enrollment, orgId, role, firstName, lastName, departmentId } =
+    const { details, enrollment, orgId, role, firstName, lastName } =
       extractInvitationContext(invitation);
 
     const { profileId, createdUserId } = await prisma.$transaction(async (tx) => {
@@ -205,7 +201,6 @@ export async function completeSignup(): Promise<
         lastName,
         orgId,
         role,
-        departmentId,
       });
 
       // 4. Assigner les fonctions
@@ -279,7 +274,6 @@ export async function completeSignup(): Promise<
       invitationEmail: invitation.email,
       orgId,
       details,
-      departmentId,
     });
 
     // ✅ retour structuré avec data

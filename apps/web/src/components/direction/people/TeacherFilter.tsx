@@ -12,27 +12,20 @@ export const STATUS_MAP: Record<string, { label: string; cls: string }> = {
 interface TeacherFilterProps {
   query: string;
   setQuery: (q: string) => void;
-  departmentId: string;
-  setDepartmentId: (id: string) => void;
   status: string;
   setStatus: (status: string) => void;
-  departments: { id: string; name: string }[];
 }
 
 export function TeacherFilter({
   query,
   setQuery,
-  departmentId,
-  setDepartmentId,
   status,
   setStatus,
-  departments,
 }: TeacherFilterProps) {
-  const hasActiveFilters = Boolean(query || departmentId || status);
+  const hasActiveFilters = Boolean(query || status);
 
   const clearFilters = () => {
     setQuery("");
-    setDepartmentId("");
     setStatus("");
   };
 
@@ -65,19 +58,6 @@ export function TeacherFilter({
 
   {/* Filtres : côte à côte sur la même ligne (flex-row et flex-1 sur chaque select) */}
   <div className="flex flex-row gap-2 items-center">
-    <select
-      className={`${input.base} flex-1 sm:w-auto`}
-      value={departmentId}
-      onChange={(e) => setDepartmentId(e.target.value)}
-    >
-      <option value="">Tous les départements</option>
-      {departments.map((d) => (
-        <option key={d.id} value={d.id}>
-          {d.name}
-        </option>
-      ))}
-    </select>
-
     <select
       className={`${input.base} flex-1 sm:w-auto`}
       value={status}

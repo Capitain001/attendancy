@@ -26,27 +26,17 @@ function displayName(t: GetTeachersDto[number]) {
 
 export function TeacherList({ teachers, slug }: { teachers: GetTeachersDto; slug?: string }) {
   const [query, setQuery] = useState('')
-  const [departmentId, setDepartmentId] = useState('')
   const [status, setStatus] = useState('')
-
-  const departments = useMemo(() => {
-    const map = new Map<string, string>()
-    teachers.forEach(t => {
-      if (t.department) map.set(t.department.id, t.department.name)
-    })
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
-  }, [teachers])
 
   const filteredTeachers = useMemo(() => {
     const q = query.trim().toLowerCase()
     return teachers.filter((t) => {
       const name = displayName(t).toLowerCase()
       const matchesQuery = !q || name.includes(q) || t.user.email.toLowerCase().includes(q)
-      const matchesDepartment = !departmentId || t.department?.id === departmentId
       const matchesStatus = !status || t.user.status === status
-      return matchesQuery && matchesDepartment && matchesStatus
+      return matchesQuery && matchesStatus
     })
-  }, [teachers, query, departmentId, status])
+  }, [teachers, query, status])
 
   if (teachers.length === 0) {
     return (
@@ -62,11 +52,8 @@ export function TeacherList({ teachers, slug }: { teachers: GetTeachersDto; slug
       <TeacherFilter
         query={query}
         setQuery={setQuery}
-        departmentId={departmentId}
-        setDepartmentId={setDepartmentId}
         status={status}
         setStatus={setStatus}
-        departments={departments}
       />
       
       {filteredTeachers.length === 0 ? (
@@ -79,7 +66,6 @@ export function TeacherList({ teachers, slug }: { teachers: GetTeachersDto; slug
             <thead>
               <tr className="border-b border-border/30 bg-muted/40">
                 <th className={cn(typography.label, 'px-4 py-2 text-left font-medium')}>Enseignant</th>
-                <th className={cn(typography.label, 'px-4 py-2 text-left font-medium hidden md:table-cell')}>Département</th>
                 <th className={cn(typography.label, 'px-4 py-2 text-center font-medium')}>Cours</th>
                 <th className={cn(typography.label, 'px-4 py-2 text-center font-medium hidden md:table-cell')}>Statut</th>
                 <th className="w-[50px]"></th>
@@ -98,9 +84,6 @@ export function TeacherList({ teachers, slug }: { teachers: GetTeachersDto; slug
                         <span className={typography.small}>{t.user.email}</span>
                       </div>
                     </ConditionalLink>
-                  </td>
-                  <td className="px-4 py-3 text-text-secondary hidden md:table-cell">
-                    {t.department?.name ?? <span className="text-text-subtle italic">—</span>}
                   </td>
                   <td className="px-4 py-3 text-center text-text-secondary">{t._count.courses}</td>
                   <td className="px-4 py-3 text-center hidden md:table-cell">

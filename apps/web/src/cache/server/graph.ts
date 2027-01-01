@@ -43,7 +43,6 @@ import { PROGRAM_TRACK_GRAPH } from "@/services/program-track/cache";
 import { UE_COURSE_GRAPH } from "@/services/ue-course/cache";
 import { CLASS_GRAPH } from "@/services/class/cache";
 import { GROUP_GRAPH } from "@/services/group/cache";
-import { TEACHER_GRAPH } from "@/services/teacher/cache";
 import { COURSE_GRAPH } from "@/services/course/cache";
 import { STUDENT_GRAPH } from "@/services/student/cache";
 import { SCHEDULE_GRAPH } from "@/services/schedule/cache";
@@ -93,7 +92,6 @@ export const CACHE_GRAPH = {
   ...UE_COURSE_GRAPH,
   ...CLASS_GRAPH,
   ...GROUP_GRAPH,
-  ...TEACHER_GRAPH,
   ...COURSE_GRAPH,
   ...STUDENT_GRAPH,
   ...SCHEDULE_GRAPH,

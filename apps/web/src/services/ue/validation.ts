@@ -1,5 +1,6 @@
 // src/services/ue/validation.ts
-import { object, optional, pipe, string, trim, minLength, maxLength, boolean, uuid, number, minValue, maxValue } from 'valibot'
+import { object, optional, pipe, string, trim, minLength, maxLength, boolean, uuid, number, minValue, maxValue, enum_ } from 'valibot'
+import { UEType } from '@/generated/prisma/enums'
 import type { InferInput, InferOutput } from 'valibot'
 
 export const createUESchema = object({
@@ -8,6 +9,7 @@ export const createUESchema = object({
   description:  optional(pipe(string(), trim(), maxLength(500))),
   departmentId: optional(pipe(string(), uuid('ID département invalide'))),
   isOptional:   optional(boolean()),
+  type:         optional(enum_(UEType)),
   semester:     optional(pipe(number(), minValue(1), maxValue(8))),
   order:        optional(number()),
 })

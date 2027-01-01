@@ -8,7 +8,7 @@ export async function createDepartment(data: CreateDepartmentOutput & { orgId: s
   const result = await tryConstraint(
     prisma.department.create({
       data: { name: data.name, orgId: data.orgId },
-      select: { id: true, name: true, _count: { select: { programTracks: true, teachers: true, ues: true } } },
+      select: { id: true, name: true, _count: { select: { programTracks: true, ues: true } } },
     })
   )
   await invalidateEvent('DEPARTMENT_CREATED', data.orgId)
@@ -22,7 +22,7 @@ export async function updateDepartment(departmentId: string, orgId: string, data
       data: {
         ...(data.name !== undefined ? { name: data.name } : {}),
       },
-      select: { id: true, name: true, _count: { select: { programTracks: true, teachers: true, ues: true } } },
+      select: { id: true, name: true, _count: { select: { programTracks: true, ues: true } } },
     })
   )
   await invalidateEvent('DEPARTMENT_UPDATED', orgId)
@@ -34,7 +34,6 @@ export async function deleteDepartment(departmentId: string, orgId: string) {
   await tryConstraint(
     prisma.$transaction([
       // Seul departmentId est vidé : orgId reste
-      prisma.teacher.updateMany({ where: { departmentId, orgId }, data: { departmentId: null } }),
       prisma.uE.updateMany({ where: { departmentId, orgId }, data: { departmentId: null } }),
       prisma.department.delete({ where: { id: departmentId, orgId } }),
     ])

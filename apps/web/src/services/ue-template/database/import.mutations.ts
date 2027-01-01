@@ -79,6 +79,7 @@ export async function applyProgramTemplate(orgId: string, programTemplateId: str
               data: {
                 name: ueT.name,
                 code: ueT.code,
+                type: pUETemplate.type,
                 description: ueT.description,
                 orgId,
                 departmentId: department.id,

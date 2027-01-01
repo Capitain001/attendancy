@@ -29,7 +29,7 @@ describe("createRoleSpecificEntity", () => {
     });
   });
 
-  it("réactive le profil enseignant et met à jour son département si fourni", async () => {
+  it("réactive le profil enseignant pour le couple user-organisation", async () => {
     const upsert = vi.fn().mockResolvedValue({ id: "teacher-profile-1" });
     const tx = {
       teacher: { upsert },
@@ -40,7 +40,6 @@ describe("createRoleSpecificEntity", () => {
       "user-1",
       "TEACHER",
       "org-1",
-      "department-1",
     );
 
     expect(upsert).toHaveBeenCalledWith({
@@ -48,9 +47,8 @@ describe("createRoleSpecificEntity", () => {
       create: {
         userId: "user-1",
         orgId: "org-1",
-        departmentId: "department-1",
       },
-      update: { deletedAt: null, departmentId: "department-1" },
+      update: { deletedAt: null },
     });
   });
 

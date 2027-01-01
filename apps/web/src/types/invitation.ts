@@ -75,7 +75,6 @@ export interface InvitationParams {
   role: Role
   adminFunction?: Functions
   permissions?: string[]
-  departmentId?: string
   resources?: TeacherResources
   resourceId?: string      // ID de la ressource liée (classe, événement, etc.)
   resourceType?: Resource  // Type de ressource (CLASS, EVENT, etc.)
@@ -104,7 +103,6 @@ export interface AuditLogDetails {
   email: string
   name?: string
   orgId: string
-  departmentId?: string
   role: string
   function?: Functions
   [key: string]: any // Signature d'index pour compatibilité Prisma

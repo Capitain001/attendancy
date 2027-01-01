@@ -3,7 +3,7 @@ import { cacheTag, cacheLife } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { CACHE } from '@/cache/server/key';;
 
-export async function getTeachers(orgId: string, departmentId?: string) {
+export async function getTeachers(orgId: string) {
   'use cache'
   cacheTag(CACHE.TEACHER(orgId))
   cacheLife(CACHE.TEACHER.life)
@@ -11,12 +11,9 @@ export async function getTeachers(orgId: string, departmentId?: string) {
     where: {
       orgId,
       deletedAt: null,
-      ...(departmentId ? { departmentId } : {}),
     },
     select: {
       id: true,
-      departmentId: true,
-      department: { select: { id: true, name: true } },
       user: {
         select: {
           id: true,
@@ -86,8 +83,6 @@ export async function getTeacher(teacherId: string, orgId: string) {
     where: { id: teacherId, orgId, deletedAt: null },
     select: {
       id: true,
-      departmentId: true,
-      department: { select: { id: true, name: true } },
       user: {
         select: {
           id: true,

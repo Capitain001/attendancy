@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 type Department = {
   id: string
   name: string
-  _count: { programTracks: number; teachers: number; ues: number }
+  _count: { programTracks: number; ues: number }
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
@@ -28,7 +28,6 @@ function DepartmentRow({ dept }: { dept: Department }) {
   const hook = useDepartments()
   const canDelete =
     dept._count.programTracks === 0 &&
-    dept._count.teachers === 0 &&
     dept._count.ues === 0
 
   function handleDelete() {
@@ -43,7 +42,6 @@ function DepartmentRow({ dept }: { dept: Department }) {
         <p className="text-sm font-medium text-text-primary">{dept.name}</p>
         <div className="mt-1.5 flex gap-4">
           <Stat label="Filières"    value={dept._count.programTracks} />
-          <Stat label="Enseignants" value={dept._count.teachers} />
           <Stat label="UEs"         value={dept._count.ues} />
         </div>
       </div>

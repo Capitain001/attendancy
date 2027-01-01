@@ -1,6 +1,6 @@
 // src/components/teacher/ui/profile-card.tsx
 import { cn } from "@/lib/utils"
-import { Mail, Phone, Building2 } from "lucide-react"
+import { Mail, Phone } from "lucide-react"
 import UserIcon from "@/components/users/UserIcon"
 import { card } from "@attendancy/ui/styles"
 import { BackgroundPattern } from "@/components/design/BackgroundPattern"
@@ -33,7 +33,6 @@ export function TeacherProfileCard({
   }
 
   const user = teacher.user
-  const department = teacher.department
 
   const name =
     [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email
@@ -143,27 +142,6 @@ export function TeacherProfileCard({
           ) : null}
         </div>
       </div>
-
-      {/* DÉPARTEMENT */}
-      {department ? (
-        <div className="mt-6 space-y-3">
-          <div className="flex items-center gap-3">
-            <span className="shrink-0 text-[10px] font-medium uppercase tracking-widest text-muted-foreground sm:text-[11px]">
-              DÉPARTEMENT
-            </span>
-
-            <div className="h-px flex-1 bg-border/60" />
-          </div>
-
-          <div className="flex items-center gap-2 text-xs text-foreground sm:text-sm">
-            <Building2 className="size-3.5 shrink-0 stroke-[1.5] text-muted-foreground sm:size-4" />
-
-            <span className="font-mono text-xs sm:text-sm">
-              {department.name}
-            </span>
-          </div>
-        </div>
-      ) : null}
 
       {/* STATISTIQUES */}
       <div className="mt-6 space-y-3">

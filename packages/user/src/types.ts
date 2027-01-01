@@ -49,7 +49,6 @@ export interface Organization {
   logo?: string;
   type?: OrganizationType;
   responsable?: boolean;
-  departmentId?: string;
   studentId?: string;
   teacherId?: string;
   parentId?: string;

@@ -20,7 +20,6 @@ interface MetadataParams {
   name?: string;
   role: Role;
   function?: Functions;
-  departmentId?: string;
   resources?: { courses?: string[]; classes?: string[] };
   details?: {
     enrollment?: import("@/types/invitation").EnrollmentDetails;
@@ -39,7 +38,6 @@ export function generateInvitationMetadata(
     name: user.organization?.name!,
     slug: user.organization?.slug || "",
     logo: user.organization?.logo || "",
-    departmentId: params.departmentId,
   };
 
   const invited_by = {

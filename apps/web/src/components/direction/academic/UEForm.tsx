@@ -8,6 +8,8 @@ import { Plus } from 'lucide-react'
 import { FormDialog } from '@/components/ui/FormDialog'
 import { DialogFooter } from '@/components/ui/dialog'
 import { GetDepartmentsDto } from '@/services/department'
+import { UE_TYPE_LABELS } from '@/services/ue/constants'
+import type { UEType } from '@/generated/prisma/enums'
 
 
 
@@ -22,7 +24,9 @@ function CreateForm({ departments, close }: { departments: GetDepartmentsDto; cl
     const code         = (fd.get('code') as string) || undefined
     const departmentId = (fd.get('departmentId') as string) || undefined
 
-    await create?.({ data: { name, code, departmentId } })
+    const type         = fd.get('type') as UEType
+
+    await create?.({ data: { name, code, departmentId, type } })
     ref.current?.reset()
     close()
   }
@@ -51,6 +55,15 @@ function CreateForm({ departments, close }: { departments: GetDepartmentsDto; cl
           placeholder="INF301"
           className={input.base}
         />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="ue-type" className={input.label}>Type d&apos;UE</label>
+        <select id="ue-type" name="type" defaultValue="FONDAMENTALE" className={input.base}>
+          {Object.entries(UE_TYPE_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
       </div>
 
       {departments.length > 0 && (

@@ -50,14 +50,14 @@ export async function getTeacherTodaySchedulesAction(teacherId: string) {
 
 
 //MOCKS_USE
-export async function getTeachersAction({departmentId}:{departmentId?: string}) {
+export async function getTeachersAction() {
   try {
     const auth = await authAccess()
     if (!auth.data) return { error: auth.error }
     const { orgId } = auth.data
 
     // return {data: mockgetTeachers}
-    return { data: await getTeachers(orgId, departmentId) }
+    return { data: await getTeachers(orgId) }
   } catch (e) {
     return buildError(e)
   }
