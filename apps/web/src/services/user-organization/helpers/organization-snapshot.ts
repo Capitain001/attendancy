@@ -24,7 +24,7 @@ export function buildOrganizationSnapshot({
   isResponsable,
   organization,
   user,
-}: OrganizationMembershipRow): Organization {
+}: OrganizationMembershipRow) {
   const { id, name, slug, logo, type } = organization;
   return {
     id,
