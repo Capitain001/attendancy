@@ -1,9 +1,10 @@
 {
   "name": "updateOrgLogoAction",
   "file": "src/services/organization/actions/organization.mutations.ts",
-  "sig": "(logoUrl: string) => Promise<{ error: string; data?: undefined; } | { data: { id: string; logo: string | null; }; error?: undefined; }>",
+  "sig": "(logoUrl: string) => Promise<{ data?: undefined; error: string; code: ErrorCode; } | { error: string; data?: undefined; } | { data: unknown; error?: undefined; }>",
   "calls": [
-    "updateOrgLogo"
+    "updateOrgLogo",
+    "getOrganizationSnapshot"
   ],
   "auth": {},
   "rules": [],

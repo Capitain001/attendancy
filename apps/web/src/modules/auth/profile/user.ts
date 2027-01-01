@@ -44,11 +44,12 @@ async function ensureRoleProfile(access: AppMetadata, userId: string) {
   const orgId = access.organization?.id
   if (!role || !orgId || !getRoleProfileKey(role)) return
 
-  const profileId =
-    (await findRoleProfileId(role, userId, orgId)) ??
-    (await createRoleSpecificEntity(prisma, userId, role, orgId))?.id
+  if (!(await findRoleProfileId(role, userId, orgId))) {
+    await createRoleSpecificEntity(prisma, userId, role, orgId)
+  }
 
-  await syncUserOrganizationProfile({ orgId, role, profileId, status: "ACTIVE" })
+  // L'id du profil est relu en base avec le reste du snapshot
+  await syncUserOrganizationProfile({ orgId, status: "ACTIVE" })
 }
 
 export async function upsertUserProfile(params: {

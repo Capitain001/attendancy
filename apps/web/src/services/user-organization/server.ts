@@ -5,6 +5,7 @@ export {
   ensureUserOrganization,
   getOrganizationSnapshot,
   getUserMembership,
+  getUserPersonalOrganizationId,
   isOrgMember,
   reintegrateUserOrganizationRaw,
 } from "./database";

@@ -11,7 +11,6 @@ import { prisma } from "@/lib/prisma";
 
 import { getUserInfo } from "@/modules/user";
 import { setUserAccess } from "@/modules/user/access";
-import { injectRoleProfileId } from "@/modules/user/profile";
 
 import {
   assignFunctionToUser,
@@ -21,7 +20,7 @@ import {
 } from "./utils";
 import { logAuditAsync } from "@/utils/server";
 import { DatabaseInvitationDetails } from "@/types/invitation";
-import { ensureUserOrganization } from "@/services/user-organization/database";
+import { ensureUserOrganization, getOrganizationSnapshot } from "@/services/user-organization/server";
 import { ensureParentRelation } from "@/services/parent-relation/server";
 
 /* =========================
@@ -256,16 +255,17 @@ export async function completeSignup(): Promise<
     // 6. Poser l'accès (app_metadata) depuis la ligne Invitation : role, function et
     //    organisation viennent de la base, jamais des metadata de l'invité.
     //    L'id de l'organisation est forcé à `invitation.orgId` (valeur de la base).
-    const organization = injectRoleProfileId({ ...details.organization, id: orgId }, role, profileId);
-    const current = await getUserInfo({ refresh: true });
+    //    Relu en base : null si l'adhésion existante n'est pas ACTIVE, aucun accès n'est alors écrit.
+    const organization = await getOrganizationSnapshot(createdUserId, orgId);
 
-    await setUserAccess({
-      role,
-      function: details.function,
-      status: "ACTIVE",
-      organization,
-      organizations: [...(current?.organizations ?? []).filter((org) => org.id !== orgId), organization],
-    });
+    if (organization) {
+      await setUserAccess({
+        role,
+        function: details.function,
+        status: "ACTIVE",
+        organization,
+      });
+    }
 
     // 7. Logger l'audit — maintenant asynchrone
     logSignupAudit({
@@ -275,6 +275,11 @@ export async function completeSignup(): Promise<
       orgId,
       details,
     });
+
+    // L'invitation est acceptée et auditée, mais l'adhésion reste inactive
+    if (!organization) {
+      return { error: "Inscription enregistrée, mais votre adhésion à cette organisation n'est pas active. Contactez l'établissement." };
+    }
 
     // ✅ retour structuré avec data
     return { data: { userId: createdUserId, profileId } };

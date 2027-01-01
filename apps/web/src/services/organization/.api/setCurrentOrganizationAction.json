@@ -2,7 +2,9 @@
   "name": "setCurrentOrganizationAction",
   "file": "src/services/organization/actions/organization.mutations.ts",
   "sig": "(organizationId: string) => Promise<void>",
-  "calls": [],
+  "calls": [
+    "getOrganizationSnapshot"
+  ],
   "auth": {},
   "rules": [],
   "why_ref": ""

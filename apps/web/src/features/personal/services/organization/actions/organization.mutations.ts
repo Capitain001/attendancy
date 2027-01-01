@@ -7,6 +7,7 @@ import { getRoleProfileKey, getUserInfo } from '@/modules/user'
 import { setUserAccess } from '@/modules/user/access'
 import type { PersonalRole } from '@/modules/auth/constants'
 import { logAuditAsync } from '@/services/audit'
+import { getOrganizationSnapshot, getUserPersonalOrganizationId } from '@/services/user-organization/server'
 import { createPersonalOrgWithProfile, createPersonalProfile } from '../database'
 import { personalRoleSchema } from '../validation'
 
@@ -21,9 +22,8 @@ export async function createPersonalProfileAction(orgId: string, role: PersonalR
   if (!user?.id) return { error: ERRORS.AUTH.UNAUTHORIZED }
   if (!v.is(personalRoleSchema, role)) return { error: ERRORS.AUTH.FORBIDDEN }
 
-  const existingOrgs = user.organizations ?? []
-  const personalOrg = existingOrgs.find((o) => o.id === orgId && o.type === 'PERSONAL')
-  if (!personalOrg) return { error: ERRORS.AUTH.FORBIDDEN }
+  const personalOrg = await getOrganizationSnapshot(user.id, orgId)
+  if (!personalOrg || personalOrg.type !== 'PERSONAL') return { error: ERRORS.AUTH.FORBIDDEN }
 
   try {
     const { profileId } = await createPersonalProfile({ userId: user.id, orgId, role })
@@ -39,7 +39,6 @@ export async function createPersonalProfileAction(orgId: string, role: PersonalR
     await setUserAccess({
       role,
       organization: snapshot,
-      organizations: [...existingOrgs.filter((o) => o.id !== orgId), snapshot],
     })
 
     return { data: { role } }
@@ -54,8 +53,8 @@ export async function createPersonalOrgAction(role: PersonalRole) {
   if (!user?.id) return { error: ERRORS.AUTH.UNAUTHORIZED }
   if (!v.is(personalRoleSchema, role)) return { error: ERRORS.AUTH.FORBIDDEN }
 
-  const existing = user.organizations?.find((o) => o.type === 'PERSONAL')
-  if (existing?.id) return createPersonalProfileAction(existing.id, role)
+  const existingOrgId = await getUserPersonalOrganizationId(user.id)
+  if (existingOrgId) return createPersonalProfileAction(existingOrgId, role)
 
   try {
     const { org, profileId } = await createPersonalOrgWithProfile({
@@ -77,7 +76,6 @@ export async function createPersonalOrgAction(role: PersonalRole) {
       ...(user.status === 'NEW' ? { status: 'PENDING' as const } : {}),
       role,
       organization: snapshot,
-      organizations: [...(user.organizations ?? []), snapshot],
     })
 
     logAuditAsync({ userId: user.id, action: 'CREATE', resource: 'ORGANIZATION', resourceId: org.id, orgId: org.id })

@@ -11,7 +11,7 @@ import {
   UsersRound,
   type LucideIcon,
 } from 'lucide-react'
-import { getRoleProfileKey, getUserInfo } from '@/modules/user'
+import { getUserInfo } from '@/modules/user'
 import { PERSONAL_ROLES } from '@/modules/auth/constants'
 import { ORG_INFO_URL } from '@/config'
 import { selectOrganizationProfileAction } from '@/services/organization'
@@ -21,6 +21,7 @@ import { PersonalRolePicker } from '@/components/personal/organization/profile/P
 import { PersonalRoleOptions } from '@/components/personal/organization/profile/PersonalRoleOptions'
 import { ROLE_OPTIONS } from '@/components/personal/organization/profile/roles'
 import { selectPersonalRoleFormAction } from './helper'
+import { hasRoleProfile } from '../memberships'
 
 const PROFILE_PRESENTATION: Partial<Record<Role, { label: string; description: string; Icon: LucideIcon }>> = {
   TEACHER: { label: 'Enseignant', description: 'Gérez vos classes, cours et présences.', Icon: Presentation },
@@ -49,33 +50,32 @@ export default async function OrganizationProfilePage({
 
   const result = await getCurrentUserOrganizationsAction()
   if ('error' in result) throw new Error(result.error)
-  const organizations = result.data
+  const memberships = result.data
   const isPersonalKeyword = params.organizationId === 'personal'
-  const existingPersonalOrg = organizations.find((item) => item.type === 'PERSONAL')
+  const personalMembership = memberships.find(({ organization }) => organization.type === 'PERSONAL')
 
   // Si le mot-clé 'personal' est demandé, utiliser l'org existante si elle existe, sinon org virtuelle
   const targetOrgId = isPersonalKeyword
-    ? (existingPersonalOrg?.id ?? 'personal')
+    ? (personalMembership?.organization.id ?? 'personal')
     : params.organizationId
 
+  const membership = memberships.find(({ organization }) => organization.id === targetOrgId)
   const organization = (targetOrgId === 'personal')
     ? { id: 'personal', name: 'Espace personnel', type: 'PERSONAL' as const }
-    : organizations.find((item) => item.id === targetOrgId)
+    : membership?.organization
 
   if (!organization) redirect(`${ORG_INFO_URL}?error=unavailable`)
 
   const isPersonal = organization.type === 'PERSONAL'
-  const organizationId = organization.id ?? 'personal'
+  const organizationId = organization.id
   const isCurrentOrganization = organizationId === user.organization?.id
 
   const availableRoles = isPersonal ? PERSONAL_ROLES : PROFILE_ORDER
-  const profiles = (organizationId === 'personal')
-    ? []
-    : availableRoles.filter((role) => {
-        const profileField = role === 'GUEST' ? null : getRoleProfileKey(role)
-        return (profileField !== null && Boolean(organization[profileField]))
-          || (isCurrentOrganization && user.role === role)
-      })
+  // Org virtuelle : aucune adhésion, donc aucun profil
+  const profiles = membership
+    ? availableRoles.filter((role) =>
+        hasRoleProfile(membership, role) || (isCurrentOrganization && user.role === role))
+    : []
 
   const unassignedPersonalRoles = isPersonal
     ? ROLE_OPTIONS.filter((opt) => !profiles.includes(opt.role))

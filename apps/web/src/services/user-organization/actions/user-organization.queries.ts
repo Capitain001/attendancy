@@ -5,8 +5,7 @@ import { buildError } from '@/utils/server/error'
 import { authAccess } from "@/services/auth";
 import { ERRORS } from "@/config";
 import { getUserInfo } from "@/modules/user";
-import { getUserOrganizations, getUserOrganizationSummaries } from "../database";
-import { buildOrganizationSnapshot } from "../helpers/organization-snapshot";
+import { getUserActiveOrganizations, getUserOrganizations } from "../database";
 
 export async function getUserOrganizationsAction() {
   const auth = await authAccess();
@@ -26,12 +25,7 @@ export async function getCurrentUserOrganizationsAction() {
   if (!user?.id) return { error: ERRORS.AUTH.UNAUTHORIZED };
 
   try {
-    const memberships = await getUserOrganizationSummaries(user.id);
-    return {
-      data: memberships
-        .filter((membership) => membership.status === "ACTIVE")
-        .map(buildOrganizationSnapshot),
-    };
+    return { data: await getUserActiveOrganizations(user.id) };
   } catch (error) {
     return buildError(error);
   }

@@ -16,7 +16,8 @@ import {
   BadgeCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Organization, UserInfo, UserStatus } from "@attendancy/user";
+import type { UserInfo, UserStatus } from "@attendancy/user";
+import type { GetUserActiveOrganizationsDto } from "@/services/user-organization";
 import UserIcon from "../UserIcon";
 import AvatarUploader from "../AvatarUploader";
 import { getStatusLabel } from "@/services/user";
@@ -29,9 +30,14 @@ import { getStatusLabel } from "@/services/user";
 // déjà résolu au niveau de la page / du composant appelant.
 // ─────────────────────────────────────────────────────────────────────────
 
+export type OrganizationSummary = Pick<
+  GetUserActiveOrganizationsDto[number]["organization"],
+  "id" | "name" | "slug" | "logo"
+>;
+
 export interface UserProfileCardProps {
   user: UserInfo;
-  organizations: Organization[];
+  organizations: OrganizationSummary[];
   /** Édition de l'avatar / bouton "Modifier le profil" en haut. */
   onEditProfile?: () => void;
   /** Édition des champs de la carte "Détails du profil". */

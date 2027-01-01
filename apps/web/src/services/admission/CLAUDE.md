@@ -11,7 +11,7 @@ Orchestrateur sans modèle Prisma : un élève rejoint une classe par code (QR, 
 | `database/admission.mutations.ts` | Transactions `joinClass`, `decideClassJoin` (primitives des services propriétaires) |
 | `policy.ts` | `isClassOpenForEnrollment` |
 | `validation.ts` | Code saisi et décision |
-| `access.ts` | `grantStudentOrgAccess` (après commit, sans changer l'espace actif) |
+| `access.ts` | `grantStudentOrgAccess` (après commit, snapshot relu en base, sans changer l'espace actif ; rejette sans adhésion `ACTIVE`) |
 | `invalidation.ts` | Caches touchés par une admission |
 | `signal.ts` | Ping Realtime vide après une demande (`joinClassAction`) |
 | `constants.ts` | Sujet, événement et délai du signal (client-safe) |

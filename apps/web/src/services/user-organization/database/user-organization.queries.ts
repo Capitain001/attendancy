@@ -35,14 +35,14 @@ export function getUserMembership(
 }
 
 const ORGANIZATION_SELECT = { id: true, name: true, slug: true, logo: true, type: true } as const;
-const PROFILE_SELECT = { id: true, orgId: true } as const;
 
-// Une organisation active de l'utilisateur, sans cache ; null sans adhésion ACTIVE.
+// SERVEUR : organisation active à écrire dans app_metadata, sans cache ; null sans adhésion ACTIVE.
+// Profils filtrés par orgId : uniques par (userId, orgId), donc au plus une ligne par relation.
 export async function getOrganizationSnapshot(userId: string, orgId: string) {
-  const profile = { where: { orgId, deletedAt: null }, select: PROFILE_SELECT };
+  const profile = { where: { orgId, deletedAt: null }, select: { id: true } } as const;
 
   const membership = await prisma.userOrganization.findUnique({
-    where: { userId_orgId: { userId, orgId }, status: "ACTIVE" },
+    where: { userId_orgId: { userId, orgId }, status: "ACTIVE", organization: { deletedAt: null } },
     select: {
       isResponsable: true,
       organization: { select: ORGANIZATION_SELECT },
@@ -53,18 +53,27 @@ export async function getOrganizationSnapshot(userId: string, orgId: string) {
   return membership ? buildOrganizationSnapshot(membership) : null;
 }
 
-// Toutes les adhésions de l'utilisateur : affichage seulement, jamais écrit dans les métadonnées.
-export function getUserOrganizationSummaries(userId: string) {
-  const profile = { where: { deletedAt: null }, select: PROFILE_SELECT };
+// UI : adhésions actives, forme Prisma brute ; affichage seulement, jamais écrit dans les métadonnées.
+// Les relations de `user` couvrent toutes les organisations : `orgId` sert à rattacher chaque profil.
+export function getUserActiveOrganizations(userId: string) {
+  const profile = { where: { deletedAt: null }, select: { orgId: true } } as const;
 
   return prisma.userOrganization.findMany({
-    where: { userId },
+    where: { userId, status: "ACTIVE", organization: { deletedAt: null } },
     orderBy: { createdAt: "asc" },
     select: {
-      status: true,
-      isResponsable: true,
       organization: { select: ORGANIZATION_SELECT },
       user: { select: { teacher: profile, student: profile, parent: profile, direction: profile } },
     },
   });
+}
+
+// Identifiant de l'espace personnel de l'utilisateur, sans cache.
+// Tous statuts : un espace suspendu existe toujours et ne doit pas être recréé.
+export async function getUserPersonalOrganizationId(userId: string) {
+  const membership = await prisma.userOrganization.findFirst({
+    where: { userId, organization: { type: "PERSONAL", deletedAt: null } },
+    select: { orgId: true },
+  });
+  return membership?.orgId ?? null;
 }

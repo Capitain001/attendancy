@@ -1,7 +1,7 @@
 {
   "name": "checkClassQuotaLimit",
   "file": "src/services/organization/database/organization.queries.ts",
-  "sig": "(orgId: string) => Promise<{ activeCount: number; maxClasses: number | null; limitReached: boolean; }>",
+  "sig": "(orgId: string) => Promise<{ activeCount: any; maxClasses: any; limitReached: boolean; }>",
   "composes": [
     "getActiveClassesCount",
     "getOrgClassQuota"

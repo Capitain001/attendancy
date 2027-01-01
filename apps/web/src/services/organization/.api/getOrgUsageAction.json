@@ -1,7 +1,7 @@
 {
   "name": "getOrgUsageAction",
   "file": "src/services/organization/actions/organization.queries.ts",
-  "sig": "() => Promise<{ error: string; data?: undefined; } | { data: { updatedAt: Date; currentUsers: number; usedStorage: bigint; activeCourses: number; activeRooms: number; } | null; error?: undefined; }>",
+  "sig": "() => Promise<{ data?: undefined; error: string; code: ErrorCode; } | { error: string; data?: undefined; } | { data: any; error?: undefined; }>",
   "calls": [
     "getOrgUsage"
   ],

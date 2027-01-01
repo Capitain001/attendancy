@@ -1,7 +1,7 @@
 {
   "name": "getOrgResourcesCountsAction",
   "file": "src/services/organization/actions/organization.queries.ts",
-  "sig": "() => Promise<{ error: string; data?: undefined; } | { data: { courses: number; classes: number; rooms: number; teachers: number; students: number; }; error?: undefined; }>",
+  "sig": "() => Promise<{ data?: undefined; error: string; code: ErrorCode; } | { error: string; data?: undefined; } | { data: { courses: any; classes: any; rooms: any; teachers: any; students: any; }; error?: undefined; }>",
   "calls": [
     "getOrgResourcesCounts"
   ],

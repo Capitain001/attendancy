@@ -9,7 +9,6 @@ import * as v from 'valibot'
 import { prisma } from '@/lib/prisma'
 import { getUserInfo } from '@/modules/user'
 import { setUserAccess } from '@/modules/user/access'
-import { injectRoleProfileId } from '@/modules/user/profile'
 import { getOrganizationRolePath } from '@/config/redirects'
 import { invalidateEvent } from '@/cache/server/graph'
 import { Action, Prisma, Resource, Role } from '@/generated/prisma/client'
@@ -20,7 +19,7 @@ import {
   setInvitationNotificationStatus,
   createInvitationNotification,
 } from '@/services/notification/server'
-import { ensureUserOrganization } from '@/services/user-organization/server'
+import { ensureUserOrganization, getOrganizationSnapshot } from '@/services/user-organization/server'
 import { ensureParentRelation } from '@/services/parent-relation/server'
 import { revokePendingInvitationsForResource } from '@/modules/invitation/server'
 import {
@@ -199,38 +198,32 @@ export async function acceptInboxInvitationAction(input: { invitationId: string 
       { maxWait: 10000, timeout: 20000 },
     )
 
-    // 2. Post-commit : mise à jour des accès session sans écraser l'org active
+    // 2. Post-commit : mise à jour des accès session sans écraser une autre org active
     let sessionWarning: string | undefined
     try {
-      const orgData = injectRoleProfileId(
-        {
-          ...details.organization,
-          id: orgId,
-          name: invitation.organization.name,
-          slug: invitation.organization.slug ?? undefined,
-        },
-        role,
-        profileId,
-      )
-      const currentUser = await getUserInfo({ refresh: true })
-      const hasActiveOrg = !!currentUser?.organization?.id
+      // null si l'adhésion n'est pas ACTIVE : aucun accès n'est alors écrit
+      const snapshot = await getOrganizationSnapshot(userId, orgId)
 
-      const updatedOrgs = [
-        ...(currentUser?.organizations ?? []).filter((o) => o.id !== orgId),
-        orgData,
-      ]
+      if (!snapshot) {
+        sessionWarning = 'Invitation acceptée, mais votre adhésion à cette organisation n’est pas active.'
+      } else {
+        const currentUser = await getUserInfo({ refresh: true })
+        const hasActiveOrg = !!currentUser?.organization?.id
+        const isActiveOrg = currentUser?.organization?.id === orgId
 
-      await setUserAccess({
-        status: 'ACTIVE',
-        organizations: updatedOrgs,
-        ...(hasActiveOrg
-          ? {}
-          : {
-            role,
-            function: details.function,
-            organization: orgData,
-          }),
-      })
+        if (!hasActiveOrg || isActiveOrg) {
+          await setUserAccess({
+            status: 'ACTIVE',
+            organization: snapshot,
+            ...(!hasActiveOrg && {
+              role,
+              function: details.function,
+            }),
+          })
+        } else if (currentUser?.status !== 'ACTIVE') {
+          await setUserAccess({ status: 'ACTIVE' })
+        }
+      }
     } catch (sessionErr) {
       console.error('[acceptInboxInvitationAction] Erreur setUserAccess non bloquante:', sessionErr)
       sessionWarning = 'Adhésion validée, reconnectez-vous si vos accès tardent à s’actualiser.'

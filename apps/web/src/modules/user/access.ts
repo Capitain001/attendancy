@@ -8,13 +8,12 @@ import { AppError } from '@/utils/server/error'
 import { ERROR_CODES } from '@/config'
 import "server-only";
 
-import type { Role } from "@/generated/prisma/browser";
 import type { AppMetadataPatch } from "@/types/user";
 import type { AppMetadata, UserStatus } from "@attendancy/user";
 import { createAdminClient, createClient } from "@/utils/supabase/server";
 
+import { getOrganizationSnapshot } from "@/services/user-organization/server";
 import { getUserInfo } from "./userInfo";
-import { updateOrganizationsProfile } from "./profile";
 import { CacheInvalidation } from "./cache/operations";
 
 /* =========================
@@ -32,7 +31,7 @@ import { CacheInvalidation } from "./cache/operations";
  * Throw en cas d'erreur : une écriture d'accès échouée ne doit jamais passer inaperçue.
  *
  * @example
- * await updateUserAccess(inviteeId, { role: "TEACHER", status: "ACTIVE", organizations })
+ * await updateUserAccess(inviteeId, { role: "TEACHER", status: "ACTIVE", organization })
  */
 export async function updateUserAccess(
   targetUserId: string,
@@ -61,7 +60,7 @@ export async function updateUserAccess(
  * @throws si l'utilisateur n'est pas authentifié ou si l'écriture échoue
  *
  * @example
- * await setUserAccess({ role, organization, organizations })
+ * await setUserAccess({ role, organization })
  */
 export async function setUserAccess(patch: AppMetadataPatch) {
   const current = await getUserInfo();
@@ -71,85 +70,37 @@ export async function setUserAccess(patch: AppMetadataPatch) {
 }
 
 /* =========================
-   ORGANISATION COURANTE
-========================= */
-
-/**
- * Définit l'organisation active (`organization`) à partir de `user.organizations`
- * (lues dans `app_metadata`, donc fiables). Utilisé lors du switch d'organisation.
- * Remplace l'objet `organization` en entier.
- *
- * @throws si l'utilisateur n'est pas authentifié ou si `orgId` est introuvable
- *
- * @example
- * await setCurrentOrganization("org-uuid")
- */
-export async function setCurrentOrganization(orgId: string) {
-  const user = await getUserInfo();
-  if (!user?.id) throw new AppError({ message: "Utilisateur non trouvé.", code: ERROR_CODES.NOT_FOUND });
-
-  const targetOrg = user.organizations?.find(
-    (organization) => organization.id === orgId,
-  );
-  if (!targetOrg) throw new AppError({ message: "Organisation introuvable.", code: ERROR_CODES.NOT_FOUND });
-
-  await setUserAccess({ organization: targetOrg });
-
-  return targetOrg;
-}
-
-/* =========================
    SYNCHRONISATION DU PROFIL DE RÔLE
 ========================= */
 
 /**
- * Injecte l'ID du profil métier (Teacher, Student, Parent, Direction) dans les
- * metadata d'accès après sa création. Écrit en un seul appel :
- * - `organizations` : tableau complet avec le bon profileId
- * - `organization`  : organisation courante resynchronisée
- * - `status`        : optionnel (ex. "ACTIVE" après acceptation d'invitation)
+ * Resynchronise le snapshot de l'organisation active (`organization`) dans les
+ * metadata d'accès depuis la base (tous les IDs de profils actifs pour `orgId`).
+ * - `organization` : relu via `getOrganizationSnapshot` (adhésion ACTIVE requise)
+ * - `status`       : optionnel (ex. "ACTIVE" après acceptation d'invitation)
  *
- * Réservée au serveur : `status` et `profileId` ne doivent jamais venir du client.
- * Opération read-modify-write sur `organizations` : la lecture force un
- * rafraîchissement du cache, mais deux appels concurrents peuvent s'écraser
- * (le dernier gagne). Si `orgId` est absent du tableau, `organization` n'est pas mis à jour.
+ * Réservée au serveur : `status` ne doit jamais venir du client.
  *
- * Cas d'usage : completeSignup, création admin, réassignation de rôle,
- * migration de metadata, switch d'organisation avec changement de rôle.
- *
- * @example
- * await syncUserOrganizationProfile({
- *   orgId: "org-uuid",
- *   role: "TEACHER",
- *   profileId: teacher.id,
- *   status: "ACTIVE",
- * })
+ * @throws si l'utilisateur n'est pas authentifié ou sans adhésion ACTIVE : rien n'est écrit
  */
 export async function syncUserOrganizationProfile({
   orgId,
-  role,
-  profileId,
   status,
 }: {
   orgId: string;
-  role: Role;
-  profileId?: string;
   status?: UserStatus;
 }) {
-  const currentUser = await getUserInfo({ refresh: true });
+  const currentUser = await getUserInfo();
+  if (!currentUser?.id) {
+    throw new AppError({ message: "Utilisateur non trouvé", code: ERROR_CODES.NOT_FOUND });
+  }
 
-  const updatedOrgs = updateOrganizationsProfile(
-    currentUser?.organizations ?? [],
-    orgId,
-    role,
-    profileId,
-  );
+  const organization = await getOrganizationSnapshot(currentUser.id, orgId);
+  if (!organization) {
+    throw new AppError({ message: "Aucune adhésion active à cette organisation", code: ERROR_CODES.NOT_FOUND });
+  }
 
-  await setUserAccess({
-    ...(status && { status }),
-    organizations: updatedOrgs,
-    organization: updatedOrgs.find((org) => org.id === orgId),
-  });
+  await updateUserAccess(currentUser.id, { organization, ...(status && { status }) });
 }
 
 /** Lit les accès (`app_metadata`) d'un utilisateur cible, avant une fusion. */

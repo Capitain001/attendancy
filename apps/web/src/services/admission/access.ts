@@ -1,30 +1,40 @@
 // src/services/admission/access.ts
 import 'server-only'
 
-import type { Organization } from '@attendancy/user'
+import { ERROR_CODES } from '@/config'
 import { getUserAccess, updateUserAccess } from '@/modules/user/access'
+import { getOrganizationSnapshot } from '@/services/user-organization/server'
+import { AppError } from '@/utils/server/error'
 
 /**
- * Ajoute l'organisation aux accès de l'élève, en fusionnant avec les siennes.
- * L'espace actif existant n'est jamais changé.
+ * Met à jour l'organisation active de l'élève dans ses accès, depuis la base.
+ * L'espace actif existant n'est jamais changé : si l'élève est actif ailleurs,
+ * rien n'est écrit.
+ *
+ * @throws sans adhésion ACTIVE à l'organisation rejointe
  */
-export async function grantStudentOrgAccess(
-  studentUserId: string,
-  organization: { id: string; name: string; slug: string | undefined; type: NonNullable<Organization['type']>; studentId: string },
-) {
+export async function grantStudentOrgAccess(studentUserId: string, orgId: string) {
   const access = await getUserAccess(studentUserId)
-  const current = access.organizations ?? []
-  const merged = { ...current.find((org) => org.id === organization.id), ...organization }
-  const hasActiveOrg = !!access.organization?.id
-  const isActiveOrg = access.organization?.id === organization.id
+  const activeOrgId = access.organization?.id
+  if (activeOrgId && activeOrgId !== orgId) return
+
+  // Tous les profils de l'organisation, pas seulement le profil élève
+  const organization = await getOrganizationSnapshot(studentUserId, orgId)
+  if (!organization) {
+    throw new AppError({ message: 'Aucune adhésion active à cette organisation', code: ERROR_CODES.NOT_FOUND })
+  }
+
+  if (!activeOrgId) {
+    await updateUserAccess(studentUserId, {
+      role: 'STUDENT',
+      organization,
+      ...(access.status !== 'SUSPENDED' && { status: 'ACTIVE' }),
+    })
+    return
+  }
 
   await updateUserAccess(studentUserId, {
-    organizations: [...current.filter((org) => org.id !== organization.id), merged],
-    ...(isActiveOrg && { organization: merged }),
-    ...(!hasActiveOrg && {
-      role: 'STUDENT',
-      organization: merged,
-      ...(access.status !== 'SUSPENDED' && { status: 'ACTIVE' }),
-    }),
+    organization,
+    ...(access.status === 'INACTIVE' && { status: 'ACTIVE' }),
   })
 }

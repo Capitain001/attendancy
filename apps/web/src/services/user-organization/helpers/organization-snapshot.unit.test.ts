@@ -5,18 +5,15 @@ const row: OrganizationMembershipRow = {
   isResponsable: false,
   organization: { id: "org-1", name: "Lycée", slug: null, logo: null, type: "INSTITUTION" },
   user: {
-    teacher: [
-      { id: "teacher-other", orgId: "org-2" },
-      { id: "teacher-1", orgId: "org-1" },
-    ],
-    student: [{ id: "student-other", orgId: "org-2" }],
+    teacher: [{ id: "teacher-1" }],
+    student: [],
     parent: [],
     direction: [],
   },
 };
 
 describe("buildOrganizationSnapshot", () => {
-  it("rattache uniquement les profils de l'organisation", () => {
+  it("rattache chaque profil présent, sans en inventer", () => {
     const snapshot = buildOrganizationSnapshot(row);
 
     expect(snapshot.teacherId).toBe("teacher-1");

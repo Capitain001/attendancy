@@ -54,13 +54,7 @@ export async function joinClassAction(input: ClassCodeInput) {
     let warning: string | undefined
     if (studentId) {
       try {
-        await grantStudentOrgAccess(userId, {
-          id: orgId,
-          name: organization.name,
-          slug: organization.slug ?? undefined,
-          type: organization.type,
-          studentId,
-        })
+        await grantStudentOrgAccess(userId, orgId)
       } catch (e) {
         console.error('[joinClassAction] accès non écrit:', e)
         warning = 'Inscription validée, mais l’accès n’est pas encore actif. Scannez à nouveau le code.'
@@ -104,13 +98,7 @@ export async function decideClassJoinAction(input: ClassJoinDecisionInput) {
     let warning: string | undefined
     if (enrolled) {
       try {
-        await grantStudentOrgAccess(userId, {
-          id: orgId,
-          name: enrolled.organization.name,
-          slug: enrolled.organization.slug ?? undefined,
-          type: enrolled.organization.type,
-          studentId: enrolled.studentId,
-        })
+        await grantStudentOrgAccess(userId, orgId)
       } catch (e) {
         console.error('[decideClassJoinAction] accès non écrit:', e)
         warning = 'Élève inscrit, mais son accès n’est pas encore actif. Il doit scanner à nouveau le code.'

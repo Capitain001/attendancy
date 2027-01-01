@@ -27,8 +27,9 @@ Régime de suppression : **hard delete** (`delete*`).
 | `types.ts` | DTOs et types du domaine |
 | `validation.ts` | Schémas Valibot |
 ## Contraintes
-- La base est la source de la liste des organisations d'un utilisateur (`getCurrentUserOrganizationsAction`, adhésions `ACTIVE`). La liste n'est jamais écrite dans les métadonnées.
-- `getOrganizationSnapshot(userId, orgId)` (via `server.ts`) produit l'organisation active à écrire ; `null` sans adhésion `ACTIVE`.
+- La base est la source de la liste des organisations d'un utilisateur (`getCurrentUserOrganizationsAction` → `getUserActiveOrganizations`, forme Prisma brute). La liste n'est jamais écrite dans les métadonnées.
+- `getOrganizationSnapshot(userId, orgId)` (via `server.ts`) produit l'organisation active à écrire ; `null` sans adhésion `ACTIVE`. Sur `null`, l'appelant n'écrit aucun accès : pas de repli.
+- Lectures serveur (snapshot) et UI (liste) séparées : l'affichage ne passe pas par le mapper du contrat d'accès.
 - `ensureUserOrganization(client, { userId, orgId, role })` garantit l'unicité de l'adhésion par upsert et est sûre à rejouer.
 - Si l'adhésion existe, la primitive ne modifie ni le rôle ni le statut. Une adhésion `INACTIVE` se réintègre explicitement avec `reintegrateUserOrganization` (ou `reintegrateUserOrganizationRaw` dans une transaction : l'appelant invalide après le commit).
 - `ensureUserOrganization` ne détermine pas `isMainOrg` ou `isResponsable`; ces champs relèvent des autres flux et conservent leurs valeurs/defaults DB.

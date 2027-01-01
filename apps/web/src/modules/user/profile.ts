@@ -1,7 +1,7 @@
 // src/modules/user/profile.ts
 // src/services/user/profile.ts
 
-import type { Organization, UserInfo } from "@attendancy/user";
+import type { Organization } from "@attendancy/user";
 import { Role } from "@/generated/prisma/client";
 
 /* =========================
@@ -47,29 +47,6 @@ export function injectRoleProfileId(
 }
 
 /**
- * Met à jour l'ID de profil de rôle dans le tableau `organizations`
- * pour une organisation cible identifiée par `orgId`.
- * Les autres organisations sont retournées inchangées.
- *
- * Utilisé après la création d'une entité métier (Teacher, Student, etc.)
- * pour synchroniser les metadata Supabase.
- *
- * @example
- * updateOrganizationsProfile(user.organizations, orgId, "TEACHER", teacher.id)
- *
- */
-export function updateOrganizationsProfile(
-  organizations: Organization[] = [],
-  orgId: string,
-  role: Role,
-  profileId?: string
-): Organization[] {
-  return organizations.map((org) =>
-    org.id === orgId ? injectRoleProfileId(org, role, profileId) : org
-  );
-}
-
-/**
  * Retourne l'ID du profil actif dans une organisation,
  * quel que soit le rôle (teacher, student, parent, direction).
  * Retourne `null` si aucun profil n'est défini.
@@ -104,21 +81,4 @@ export function getProfileRoles(organization?: Organization): Role[] {
     const key = ROLE_PROFILE_KEY[role];
     return key !== undefined && Boolean(organization?.[key]);
   });
-}
-
-/**
- * Retrouve une organisation de l'utilisateur par id, y compris l'organisation
- * courante si elle est absente de `organizations`.
- */
-export function findUserOrganization({
-  user,
-  organizationId,
-}: {
-  user: UserInfo;
-  organizationId: string;
-}) {
-  return (
-    user.organizations?.find((org) => org.id === organizationId) ??
-    (user.organization?.id === organizationId ? user.organization : undefined)
-  );
 }

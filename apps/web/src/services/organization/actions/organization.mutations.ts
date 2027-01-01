@@ -12,6 +12,7 @@ import { getRoleProfileKey, getUserInfo } from '@/modules/user'
 import { setUserAccess } from '@/modules/user/access'
 import { logAuditAsync } from '@/services/audit'
 import { authAccess } from '@/services/auth'
+import { getOrganizationSnapshot } from '@/services/user-organization/server'
 import type { Role } from '@attendancy/user'
 import {
   createOrgWithDefaults,
@@ -51,11 +52,12 @@ export async function createOrgAction(input: OrgSetupInput) {
       id: org.id,
       name: org.name,
       slug: org.slug,
+      type: 'INSTITUTION' as const,
       responsable: true as const,
       directionId,
     }
 
-    await setUserAccess({ status: 'ACTIVE', organization: orgSnapshot, organizations: [orgSnapshot] })
+    await setUserAccess({ status: 'ACTIVE', organization: orgSnapshot })
     logAuditAsync({ userId: user.id, action: 'CREATE', resource: 'ORGANIZATION', resourceId: org.id, orgId: org.id })
 
     return { data: { slug: org.slug } }
@@ -78,24 +80,11 @@ export async function updateOrgIdentityAction(input: UpdateOrgIdentityInput) {
     // 1. Update BDD (retourne { id, slug, name })
     const org = await updateOrganization(orgId, parsed.output)
 
-    // 2. Fusion des nouvelles données du formulaire + données retournées par l'org
-    const updatedOrgSnapshot = user.organization
-      ? {
-          ...user.organization,
-          ...parsed.output, // fusionne les champs modifiés par le formulaire (ex: name)
-          slug: org.slug ?? user.organization.slug,
-        }
-      : undefined
-
-    // 3. Mise à jour de la liste sans aucune requête BDD supplémentaire
-    const updatedOrganizations = user.organizations?.map((o) =>
-      o.id === orgId ? { ...o, ...parsed.output, slug: org.slug ?? o.slug } : o
-    )
-
-    await setUserAccess({
-      organization: updatedOrgSnapshot,
-      organizations: updatedOrganizations,
-    })
+    // 2. Resynchronisation du snapshot actif depuis la base
+    const snapshot = await getOrganizationSnapshot(user.id, orgId)
+    if (snapshot) {
+      await setUserAccess({ organization: snapshot })
+    }
 
     logAuditAsync({ userId: user.id, action: 'UPDATE', resource: 'ORGANIZATION', resourceId: orgId, orgId })
 
@@ -123,7 +112,7 @@ export async function setCurrentOrganizationAction(organizationId: string): Prom
   const user = await getUserInfo()
   if (!user?.id) redirect('/login')
 
-  const organization = user.organizations?.find((item) => item.id === organizationId)
+  const organization = await getOrganizationSnapshot(user.id, organizationId)
   if (!organization) redirect(`${ORG_INFO_URL}?error=unavailable`)
   if (!organization.slug) redirect('/auth/org/setup')
 
@@ -149,9 +138,7 @@ export async function selectOrganizationProfileAction(
     redirect(`${chooserUrl}&error=unavailable`)
   }
 
-  const organizations = user.organizations ?? []
-  const organization = organizations.find((item) => item.id === organizationId)
-    ?? (user.organization?.id === organizationId ? user.organization : undefined)
+  const organization = await getOrganizationSnapshot(user.id, organizationId)
   const profileField = role === 'GUEST' ? null : getRoleProfileKey(role)
   const isCurrentProfile = user.organization?.id === organizationId && user.role === role
   const hasProfile = profileField ? Boolean(organization?.[profileField]) : false
@@ -163,15 +150,10 @@ export async function selectOrganizationProfileAction(
   }
   if (!organization.slug) redirect('/auth/org/setup')
 
-  const synchronizedOrganizations = organizations.some((item) => item.id === organizationId)
-    ? organizations
-    : [...organizations, organization]
-
   try {
     await setUserAccess({
       role,
       organization,
-      organizations: synchronizedOrganizations,
     })
   } catch {
     redirect(`${chooserUrl}&error=switch`)
@@ -183,10 +165,18 @@ export async function selectOrganizationProfileAction(
 export async function updateOrgLogoAction(logoUrl: string) {
   const auth = await authAccess({ requiredRole: 'DIRECTION' })
   if (!auth.data) return { error: auth.error }
-  const { orgId } = auth.data
+  const { user, orgId } = auth.data
 
   try {
-    return { data: await updateOrgLogo(orgId, logoUrl) }
+    const organization = await updateOrgLogo(orgId, logoUrl)
+
+    // Le logo fait partie du snapshot actif : on le relit en base
+    const snapshot = await getOrganizationSnapshot(user.id, orgId)
+    if (snapshot) {
+      await setUserAccess({ organization: snapshot })
+    }
+
+    return { data: organization }
   } catch (e) {
     return buildError(e)
   }

@@ -1,6 +1,6 @@
 import type { Organization } from "@attendancy/user";
 
-type ProfileRow = { id: string; orgId: string };
+type ProfileRow = { id: string };
 
 export type OrganizationMembershipRow = {
   isResponsable: boolean;
@@ -19,15 +19,13 @@ export type OrganizationMembershipRow = {
   };
 };
 
-/** Adhésion lue en base -> `Organization` du contrat d'accès, profils rattachés par `orgId`. */
+/** Adhésion lue en base -> `Organization` du contrat d'accès. Les profils sont déjà filtrés par la requête. */
 export function buildOrganizationSnapshot({
   isResponsable,
   organization,
   user,
 }: OrganizationMembershipRow): Organization {
   const { id, name, slug, logo, type } = organization;
-  const profileId = (rows: ProfileRow[]) => rows.find((row) => row.orgId === id)?.id;
-
   return {
     id,
     name,
@@ -35,9 +33,9 @@ export function buildOrganizationSnapshot({
     logo: logo ?? undefined,
     type,
     responsable: isResponsable,
-    teacherId: profileId(user.teacher),
-    studentId: profileId(user.student),
-    parentId: profileId(user.parent),
-    directionId: profileId(user.direction),
+    teacherId: user.teacher[0]?.id,
+    studentId: user.student[0]?.id,
+    parentId: user.parent[0]?.id,
+    directionId: user.direction[0]?.id,
   };
 }

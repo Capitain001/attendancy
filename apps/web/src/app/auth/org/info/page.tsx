@@ -15,19 +15,19 @@ import {
 import { getUserInfo } from '@/modules/user'
 import { ORG_PROFILE_URL } from '@/config'
 import { getCurrentUserOrganizationsAction } from '@/services/user-organization'
-import type { Organization, Role } from '@attendancy/user'
+import type { Role } from '@attendancy/user'
+import { hasRoleProfile, type Membership } from '../memberships'
 
 type OrganizationProfilePresentation = {
   label: string
-  field?: keyof Organization
   Icon: LucideIcon
 }
 
 const ORGANIZATION_PROFILES: Partial<Record<Role, OrganizationProfilePresentation>> = {
-  TEACHER: { label: 'Enseignant', field: 'teacherId', Icon: Presentation },
-  STUDENT: { label: 'Étudiant', field: 'studentId', Icon: GraduationCap },
-  PARENT: { label: 'Parent', field: 'parentId', Icon: UsersRound },
-  DIRECTION: { label: 'Direction', field: 'directionId', Icon: Building2 },
+  TEACHER: { label: 'Enseignant', Icon: Presentation },
+  STUDENT: { label: 'Étudiant', Icon: GraduationCap },
+  PARENT: { label: 'Parent', Icon: UsersRound },
+  DIRECTION: { label: 'Direction', Icon: Building2 },
   ADMIN: { label: 'Administrateur', Icon: ShieldCheck },
   GUEST: { label: 'Invité', Icon: UserRound },
 }
@@ -35,7 +35,7 @@ const ORGANIZATION_PROFILES: Partial<Record<Role, OrganizationProfilePresentatio
 const PROFILE_ORDER: Role[] = ['TEACHER', 'STUDENT', 'PARENT', 'DIRECTION', 'ADMIN', 'GUEST']
 
 function getOrganizationProfiles(
-  organization: Organization,
+  membership: Membership,
   activeRole: Role | undefined,
   isCurrent: boolean,
 ) {
@@ -44,8 +44,7 @@ function getOrganizationProfiles(
     if (!profile) return []
 
     const isActiveProfile = isCurrent && role === activeRole
-    const hasProfileId = profile.field ? Boolean(organization[profile.field]) : false
-    return isActiveProfile || hasProfileId ? [{ role, ...profile }] : []
+    return isActiveProfile || hasRoleProfile(membership, role) ? [{ role, ...profile }] : []
   })
 }
 
@@ -64,10 +63,11 @@ export default async function OrganizationInfoPage({
 
   const result = await getCurrentUserOrganizationsAction()
   if ('error' in result) throw new Error(result.error)
-  const organizations = result.data
+  const memberships = result.data
 
-  const personalOrg = organizations.find((org) => org.type === 'PERSONAL')
-  const institutionalOrgs = organizations.filter((org) => org.type !== 'PERSONAL')
+  const personalMembership = memberships.find(({ organization }) => organization.type === 'PERSONAL')
+  const personalOrg = personalMembership?.organization
+  const institutionalMemberships = memberships.filter(({ organization }) => organization.type !== 'PERSONAL')
 
   // Initiale de l'utilisateur en cas d'absence d'avatar
   const userInitial = user.name ? user.name.charAt(0).toUpperCase() : 'U'
@@ -125,7 +125,7 @@ export default async function OrganizationInfoPage({
                 Mes espaces 
               </h2>
               <span className="inline-flex items-center justify-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                {institutionalOrgs.length + 1}
+                {institutionalMemberships.length + 1}
               </span>
             </div>
           </div>
@@ -135,8 +135,8 @@ export default async function OrganizationInfoPage({
             {/* 1. Carte Espace personnel (TOUJOURS en première position) */}
             {(() => {
               const isCurrent = personalOrg?.id ? personalOrg.id === user.organization?.id : false
-              const personalProfiles = personalOrg
-                ? getOrganizationProfiles(personalOrg, user.role, isCurrent)
+              const personalProfiles = personalMembership
+                ? getOrganizationProfiles(personalMembership, user.role, isCurrent)
                 : []
               const href = personalOrg?.id
                 ? `${ORG_PROFILE_URL}?organizationId=${encodeURIComponent(personalOrg.id)}`
@@ -209,14 +209,15 @@ export default async function OrganizationInfoPage({
             })()}
 
             {/* 2. Cartes des organisations institutionnelles */}
-            {institutionalOrgs.map((organization, index) => {
+            {institutionalMemberships.map((membership) => {
+              const { organization } = membership
               const isCurrent = organization.id === user.organization?.id
               const orgInitial = organization.name ? organization.name.charAt(0).toUpperCase() : 'O'
 
               return (
                 <Link
-                  href={`${ORG_PROFILE_URL}?organizationId=${encodeURIComponent(organization.id ?? '')}`}
-                  key={organization.id ?? `${organization.name ?? 'organization'}-${index}`}
+                  href={`${ORG_PROFILE_URL}?organizationId=${encodeURIComponent(organization.id)}`}
+                  key={organization.id}
                   aria-label={`Choisir un profil dans ${organization.name ?? 'cette organisation'}`}
                   className={`group flex flex-col justify-between rounded-xl border bg-card p-5 transition-all hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                     isCurrent ? 'ring-2 ring-primary/20 bg-muted/20 border-primary/30' : ''
@@ -255,7 +256,7 @@ export default async function OrganizationInfoPage({
                     </div>
 
                     {(() => {
-                      const profiles = getOrganizationProfiles(organization, user.role, isCurrent)
+                      const profiles = getOrganizationProfiles(membership, user.role, isCurrent)
 
                       return (
                         <div className="mb-4 border-t pt-3">
