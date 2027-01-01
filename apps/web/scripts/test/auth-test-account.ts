@@ -2,8 +2,8 @@
  * Comptes de test déjà confirmés : aucun email n'est envoyé. Base de DEV uniquement.
  *
  * Usage (depuis apps/web) :
- *   bunx tsx --env-file=.env scripts/auth-test-account.ts direction
- *   bunx tsx --env-file=.env scripts/auth-test-account.ts personal
+ *   bunx tsx --env-file=.env scripts/test/auth-test-account.ts direction
+ *   bunx tsx --env-file=.env scripts/test/auth-test-account.ts personal
  *
  * Reproduit l'état juste après le clic sur l'email d'inscription :
  * compte Auth confirmé + ligne User minimale (cf. actions/signup.ts).
