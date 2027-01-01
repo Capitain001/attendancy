@@ -1,5 +1,8 @@
 'use server'
 
+import { notFound } from 'next/navigation'
+import { testPagesAllowed } from '@/lib/test-pages'
+
 import * as v from 'valibot'
 import { authAccess } from '@/services/auth'
 import { getPushTokens } from '@/services/device/server'
@@ -23,6 +26,9 @@ export type FcmTestStatus =
     }
 
 export async function getFcmTestStatusAction(): Promise<FcmTestStatus> {
+  // Les actions restent appelables hors de la page : même règle que le layout
+  if (!testPagesAllowed()) notFound()
+
   const auth = await authAccess()
   if (!auth.data) {
     return { authenticated: false, error: auth.error }
@@ -44,6 +50,9 @@ export async function sendTestFcmAction(input: {
   resourceType: 'SCHEDULE' | 'ATTENDANCE'
   message: string
 }) {
+  // Les actions restent appelables hors de la page : même règle que le layout
+  if (!testPagesAllowed()) notFound()
+
   const auth = await authAccess()
   if (!auth.data) {
     return { success: false as const, error: auth.error }
