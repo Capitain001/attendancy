@@ -9,13 +9,14 @@ import { Separator } from "@/components/ui/separator"
 
 
 
-import { BreadcrumbLayout } from "@/components/layout/sidebar/ui/BreadcrumbLayout"
-import { routes, getSerializableRoutes } from "@/components/layout/sidebar/nav"
+import {
+  RoleBreadcrumb,
+  RoleSidebar,
+  RoleSidebarSkeleton,
+} from "@/components/layout/sidebar/ui/RoleSidebarSlots"
 
-import { getUserInfo } from '@/modules/user';
 import type { ReactNode } from "react";
-import React from 'react';
-import { UserSidebarSlot } from "@/components/layout/sidebar";
+import React, { Suspense } from 'react';
 // import { NavTab, RoleLiveBar } from "@/components/live/layout/NavBar";
 import { studentRoutes } from "@/components/student/user/navigation";
 
@@ -26,23 +27,27 @@ interface LayoutProps {
   }>;
 }
 
-const Layout = async ({ children, params }: LayoutProps) => {
-  const [user, { slug }] = await Promise.all([getUserInfo(), params]);
-
+// Layout synchrone : `params` et l'utilisateur sont lus sous <Suspense>.
+const Layout = ({ children, params }: LayoutProps) => {
   return (
     <SidebarProvider className="h-full min-h-0 overflow-hidden">
-      <UserSidebarSlot routes={studentRoutes} user={user ?? undefined} slug={slug} />
+      <Suspense fallback={<RoleSidebarSkeleton />}>
+        <RoleSidebar routes={studentRoutes} params={params} />
+      </Suspense>
       <SidebarInset className="min-w-0 min-h-0 overflow-hidden flex flex-col">
         <header className="flex h-12 shrink-0 items-center  transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
           <div className="flex items-center gap-2 px-4 justify-between w-full bg-transparent md:bg-inherit">
             <div className="flex items-center gap-2 ">
               <SidebarTrigger className="-ml-1" />
               <Separator orientation="vertical" className="mr-2 h-4" />
-              <BreadcrumbLayout
-                routes={getSerializableRoutes(studentRoutes)}
-                homeLabel="Étudiant"
-                homeHref={`/${slug}/student`}
-              />
+              <Suspense fallback={null}>
+                <RoleBreadcrumb
+                  params={params}
+                  routes={studentRoutes}
+                  homeLabel="Étudiant"
+                  segment="student"
+                />
+              </Suspense>
             </div>
 
             <div className="flex items-center gap-2">

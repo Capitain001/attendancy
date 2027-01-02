@@ -5,6 +5,11 @@ import { UserProvider } from "@/contexts/UserContext";
 import { getUserInfo } from '@/modules/user';
 import { redirect } from "next/navigation";
 
+// Contrôle d'accès : rien ne doit s'afficher avant de connaître l'utilisateur.
+// Ce segment bloque donc volontairement (seulement à l'entrée dans l'espace,
+// le layout reste monté ensuite) ; les segments enfants restent validés.
+export const instant = false;
+
 interface LayoutProps {
   children: React.ReactNode;
   params: Promise<{ slug: string }>;

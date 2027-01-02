@@ -1,6 +1,5 @@
 // src/app/(app)/personal/[slug]/teacher/layout.tsx
-import { connection } from "next/server";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import MobileNavMenu from "@/components/layout/to-implemente/mobile-navbar";
 import { teacherRoutes } from "@/components/teacher/user/navigation";
 import { personal } from "@/modules/personal/paths";
@@ -11,8 +10,8 @@ interface LayoutProps {
   params: Promise<{ slug: string }>;
 }
 
-export default async function PersonalTeacherLayout({ children, params }: LayoutProps) {
-  await connection();
+/** Seule partie du layout qui dépend de l'URL : le menu et ses liens. */
+async function PersonalTeacherNav({ params }: Pick<LayoutProps, "params">) {
   const { slug } = await params;
   const teacherHome = personal.home(slug);
   const navItems = [
@@ -26,9 +25,16 @@ export default async function PersonalTeacherLayout({ children, params }: Layout
       })),
   ];
 
+  return <MobileNavMenu navItems={navItems} />;
+}
+
+export default function PersonalTeacherLayout({ children, params }: LayoutProps) {
   return (
     <div className="theme-teacher flex flex-1 flex-col min-h-full bg-background">
-      <MobileNavMenu navItems={navItems} />
+      {/* Bouton flottant (position fixe) : aucun espace à réserver */}
+      <Suspense fallback={null}>
+        <PersonalTeacherNav params={params} />
+      </Suspense>
       <div className="flex flex-1 flex-col min-h-0">
         {children}
       </div>

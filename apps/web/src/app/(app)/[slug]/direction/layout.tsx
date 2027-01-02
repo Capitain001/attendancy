@@ -9,13 +9,14 @@ import { Separator } from "@/components/ui/separator"
 
 
 
-import { BreadcrumbLayout } from "@/components/layout/sidebar/ui/BreadcrumbLayout"
-import { routes, getSerializableRoutes } from "@/components/layout/sidebar/nav"
+import {
+  RoleBreadcrumb,
+  RoleSidebar,
+  RoleSidebarSkeleton,
+} from "@/components/layout/sidebar/ui/RoleSidebarSlots"
 
-import { getUserInfo } from '@/modules/user';
 import type { ReactNode } from "react";
-import React from 'react';
-import { UserSidebarSlot } from "@/components/layout/sidebar";
+import React, { Suspense } from 'react';
 import { directionRoutes } from "@/components/direction/user/navigation";
 import { RoleLiveBar } from "@/components/RealTime/RoleLiveBar";
 
@@ -26,23 +27,27 @@ interface LayoutProps {
   }>;
 }
 
-const Layout = async ({ children, params }: LayoutProps) => {
-  const [user, { slug }] = await Promise.all([getUserInfo(), params]);
-
+// Layout synchrone : `params` et l'utilisateur sont lus sous <Suspense>.
+const Layout = ({ children, params }: LayoutProps) => {
   return (
     <SidebarProvider className="h-full overflow-hidden">
-      <UserSidebarSlot routes={directionRoutes} user={user ?? undefined} slug={slug} />
+      <Suspense fallback={<RoleSidebarSkeleton />}>
+        <RoleSidebar routes={directionRoutes} params={params} />
+      </Suspense>
       <SidebarInset className="min-w-0 overflow-hidden flex flex-col">
         <header className="flex h-12 shrink-0 items-center  transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
           <div className="flex items-center gap-2 px-4 justify-between w-full bg-transparent md:bg-inherit">
             <div className="flex items-center gap-2 ">
               <SidebarTrigger className="-ml-1" />
               <Separator orientation="vertical" className="mr-2 h-4" />
-              <BreadcrumbLayout
-                routes={getSerializableRoutes(directionRoutes)}
-                homeLabel="Direction"
-                homeHref={`/${slug}/direction`}
-              />
+              <Suspense fallback={null}>
+                <RoleBreadcrumb
+                  params={params}
+                  routes={directionRoutes}
+                  homeLabel="Direction"
+                  segment="direction"
+                />
+              </Suspense>
             </div>
 
             <div className="flex items-center gap-2">
