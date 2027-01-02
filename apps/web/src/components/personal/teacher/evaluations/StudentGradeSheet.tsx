@@ -4,7 +4,7 @@
 import { useState, type FormEvent } from "react";
 
 import { StudentAvatar } from "@/components/personal/teacher/student/StudentAvatar";
-import { StudentPhotoViewer } from "@/components/session/closing/StudentPhotoViewer";
+import { PhotoViewer } from "@/components/tools/PhotoViewer";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -160,7 +160,7 @@ export function StudentGradeSheet({ row, evaluation, readOnly, open, isSaving, o
       </Sheet>
 
       {avatarUrl && (
-        <StudentPhotoViewer
+        <PhotoViewer
           name={row.name}
           avatarUrl={avatarUrl}
           open={isPhotoOpen}

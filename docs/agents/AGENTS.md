@@ -26,7 +26,7 @@ Agents invocables via `/` dans Claude Code. Fichiers dans `.claude/commands/`.
 
 ### Ce que l'agent fait
 
-1. Lit `docs/skills/service-module-pattern/SKILL.md` + `src/services/SERVICE_CONTEXT.md`
+1. Lit `.agent/skills/service-module-pattern/SKILL.md` + `src/services/SERVICE_CONTEXT.md`
 2. Lit le `CLAUDE.md` du service ciblé
 3. **Checks automatiques** (scripts du projet) :
    - `npx tsx scripts/generate/naming/check.ts <service>` — conventions nommage
@@ -92,7 +92,7 @@ Agents invocables via `/` dans Claude Code. Fichiers dans `.claude/commands/`.
 
 ### Ce que l'agent fait
 
-1. Lit `docs/skills/service-module-pattern/SKILL.md` + `src/services/SERVICE_CONTEXT.md` + `docs/cmd/generators.md`
+1. Lit `.agent/skills/service-module-pattern/SKILL.md` + `src/services/SERVICE_CONTEXT.md` + `docs/cmd/generators.md`
 2. Lit le `CLAUDE.md` du service ciblé (et des services voisins si cross-service)
 3. **Analyse domaine** — répond aux 3 questions du SERVICE_CONTEXT §3 :
    - La donnée existe-t-elle déjà ailleurs ?
@@ -145,7 +145,7 @@ Bug
 
 | Fichier | Lu par |
 |---------|--------|
-| `docs/skills/service-module-pattern/SKILL.md` | `/plan`, `/validate` |
+| `.agent/skills/service-module-pattern/SKILL.md` | `/plan`, `/validate` |
 | `src/services/SERVICE_CONTEXT.md` | `/plan`, `/validate` |
 | `docs/cmd/generators.md` | `/plan`, `/validate` |
 | `src/services/<service>/CLAUDE.md` | `/plan`, `/validate` |

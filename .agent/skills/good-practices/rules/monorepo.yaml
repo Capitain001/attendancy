@@ -1,4 +1,4 @@
-# Path: docs/skills/good-practices/rules/monorepo.yaml
+# Path: .agent/skills/good-practices/rules/monorepo.yaml
 domain: monorepo
 rules:
   - id: MONOREPO-001

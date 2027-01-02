@@ -26,12 +26,12 @@
 
   ## Avant d'écrire du code
 
-  - `apps/web/src/services/**` → lire **obligatoirement** `docs/skills/service-module-pattern/SKILL.md`
+  - `apps/web/src/services/**` → lire **obligatoirement** `.agent/skills/service-module-pattern/SKILL.md`
     + `apps/web/src/services/SERVICE_CONTEXT.md` + le `CLAUDE.md` du service concerné avant toute action.
     Consulter `apps/web/summary/<service>.json` pour un aperçu rapide des fonctions existantes
     sans ouvrir chaque fichier.
-  - `apps/web/src/app/**` (pages RSC, layouts) → lire `docs/skills/nextjs-ppr/SKILL.md` (règle
-    `connection()` / Suspense — contrainte PPR `cacheComponents: true`).
+  - `apps/web/src/app/**` (pages RSC, layouts) → lire `.agent/skills/nextjs-ppr/SKILL.md` (navigation
+    instantanée : frontière `<Suspense>` / `loading.tsx` par route).
   - `apps/web/src/hooks/data/**` → lire `apps/web/src/hooks/CLAUDE.md` + `src/hooks/entity/usage.md`.
   - `apps/web/src/store/**` → lire `apps/web/src/store/STORE_CONTEXT.md` (quand un store vs React Query vs RSC).
   - `docs/**` → lire `docs/DOCS_CONTEXT.md` (quel document va dans quel dossier).
@@ -42,7 +42,7 @@
   - `packages/types/**` → DTOs cross-platform — pas de dépendance Prisma, types simples uniquement.
   - `packages/planning/**` → hooks React Query + vues — appels HTTP vers `/api/*`, pas de server actions.
   - Tout nouveau service créé → écrire son `CLAUDE.md` avant le premier commit.
-  - `docs/skills/good-practices/` → registre évolutif des bonnes pratiques (`index.yaml` + `rules/*.yaml`).
+  - `.agent/skills/good-practices/` → registre évolutif des bonnes pratiques (`index.yaml` + `rules/*.yaml`).
     Consulter **obligatoirement** au début de chaque tâche pour appliquer les règles existantes,
     et proposer au maximum 3 nouveaux candidats en fin de réponse pour enrichir le registre.
 
@@ -67,7 +67,7 @@
   - Actions : préfixe `get*` (jamais `list*`), retour `{ data }` / `{ error: string }`.
   - Pages RSC et layouts : toute lecture propre à la requête (cookies, params, actions
   `get*`) sous `<Suspense>` ou le `loading.tsx` du segment. Ne jamais ajouter
-  `await connection()` par précaution (voir `docs/skills/nextjs-ppr/SKILL.md`).
+  `await connection()` par précaution (voir `.agent/skills/nextjs-ppr/SKILL.md`).
   - Chaque service maintient son `CLAUDE.md` à jour.
   - Composants clients : jamais d'appel direct à une server action — toujours via
     un hook `apps/web/src/hooks/data/<domain>/` (useCrudEntity/useEntity).

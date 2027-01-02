@@ -38,7 +38,7 @@ npx prisma migrate dev
 | Sujet | Fichier |
 |---|---|
 | Conventions globales | `AGENTS.md` |
-| Pattern des services | `docs/skills/service-module-pattern/SKILL.md` |
+| Pattern des services | `.agent/skills/service-module-pattern/SKILL.md` |
 | Réflexion domaine / composition | `src/services/SERVICE_CONTEXT.md` |
 | Exemple canonique de service | `src/services/entity/` (commenté) |
 | Structure de `docs/` | `docs/DOCS_CONTEXT.md` |

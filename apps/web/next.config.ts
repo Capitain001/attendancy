@@ -1,11 +1,9 @@
 // next.config.ts
 // Config Next.js 16 du template.
 //
-// cacheComponents: true → active le Partial Pre-rendering (PPR) par défaut.
-// Conséquence architecturale : toute page qui lit des données non cachées
-// SANS accès direct aux cookies (via getUserInfo → Supabase) doit appeler
-// `await connection()` (next/server) en tête de fonction, sinon Next lève
-// "Uncached data was accessed outside of <Suspense>".
+// cacheComponents: true → toute lecture propre à la requête doit être sous
+// <Suspense> dans la route (ou un loading.tsx du segment).
+// Voir .agent/skills/nextjs-ppr/SKILL.md.
 
 const path = require('path')
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;

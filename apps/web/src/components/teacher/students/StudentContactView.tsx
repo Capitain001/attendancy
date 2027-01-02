@@ -1,8 +1,12 @@
 // src/components/teacher/students/StudentContactView.tsx
+"use client";
+
+import { useState } from "react";
 import { ChevronRight, Mail, Phone } from "lucide-react";
 
 import { StudentAvatar } from "@/components/personal/teacher/student/StudentAvatar";
 import { getStudentName } from "@/components/personal/teacher/utils";
+import { PhotoViewer } from "@/components/tools/PhotoViewer";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -59,12 +63,26 @@ export function StudentContactView({
 }) {
     const { student, createdAt } = enrollment;
     const { user } = student;
+    const name = getStudentName(user);
+    const avatarUrl = user.avatar_url;
+    const [isPhotoOpen, setIsPhotoOpen] = useState(false);
 
     return (
         <>
             <div className="flex flex-col items-center gap-2 px-6 pb-6 pt-4 text-center">
-                <StudentAvatar user={user} className="size-20" />
-                <h2 className="text-lg font-semibold leading-tight">{getStudentName(user)}</h2>
+                {avatarUrl ? (
+                    <button
+                        type="button"
+                        onClick={() => setIsPhotoOpen(true)}
+                        aria-label="Voir la photo"
+                        className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                        <StudentAvatar user={user} className="size-20" />
+                    </button>
+                ) : (
+                    <StudentAvatar user={user} className="size-20" />
+                )}
+                <h2 className="text-lg font-semibold leading-tight">{name}</h2>
                 <p className="text-xs text-muted-foreground">
                     Inscrit depuis le{" "}
                     {createdAt.toLocaleDateString("fr-FR", {
@@ -228,6 +246,15 @@ export function StudentContactView({
                     </span>
                 </button>
             </div>
+
+            {avatarUrl && (
+                <PhotoViewer
+                    name={name}
+                    avatarUrl={avatarUrl}
+                    open={isPhotoOpen}
+                    onOpenChange={setIsPhotoOpen}
+                />
+            )}
         </>
     );
 }

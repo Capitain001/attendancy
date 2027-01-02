@@ -1,4 +1,4 @@
-<!-- Path: docs/skills/good-practices/MAP.md -->
+<!-- Path: .agent/skills/good-practices/MAP.md -->
 
 # Carte du code : où chercher avant de créer
 
@@ -12,5 +12,5 @@ Tous les chemins ci-dessous sont relatifs à `apps/web/`.
 | Utilitaires planning | `src/services/planning/utils.ts` | `getPlanningRange`, `mapScheduleToEvent`, `statusToColor`. |
 | Actions serveur | `src/services/schedule/actions/`, `src/services/student/actions/`, `src/services/planning/actions.ts` | Actions de lecture et mutation par domaine. Vérifier les exports avant d'ajouter une action. |
 | Filtre date en URL | `src/hooks/data/planning/use-planning-date-filter.ts` | `usePlanningDateFilter`, clé `?date=`, configuration nuqs (`shallow: false`). |
-| Préchargement SSR | `src/app/**/page.tsx`, `src/lib/react-query.ts` | `connection()` + `getQueryClient()` + `prefetchQuery` + `HydrationBoundary` (voir CACHE-002). |
-| Règles d'ingénierie | `docs/skills/good-practices/` | Registre dans `index.yaml` et règles par domaine dans `rules/`. |
+| Préchargement SSR | `src/app/**/page.tsx`, `src/lib/react-query.ts` | `<Suspense>` + `getQueryClient()` + `prefetchQuery` + `HydrationBoundary` (voir CACHE-002). |
+| Règles d'ingénierie | `.agent/skills/good-practices/` | Registre dans `index.yaml` et règles par domaine dans `rules/`. |

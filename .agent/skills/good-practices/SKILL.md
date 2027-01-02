@@ -3,9 +3,9 @@ name: good-practices
 description: Registre évolutif des bonnes pratiques du projet — à charger avant de planifier ou de valider toute tâche de code.
 ---
 
-<!-- Path: docs/skills/good-practices/SKILL.md -->
+<!-- Path: .agent/skills/good-practices/SKILL.md -->
 
-# Registre de Bonnes Pratiques (`docs/skills/good-practices/`)
+# Registre de Bonnes Pratiques (`.agent/skills/good-practices/`)
 
 Ce skill maintient un registre de règles d'ingénierie validées au fil des sessions, indexé par domaine dans [`index.yaml`](./index.yaml) et détaillé dans `rules/<domaine>.yaml`.
 
@@ -52,7 +52,7 @@ Ce skill maintient un registre de règles d'ingénierie validées au fil des ses
 
 ## 3. Comment persister une règle validée
 
-- **Emplacement** : `docs/skills/good-practices/rules/<domaine>.yaml` (créé uniquement au premier candidat validé du domaine).
+- **Emplacement** : `.agent/skills/good-practices/rules/<domaine>.yaml` (créé uniquement au premier candidat validé du domaine).
 - **Domaine** : nom court (`erreurs`, `cache`, `hooks`, `services`, `rsc`, `ui`, `types`, `prisma`, `securite`, `git`, `tests`…). Réutiliser un domaine existant avant d'en créer un nouveau.
 - **Format de `rules/<domaine>.yaml`** :
 

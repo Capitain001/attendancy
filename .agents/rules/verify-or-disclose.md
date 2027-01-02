@@ -12,3 +12,15 @@ description: "Require evidence for code and diagnostic claims, and explicit disc
 - **No Unmeasured Performance Claims**: Do not claim a performance gain or a zero cost without a before/after measurement.
 - **No Overreach**: Do not use "all", "instant", "free", or "guaranteed" beyond what was actually tested.
 - **Flag Verification Gaps**: Whenever unable to run automated checks or verify runtime behavior due to missing environment tooling, explicitly state the gap and outline manual validation steps so the reviewer knows where to direct scrutiny.
+
+## Working style
+
+- Before modifying any code, show the proposed snippets and wait for approval,
+  unless the user's message contains `#go`.
+- "Evaluate" a proposal means: judge the logic and the architecture, not only whether
+  it compiles. Say clearly if there is a better way.
+- No fallbacks and no backward compatibility with old data or old contracts:
+  decide on the contract and code against it.
+- Only if the task creates or modifies a Prisma migration: `migrations/*/migration.sql`
+  contains only what Prisma generates. Everything else goes in
+  `apps/web/prisma/post-migrate/` (Supabase-specific RLS: `post-migrate/rls/`).

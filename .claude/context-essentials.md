@@ -30,7 +30,7 @@ Structure : `actions/` (queries.ts + mutations.ts) · `database/` · `cache.ts` 
 - Hard delete (row physique) → `delete*` · événement `*_DELETED`
 
 ## RSC / PPR
-- Page RSC sans `getUserInfo()` → `await connection()` EN TÊTE (contrainte PPR `cacheComponents:true`)
+- Pages RSC et layouts : toute lecture propre à la requête sous `<Suspense>` ou le `loading.tsx` du segment. Pas de `await connection()` par précaution (`.agent/skills/nextjs-ppr/SKILL.md`)
 
 ## Packages
 - `packages/planning` + `packages/types` : JAMAIS Prisma, JAMAIS server actions — HTTP uniquement

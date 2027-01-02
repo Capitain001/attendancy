@@ -13,7 +13,7 @@ toutes les conventions avant de toucher la première ligne de code.
 ## Contexte obligatoire à lire avant de commencer
 
 Dans cet ordre, TOUJOURS :
-1. `docs/skills/service-module-pattern/SKILL.md` — arborescence cible, règles
+1. `.agent/skills/service-module-pattern/SKILL.md` — arborescence cible, règles
 2. `src/services/SERVICE_CONTEXT.md` — propriété des modèles, anti-patterns, cache
 3. `docs/cmd/generators.md` — outillage post-implémentation obligatoire
 4. `src/services/$ARGUMENTS/CLAUDE.md` si le service existe déjà

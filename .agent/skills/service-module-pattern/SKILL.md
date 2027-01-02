@@ -5,8 +5,8 @@ description: Convention des modules sous src/services/ (actions/database/validat
 
 # Pattern des services (`src/services/<module>/`)
 
-Référence vivante : [src/services/entity/](../../../src/services/entity/) (exemple commenté).
-Réflexion domaine : voir [`src/services/SERVICE_CONTEXT.md`](../../../src/services/SERVICE_CONTEXT.md).
+Référence vivante : [apps/web/src/services/entity/](../../../apps/web/src/services/entity/) (exemple commenté).
+Réflexion domaine : voir [`apps/web/src/services/SERVICE_CONTEXT.md`](../../../apps/web/src/services/SERVICE_CONTEXT.md).
 
 ## Règle d'or
 
@@ -379,7 +379,7 @@ export * from './types'
 ### `server.ts` (racine — barrel server-only)
 
 Point d'entrée dédié aux consommateurs **serveur** externes au service (`@/services/<module>/server`) : autres services (`src/services/*/database/`), modules serveur (`src/modules/*`), ou orchestrateurs transactionnels (`tx`).
-Référence : [`docs/techs/module-server-entrypoints.md`](../../techs/module-server-entrypoints.md).
+Référence : [`docs/techs/module-server-entrypoints.md`](../../../docs/techs/module-server-entrypoints.md).
 
 - Commence **toujours** par `import 'server-only'`.
 - Ré-exporte les fonctions de `./database` destinées à la composition inter-services (`export * from './database'` par défaut, ou exports nommés quand seul un sous-ensemble — ex. primitives `ensure*` / fonctions prenant `tx` — doit être exposé).

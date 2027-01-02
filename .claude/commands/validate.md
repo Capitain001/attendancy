@@ -13,7 +13,7 @@ avant commit. Tu produis un rapport structuré avec des ✅ / ⚠️ / ❌ actio
 ## Contexte obligatoire à lire avant de commencer
 
 Lis dans cet ordre :
-1. `docs/skills/service-module-pattern/SKILL.md` — pattern de référence
+1. `.agent/skills/service-module-pattern/SKILL.md` — pattern de référence
 2. `src/services/SERVICE_CONTEXT.md` — règles de réflexion domaine
 3. `src/services/$ARGUMENTS/CLAUDE.md` si le service est spécifié
 4. Si aucun argument : identifier les services modifiés via `git diff --name-only HEAD`

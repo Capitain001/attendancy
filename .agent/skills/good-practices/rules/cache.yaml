@@ -1,4 +1,4 @@
-# Path: docs/skills/good-practices/rules/cache.yaml
+# Path: .agent/skills/good-practices/rules/cache.yaml
 domain: cache
 rules:
   - id: CACHE-001
@@ -27,7 +27,7 @@ rules:
   - id: CACHE-002
     severity: advisory
     applies_to: [rsc-page, cache]
-    rule: "Dans une page RSC (page.tsx) dont la donnée initiale ne dépend pas d'une interaction client immédiate, appeler await connection(), précharger via queryClient.prefetchQuery avec CACHE_KEYS, et envelopper le composant client dans <HydrationBoundary state={dehydrate(queryClient)}>."
+    rule: "Dans une page RSC (page.tsx) dont la donnée initiale ne dépend pas d'une interaction client immédiate, lire la requête dans un sous-composant async sous <Suspense> (sans await connection()), précharger via queryClient.prefetchQuery avec CACHE_KEYS, et envelopper le composant client dans <HydrationBoundary state={dehydrate(queryClient)}>."
     why: "Permet au serveur de résoudre les données initiales en SSR/PPR et d'hydrater immédiatement le cache React Query côté client sans flash de chargement initial."
     detect: ["export default async function", "ClientPage", "prefetchQuery", "HydrationBoundary"]
     evidence: "apps/web/src/app/(app)/[slug]/teacher/planning/page.tsx:5-33"
@@ -36,21 +36,27 @@ rules:
         return <TeacherSessionsClientPage />
       }
     good: |
-      import { connection } from "next/server"
+      import { Suspense } from "react"
       import { dehydrate, HydrationBoundary } from "@tanstack/react-query"
       import { format } from "date-fns/format"
       import { startOfMonth } from "date-fns/startOfMonth"
+      import { Loader } from "@/components/loaders/AppLoaders"
       import { getQueryClient } from "@/lib/react-query"
       import { getCurrentTeacherId } from "@/services/teacher"
       import { scheduleDaysQuery } from "@/services/planning/queries"
       import { TeacherPlanning } from "@/components/teacher/planning/TeacherPlanning"
 
-      export default async function TeacherPlanningPage({
-        searchParams,
-      }: {
-        searchParams: Promise<{ month?: string }>
-      }) {
-        await connection()
+      type Props = { searchParams: Promise<{ month?: string }> }
+
+      export default function TeacherPlanningPage({ searchParams }: Props) {
+        return (
+          <Suspense fallback={<Loader />}>
+            <PlanningData searchParams={searchParams} />
+          </Suspense>
+        )
+      }
+
+      async function PlanningData({ searchParams }: Props) {
         const teacherId = await getCurrentTeacherId()
         if (!teacherId) return <div />
 

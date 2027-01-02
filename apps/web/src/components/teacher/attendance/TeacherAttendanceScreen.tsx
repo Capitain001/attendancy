@@ -48,7 +48,7 @@ interface TeacherAttendanceScreenProps {
 
 type PeriodFilter = "today" | "upcoming" | "past" | "all";
 
-// Ghost Empty State standard — docs/skills/ghost-empty-state/SKILL.md
+// Ghost Empty State standard — .agent/skills/ghost-empty-state/SKILL.md
 function GhostEmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-6 rounded-2xl border border-dashed border-foreground/15 px-6 py-16 text-center bg-foreground/[0.01]">

@@ -1,9 +1,9 @@
-// src/components/session/closing/StudentPhotoViewer.tsx
+// src/components/tools/PhotoViewer.tsx
 "use client";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
-interface StudentPhotoViewerProps {
+interface PhotoViewerProps {
   name: string;
   avatarUrl: string;
   open: boolean;
@@ -11,7 +11,7 @@ interface StudentPhotoViewerProps {
 }
 
 /** La photo seule, plein écran : un toucher la referme. */
-export function StudentPhotoViewer({ name, avatarUrl, open, onOpenChange }: StudentPhotoViewerProps) {
+export function PhotoViewer({ name, avatarUrl, open, onOpenChange }: PhotoViewerProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent

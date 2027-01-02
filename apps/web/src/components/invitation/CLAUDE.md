@@ -9,7 +9,7 @@ Deux pages RSC instancient ce domaine :
 - `app/(app)/[slug]/direction/invitations/page.tsx` → `<DirectionInvitationsPage functions={...} />`
 - `app/(app)/[slug]/direction/academic/classes/[classId]/invitations/page.tsx` → `<ClassInvitationsPage classId className groups />`
 
-Les pages RSC : `await connection()`, prefetch parallèle, `HydrationBoundary` (seed `INVITATIONS.ORG`/`STATS`/`BY_CLASS`).
+Les pages RSC : lecture sous `<Suspense>` (voir `.agent/skills/nextjs-ppr/SKILL.md`), prefetch parallèle, `HydrationBoundary` (seed `INVITATIONS.ORG`/`STATS`/`BY_CLASS`).
 
 ## Composants
 

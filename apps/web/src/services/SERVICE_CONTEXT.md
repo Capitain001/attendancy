@@ -6,7 +6,7 @@ Règle de **réflexion** avant d'écrire une query, une mutation ou une fonction
 service dans `src/services/*`.
 
 > Ce document ne décrit pas un gabarit à copier. Il décrit **comment penser**.
-> Structure des fichiers : voir le skill `docs/skills/service-module-pattern/SKILL.md`.
+> Structure des fichiers : voir le skill `.agent/skills/service-module-pattern/SKILL.md`.
 > Exemple canonique : `src/services/entity/` (référence commentée).
 
 ---

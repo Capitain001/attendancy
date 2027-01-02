@@ -1,4 +1,4 @@
-# Path: docs/skills/good-practices/rules/services.yaml
+# Path: .agent/skills/good-practices/rules/services.yaml
 domain: services
 rules:
   - id: SERVICES-001

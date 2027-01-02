@@ -1,4 +1,4 @@
-# Path: docs/skills/good-practices/rules/types.yaml
+# Path: .agent/skills/good-practices/rules/types.yaml
 domain: types
 rules:
   - id: TYPES-001

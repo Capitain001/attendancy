@@ -1,4 +1,4 @@
-# Path: docs/skills/good-practices/rules/prisma.yaml
+# Path: .agent/skills/good-practices/rules/prisma.yaml
 domain: prisma
 rules:
   - id: PRISMA-001

@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { getStudentDisplay } from "./helpers/getStudentDisplay";
-import { StudentPhotoViewer } from "./StudentPhotoViewer";
+import { PhotoViewer } from "@/components/tools/PhotoViewer";
 import type { ClosingStudent } from "./types";
 
 interface ClosingStudentDrawerProps {
@@ -50,7 +50,7 @@ export function ClosingStudentDrawer({ student, open, onOpenChange, statusLabel,
         </div>
 
         {student.avatarUrl && (
-          <StudentPhotoViewer name={name} avatarUrl={student.avatarUrl} open={isPhotoOpen} onOpenChange={setIsPhotoOpen} />
+          <PhotoViewer name={name} avatarUrl={student.avatarUrl} open={isPhotoOpen} onOpenChange={setIsPhotoOpen} />
         )}
       </DrawerContent>
     </Drawer>
