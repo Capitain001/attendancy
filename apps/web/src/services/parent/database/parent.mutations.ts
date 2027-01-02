@@ -69,7 +69,7 @@ export async function createParentRelationWithAudit(params: {
 
     await invalidateCache("STUDENT", orgId);
     await invalidateCache("STUDENT", orgId, studentId);
-    // await invalidateCache("PARENT", orgId, parentId);
+    await invalidateCache("PARENT", orgId, parentId);
 
     return result;
   } catch (error) {
@@ -132,7 +132,7 @@ export async function deleteParentRelationWithAudit(params: {
 
   await invalidateCache("STUDENT", orgId);
   await invalidateCache("STUDENT", orgId, rel.studentId);
-  // await invalidateCache("PARENT", orgId, rel.parentId);
+  await invalidateCache("PARENT", orgId, rel.parentId);
 
   return { relationId: rel.id, studentId: rel.studentId, parentId: rel.parentId };
 }

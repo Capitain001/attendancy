@@ -13,7 +13,7 @@ export async function getAllCourses(orgId: string) {
   cacheTag(CACHE.COURSE(orgId))
   cacheLife(CACHE.COURSE.life)
   return prisma.course.findMany({
-    where: { orgId, deletedAt: null },
+    where: { orgId, deletedAt: null, class: { deletedAt: null } },
     select: { id: true, name: true, classId: true },
     orderBy: { name: 'asc' },
   })
@@ -27,7 +27,7 @@ export async function getAllCourses(orgId: string) {
  */
 export async function getCourseClassId(courseId: string, orgId: string) {
   return prisma.course.findFirst({
-    where: { id: courseId, orgId, deletedAt: null },
+    where: { id: courseId, orgId, deletedAt: null, class: { deletedAt: null } },
     select: { classId: true },
   })
 }
@@ -38,7 +38,7 @@ export async function getCourse(courseId: string, orgId: string) {
   cacheTag(CACHE.COURSE(orgId, courseId))
   cacheLife(CACHE.COURSE.life)
   return prisma.course.findFirst({
-    where: { id: courseId, orgId, deletedAt: null },
+    where: { id: courseId, orgId, deletedAt: null, class: { deletedAt: null } },
     select: {
       id: true, name: true, credits: true, durationDone: true, durationTotal: true,
       classId: true, termId: true,
@@ -64,7 +64,7 @@ export async function getCourseDetail(courseId: string, orgId: string) {
   cacheTag(CACHE.COURSE(orgId, courseId))
   cacheLife(CACHE.COURSE.life)
   return prisma.course.findFirst({
-    where: { id: courseId, orgId, deletedAt: null },
+    where: { id: courseId, orgId, deletedAt: null, class: { deletedAt: null } },
     select: {
       id: true,
       name: true,
@@ -131,7 +131,7 @@ export async function getCourses(orgId: string, classId?: string, limit?: number
   if (classId) cacheTag(CACHE.COURSE(orgId, classId))
   cacheLife(CACHE.COURSE.life)
   return prisma.course.findMany({
-    where: { orgId, deletedAt: null, ...(classId ? { classId } : {}) },
+    where: { orgId, deletedAt: null, class: { deletedAt: null }, ...(classId ? { classId } : {}) },
     select: {
       id: true, name: true, credits: true,
       durationDone: true, durationTotal: true,
@@ -165,5 +165,5 @@ export async function isCourseTermLocked(courseId: string, orgId: string) {
 
 /** Le cours existe-t-il, non supprimé, dans cette organisation ? */
 export async function isCourseInOrg(courseId: string, orgId: string) {
-  return (await prisma.course.count({ where: { id: courseId, orgId, deletedAt: null } })) > 0
+  return (await prisma.course.count({ where: { id: courseId, orgId, deletedAt: null, class: { deletedAt: null } } })) > 0
 }

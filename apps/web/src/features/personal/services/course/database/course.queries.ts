@@ -17,7 +17,7 @@ export async function getPersonalCourses(orgId: string, classId?: string) {
   cacheLife("minutes");
 
   return prisma.course.findMany({
-    where: { orgId, deletedAt: null, ...(classId && { classId }) },
+    where: { orgId, deletedAt: null, class: { deletedAt: null }, ...(classId && { classId }) },
     select: {
       id: true,
       classId: true,

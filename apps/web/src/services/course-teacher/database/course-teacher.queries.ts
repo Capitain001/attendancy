@@ -47,7 +47,7 @@ export async function getTeacherCourses(
   const rows = await prisma.courseTeacher.findMany({
     where: {
       teacherId,
-      course: { orgId, deletedAt: null, ...(classId ? { classId } : {}) },
+      course: { orgId, deletedAt: null, class: { deletedAt: null }, ...(classId ? { classId } : {}) },
     },
     select: {
       isMain: true,
@@ -67,7 +67,7 @@ export async function getTeacherCourses(
 /** Cet enseignant est-il affecté à ce cours, dans cette organisation ? (contrôle d'accès, sans cache) */
 export async function isCourseTeacher(courseId: string, teacherId: string, orgId: string) {
   const count = await prisma.courseTeacher.count({
-    where: { teacherId, course: { id: courseId, orgId, deletedAt: null } },
+    where: { teacherId, course: { id: courseId, orgId, deletedAt: null, class: { deletedAt: null } } },
   })
   return count > 0
 }

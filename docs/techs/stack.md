@@ -101,3 +101,6 @@ Pour le transport des Server Actions vers les applications clientes, voir [`rpc-
 repo:
 github.com/Capitain001/attendancy (main).
 Dans le bac à sable distant, `binaries.prisma.sh` et les polices Google sont bloqués. Contournement Prisma utilisé en sandbox : `PRISMA_SCHEMA_ENGINE_BINARY=/bin/true DATABASE_URL=postgresql://x:x@localhost:5432/x bunx prisma generate`, puis `bunx next typegen`.
+
+export PRISMA_SCHEMA_ENGINE_BINARY=/bin/true DATABASE_URL=postgresql://x:x@localhost:5432/x DIRECT_URL=postgresql://x:x@localhost:5432/x NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SUPABASE_URL=https://x.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=x SUPABASE_SERVICE_ROLE_KEY=x
+bun install > $S/u2.txt 2>&1; echo install=$?

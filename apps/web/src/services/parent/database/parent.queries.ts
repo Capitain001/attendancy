@@ -7,7 +7,7 @@
 
 import { CACHE } from '@/cache/server/key'
 import { prisma } from "@/lib/prisma";
-import { unstable_cache } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 
 // import { CACHE, CACHE_DURATION } from "@/config/cache";
 
@@ -17,65 +17,60 @@ import { unstable_cache } from "next/cache";
 
 
 export async function getParentStudents(parentId: string, orgId: string) {
-  return unstable_cache(
-    async () => {
-      const relations = await prisma.parentRelation.findMany({
-        where: {
-          parentId,
-          student: {
-            deletedAt: null,
-            user: { deletedAt: null },
-            // scope org : enfant inscrit dans une classe de cette organisation
-            studentEnrollments: {
-              some: { endedAt: null, class: { programTrack: { orgId } } },
-            },
-          },
+  "use cache";
+  cacheTag(CACHE.PARENT(orgId, parentId));
+  cacheLife(CACHE.PARENT.life);
+
+  const relations = await prisma.parentRelation.findMany({
+    where: {
+      parentId,
+      student: {
+        deletedAt: null,
+        user: { deletedAt: null },
+        // scope org : enfant inscrit dans une classe de cette organisation
+        studentEnrollments: {
+          some: { endedAt: null, class: { programTrack: { orgId } } },
         },
-        orderBy: { createdAt: "asc" },
+      },
+    },
+    orderBy: { createdAt: "asc" },
+    select: {
+      relation: true,
+      student: {
         select: {
-          relation: true,
-          student: {
+          id: true,
+
+          user: {
             select: {
-              id: true,
-
-              user: {
-                select: {
-                  firstName: true,
-                  lastName: true,
-                  avatar_url: true,
-                  dateOfBirth: true,
-                },
-              },
-
-              // enrollment actif (scopé org) — uniquement le nom de classe pour le hub.
-              // PAS de classId/groupIds ici : le détail les obtient via getStudentProfile.
-              studentEnrollments: {
-                where: { endedAt: null, class: { programTrack: { orgId } } },
-                orderBy: { createdAt: "desc" },
-                take: 1,
-                select: { class: { select: { name: true } } },
-              },
+              firstName: true,
+              lastName: true,
+              avatar_url: true,
+              dateOfBirth: true,
             },
           },
-        },
-      });
 
-      return relations.map((r) => ({
-        studentId: r.student.id,
-        relation: r.relation,
-        firstName: r.student.user.firstName,
-        lastName: r.student.user.lastName,
-        avatarUrl: r.student.user.avatar_url,
-        dateOfBirth: r.student.user.dateOfBirth,
-        className: r.student.studentEnrollments[0]?.class.name ?? null,
-      }));
+          // enrollment actif (scopé org) — uniquement le nom de classe pour le hub.
+          // PAS de classId/groupIds ici : le détail les obtient via getStudentProfile.
+          studentEnrollments: {
+            where: { endedAt: null, class: { programTrack: { orgId } } },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { class: { select: { name: true } } },
+          },
+        },
+      },
     },
-    ["parent", "students", orgId, parentId],
-    {
-      // revalidate: CACHE_DURATION.MEDIUM,
-      // tags: [CACHE.PARENT(orgId, parentId)],
-    },
-  )();
+  });
+
+  return relations.map((r) => ({
+    studentId: r.student.id,
+    relation: r.relation,
+    firstName: r.student.user.firstName,
+    lastName: r.student.user.lastName,
+    avatarUrl: r.student.user.avatar_url,
+    dateOfBirth: r.student.user.dateOfBirth,
+    className: r.student.studentEnrollments[0]?.class.name ?? null,
+  }));
 }
 
 /* =========================

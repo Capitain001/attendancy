@@ -8,7 +8,7 @@ import Link from "next/link";
 export default async function HomePage() {
   const user = await getUserInfo();
   return (
-    <main className="flex flex-col min-h-screen  items-center justify-center gap-4 ">
+    <main className="flex flex-col min-h-screen items-center justify-center gap-4 ">
 
       <h1 className="text-2xl font-semibold">attendancy</h1>
               <BackgroundPattern pattern="pattern-noise" opacity={0.55} />

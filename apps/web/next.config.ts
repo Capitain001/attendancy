@@ -20,6 +20,8 @@ module.exports = {
   },
 
   cacheComponents: true,
+  // Comportement de navigation actuel conservé (option lue à partir de Next 16.3)
+  partialPrefetching: false,
 
   images: {
     remotePatterns: [

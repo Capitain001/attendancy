@@ -4,6 +4,7 @@
 import { useState, type FormEvent } from "react";
 
 import { StudentAvatar } from "@/components/personal/teacher/student/StudentAvatar";
+import { StudentPhotoViewer } from "@/components/session/closing/StudentPhotoViewer";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,6 +41,8 @@ export function StudentGradeSheet({ row, evaluation, readOnly, open, isSaving, o
   const [draft, setDraft] = useState<GradeDraft>(row.initial);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [isPhotoOpen, setIsPhotoOpen] = useState(false);
+  const avatarUrl = row.user.avatar_url;
 
   // Vide si rien n'a changé : on ne crée pas de note pour un étudiant non touché
   const changes = buildChangedGradeEntries([row], { [row.enrollmentId]: draft });
@@ -75,7 +78,18 @@ export function StudentGradeSheet({ row, evaluation, readOnly, open, isSaving, o
           <form onSubmit={handleSubmit} className="flex flex-1 flex-col gap-16">
             {/* En-tête : avatar et nom (marge à droite pour la croix) */}
             <SheetHeader className="flex-row items-center gap-3 p-0 pt-2 pr-8 text-left">
-              <StudentAvatar user={row.user} className="size-7 shrink-0" />
+              {avatarUrl ? (
+                <button
+                  type="button"
+                  onClick={() => setIsPhotoOpen(true)}
+                  aria-label="Voir la photo"
+                  className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <StudentAvatar user={row.user} className="size-7" />
+                </button>
+              ) : (
+                <StudentAvatar user={row.user} className="size-7 shrink-0" />
+              )}
               <SheetTitle className="min-w-0 truncate text-2xl font-semibold tracking-tight text-foreground">
                 {row.name}
               </SheetTitle>
@@ -144,6 +158,15 @@ export function StudentGradeSheet({ row, evaluation, readOnly, open, isSaving, o
           </form>
         </SheetContent>
       </Sheet>
+
+      {avatarUrl && (
+        <StudentPhotoViewer
+          name={row.name}
+          avatarUrl={avatarUrl}
+          open={isPhotoOpen}
+          onOpenChange={setIsPhotoOpen}
+        />
+      )}
 
       {/* Confirmation avant de perdre une saisie */}
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

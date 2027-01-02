@@ -30,6 +30,7 @@ export const CACHE = {
   TEACHER: key("teacher"),
   COURSE: key("course"),
   STUDENT: key("student"),
+  PARENT: key("parent"),
   SCHEDULE: key("schedule"),
   SESSION: key("session"),
   WEEKLY_TEMPLATE: key("weekly-template"),

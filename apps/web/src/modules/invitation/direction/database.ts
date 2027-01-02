@@ -2,7 +2,7 @@
 // src/services/invitation/direction/database.ts
 import { prisma } from "@/lib/prisma";
 import type { Function as PrismaFunction } from "@/generated/prisma/client";
-import { unstable_cache } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { CACHE } from "@/cache/server/key";
 
 /**
@@ -12,45 +12,43 @@ import { CACHE } from "@/cache/server/key";
  * @param orgId - ID de l'organisation
  * @returns Liste des fonctions valides et invalides
  */
-export function checkFunctionsExist(
+export async function checkFunctionsExist(
   functionNames: string[],
   orgId: string
 ): Promise<{ valid: string[]; invalid: string[] }> {
-  return unstable_cache(
-    async () => {
-      if (functionNames.length === 0) {
-        return { valid: [], invalid: [] };
-      }
+  "use cache";
+  cacheTag(CACHE.FUNCTION(orgId));
+  cacheLife(CACHE.FUNCTION.life);
 
-      const functions = await prisma.function.findMany({
-        where: {
-          orgId,
-          name: {
-            in: functionNames,
-          },
-        },
-        select: {
-          name: true,
-        },
-      });
+  if (functionNames.length === 0) {
+    return { valid: [], invalid: [] };
+  }
 
-      const validNames = new Set(functions.map((f) => f.name));
-      const valid: string[] = [];
-      const invalid: string[] = [];
-
-      functionNames.forEach((name) => {
-        if (validNames.has(name)) {
-          valid.push(name);
-        } else {
-          invalid.push(name);
-        }
-      });
-
-      return { valid, invalid };
+  const functions = await prisma.function.findMany({
+    where: {
+      orgId,
+      name: {
+        in: functionNames,
+      },
     },
-    ["check-functions", orgId, ...functionNames.sort()],
-    { revalidate: 300, tags: [CACHE.FUNCTION(orgId)] }
-  )();
+    select: {
+      name: true,
+    },
+  });
+
+  const validNames = new Set(functions.map((f) => f.name));
+  const valid: string[] = [];
+  const invalid: string[] = [];
+
+  functionNames.forEach((name) => {
+    if (validNames.has(name)) {
+      valid.push(name);
+    } else {
+      invalid.push(name);
+    }
+  });
+
+  return { valid, invalid };
 }
 
 /**
@@ -60,28 +58,26 @@ export function checkFunctionsExist(
  * @param orgId - ID de l'organisation
  * @returns Liste des fonctions trouvées
  */
-export function getFunctionsByNames(
+export async function getFunctionsByNames(
   functionNames: string[],
   orgId: string
 ): Promise<PrismaFunction[]> {
-  return unstable_cache(
-    async () => {
-      if (functionNames.length === 0) {
-        return [];
-      }
+  "use cache";
+  cacheTag(CACHE.FUNCTION(orgId));
+  cacheLife(CACHE.FUNCTION.life);
 
-      return prisma.function.findMany({
-        where: {
-          orgId,
-          name: {
-            in: functionNames,
-          },
-        },
-      });
+  if (functionNames.length === 0) {
+    return [];
+  }
+
+  return prisma.function.findMany({
+    where: {
+      orgId,
+      name: {
+        in: functionNames,
+      },
     },
-    ["functions-by-names", orgId, ...functionNames.sort()],
-    { revalidate: 300, tags: [CACHE.FUNCTION(orgId)] }
-  )();
+  });
 }
 
 /**
@@ -91,29 +87,27 @@ export function getFunctionsByNames(
  * @param orgId - ID de l'organisation
  * @returns true si toutes les fonctions existent, false sinon
  */
-export function allFunctionsExist(
+export async function allFunctionsExist(
   functionNames: string[],
   orgId: string
 ): Promise<boolean> {
-  return unstable_cache(
-    async () => {
-      if (functionNames.length === 0) {
-        return false;
-      }
+  "use cache";
+  cacheTag(CACHE.FUNCTION(orgId));
+  cacheLife(CACHE.FUNCTION.life);
 
-      const count = await prisma.function.count({
-        where: {
-          orgId,
-          name: {
-            in: functionNames,
-          },
-        },
-      });
+  if (functionNames.length === 0) {
+    return false;
+  }
 
-      return count === functionNames.length;
+  const count = await prisma.function.count({
+    where: {
+      orgId,
+      name: {
+        in: functionNames,
+      },
     },
-    ["all-functions-exist", orgId, ...functionNames.sort()],
-    { revalidate: 300, tags: [CACHE.FUNCTION(orgId)] }
-  )();
+  });
+
+  return count === functionNames.length;
 }
 

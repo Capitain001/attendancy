@@ -1,6 +1,6 @@
 // src/utils/supabase/middleware.ts
 // Rafraîchissement de session Supabase dans le middleware Edge.
-// Appelé depuis middleware.ts (racine) sur chaque requête matchée.
+// Appelé depuis proxy.ts (racine) sur chaque requête matchée.
 import { getOrGenerateDeviceId, setDeviceIdCookieOnResponse } from '@/lib/device'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'

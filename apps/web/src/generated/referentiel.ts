@@ -26,6 +26,8 @@ export const MODEL_SERVICES = {
   'channel': { model: 'Channel', path: '../services/channel' },
   'channel-member': { model: 'ChannelMember', path: '../services/channel-member' },
   'class': { model: 'Class', path: '../services/class' },
+  'class-access': { model: 'ClassAccess', path: '../services/class-access' },
+  'class-request': { model: 'ClassRequest', path: '../services/class-request' },
   'course': { model: 'Course', path: '../services/course' },
   'course-teacher': { model: 'CourseTeacher', path: '../services/course-teacher' },
   'department': { model: 'Department', path: '../services/department' },
@@ -64,6 +66,7 @@ export const MODEL_SERVICES = {
 } satisfies Record<string, { model: string; path: string }>
 
 export const DOMAIN_SERVICES = {
+  'admission': { path: '../services/admission' },
   'chat': { path: '../services/chat' },
   'curriculum': { path: '../services/curriculum' },
   'device': { path: '../services/device' },
@@ -86,11 +89,14 @@ export function getServiceType(folderName: string): ServiceType | null {
 // chaque index au moment de la compilation. Exportés (pas de warning
 // ts(6196) "declared but never used").
 export type AcademicYearServiceIndex = typeof import('../services/academic-year')
+export type AdmissionServiceIndex = typeof import('../services/admission')
 export type AttendanceServiceIndex = typeof import('../services/attendance')
 export type ChannelServiceIndex = typeof import('../services/channel')
 export type ChannelMemberServiceIndex = typeof import('../services/channel-member')
 export type ChatServiceIndex = typeof import('../services/chat')
 export type ClassServiceIndex = typeof import('../services/class')
+export type ClassAccessServiceIndex = typeof import('../services/class-access')
+export type ClassRequestServiceIndex = typeof import('../services/class-request')
 export type CourseServiceIndex = typeof import('../services/course')
 export type CourseTeacherServiceIndex = typeof import('../services/course-teacher')
 export type CurriculumServiceIndex = typeof import('../services/curriculum')

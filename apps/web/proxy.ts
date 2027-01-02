@@ -1,11 +1,11 @@
-// middleware.ts
+// proxy.ts
 // Rafraîchit la session Supabase sur chaque requête matchée et redirige les
 // non-authentifiés vers /login. La logique vit dans utils/supabase/middleware —
 // ce fichier ne porte que le branchement et le matcher.
 import { type NextRequest } from 'next/server'
 import { updateSession } from '@/utils/supabase/middleware'
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   return updateSession(request)
 }
 
