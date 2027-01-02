@@ -1,12 +1,9 @@
 // src/app/(app)/[slug]/direction/evaluation/page.tsx
-import { connection } from 'next/server'
 import { card, typography } from '@attendancy/ui/styles'
 import { cn } from '@/lib/utils'
 import { ClipboardList } from 'lucide-react'
 
-export default async function EvaluationPage() {
-  await connection()
-
+export default function EvaluationPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-base font-semibold text-text-primary">Évaluations</h1>

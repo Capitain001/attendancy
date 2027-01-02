@@ -1,12 +1,9 @@
 // src/app/(app)/[slug]/direction/schedule/events/page.tsx
-import { connection } from 'next/server'
 import { card, typography } from '@attendancy/ui/styles'
 import { cn } from '@/lib/utils'
 import { CalendarCheck2 } from 'lucide-react'
 
-export default async function EventsPage() {
-  await connection()
-
+export default function EventsPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-base font-semibold text-text-primary">Événements</h1>

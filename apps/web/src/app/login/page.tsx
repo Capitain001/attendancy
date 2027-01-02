@@ -1,6 +1,7 @@
 // src/app/login/page.tsx
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import { Suspense } from 'react'
 import Image from 'next/image'
 import { getUserInfo } from '@/modules/user'
 import { redirectUser } from '@/config/redirects'
@@ -21,11 +22,16 @@ const ERROR_NOTICES: Record<string, string> = {
 
 type Props = { searchParams: Promise<{ next?: string; error?: string }> }
 
-export default async function LoginPage({ searchParams }: Props) {
+/** Partie propre à la requête (cookies, paramètres d'URL) : elle est streamée. */
+async function LoginFormSection({ searchParams }: Props) {
   const user = await getUserInfo()
   if (user?.id) redirect(redirectUser(user))
   const { next, error } = await searchParams
 
+  return <LoginForm next={next} notice={error ? ERROR_NOTICES[error] : undefined} />
+}
+
+export default function LoginPage({ searchParams }: Props) {
   return (
     <main className="flex h-[calc(100dvh-3.625rem)] bg-background">
  
@@ -42,7 +48,9 @@ export default async function LoginPage({ searchParams }: Props) {
       </div>
            {/* Colonne droite : formulaire */}
       <div className="flex w-full lg:w-1/2 items-center justify-center p-4">
-        <LoginForm next={next} notice={error ? ERROR_NOTICES[error] : undefined} />
+        <Suspense fallback={<div className="h-96 w-full max-w-sm animate-pulse rounded-lg bg-muted" />}>
+          <LoginFormSection searchParams={searchParams} />
+        </Suspense>
       </div>
     </main>
   )
