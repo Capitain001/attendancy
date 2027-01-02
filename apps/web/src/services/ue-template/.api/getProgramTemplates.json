@@ -1,8 +1,0 @@
-{
-  "name": "getProgramTemplates",
-  "file": "src/services/ue-template/database/template.queries.ts",
-  "sig": "(referentialId: string) => Promise<({ programUEs: ({ ueTemplate: { elements: { name: string; id: string; settings: JsonValue; credits: number; description: string | null; duration: number | null; code: string; order: number; templateId: string; }[]; } & { ...; }; } & { ...; })[]; } & { ...; })[]>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

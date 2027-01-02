@@ -1,8 +1,0 @@
-{
-  "name": "createProgramTrack",
-  "file": "src/services/program-track/database/programTrack.mutations.ts",
-  "sig": "({ data, orgId }: { data: AddProgramTrackData; orgId: string }) => Promise<{ name: string; id: string; description: string | null; departmentId: string; }>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

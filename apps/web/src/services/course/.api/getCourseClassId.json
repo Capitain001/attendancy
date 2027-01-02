@@ -1,8 +1,0 @@
-{
-  "name": "getCourseClassId",
-  "file": "src/services/course/database/course.queries.ts",
-  "sig": "(courseId: string, orgId: string) => Promise<any>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

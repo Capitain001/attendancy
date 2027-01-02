@@ -1,8 +1,0 @@
-{
-  "name": "ensurePersonalDepartment",
-  "file": "src/services/department/database/department.mutations.ts",
-  "sig": "(orgId: string) => Promise<{ id: string; }>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

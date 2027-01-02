@@ -1,8 +1,0 @@
-{
-  "name": "getTeacherSchedulesInfo",
-  "file": "src/services/schedule/database/schedule.queries.ts",
-  "sig": "(teacherId: string, orgId: string, rangeStart: Date, rangeEnd: Date) => Promise<{ id: string; startTime: Date; endTime: Date; status: ScheduleStatus; notes: string | null; class: { name: string; id: string; }; course: { name: string; id: string; }; group: { ...; } | null; room: { ...; }; }[]>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

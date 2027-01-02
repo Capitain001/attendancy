@@ -1,8 +1,0 @@
-{
-  "name": "getTeacherCourses",
-  "file": "src/services/course-teacher/database/course-teacher.queries.ts",
-  "sig": "(teacherId: string, orgId: string, { classId }: Pick<GetTeacherCoursesOutput, 'classId'> = {}) => Promise<any>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

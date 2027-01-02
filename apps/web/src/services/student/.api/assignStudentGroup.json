@@ -1,8 +1,0 @@
-{
-  "name": "assignStudentGroup",
-  "file": "src/services/student/database/student.mutations.ts",
-  "sig": "(data: AssignStudentGroupOutput & { orgId: string }) => Promise<unknown>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

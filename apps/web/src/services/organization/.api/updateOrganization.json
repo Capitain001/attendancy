@@ -1,8 +1,0 @@
-{
-  "name": "updateOrganization",
-  "file": "src/services/organization/database/organization.mutations.ts",
-  "sig": "(orgId: string, data: UpdateOrgIdentityInput) => Promise<unknown>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

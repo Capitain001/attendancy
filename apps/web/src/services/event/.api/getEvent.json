@@ -1,8 +1,0 @@
-{
-  "name": "getEvent",
-  "file": "src/services/event/database/event.queries.ts",
-  "sig": "(eventId: string, orgId: string) => Promise<{ id: string; _count: { participants: number; }; type: EventType; location: string | null; status: EventStatus; startTime: Date | null; endTime: Date | null; ... 7 more ...; participants: { ...; }[]; } | null>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

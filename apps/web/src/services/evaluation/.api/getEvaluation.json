@@ -1,8 +1,0 @@
-{
-  "name": "getEvaluation",
-  "file": "src/services/evaluation/database/evaluation.queries.ts",
-  "sig": "(evaluationId: string, orgId: string) => Promise<any>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

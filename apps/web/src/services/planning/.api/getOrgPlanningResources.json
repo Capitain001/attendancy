@@ -1,8 +1,0 @@
-{
-  "name": "getOrgPlanningResources",
-  "file": "src/services/planning/database.ts",
-  "sig": "(orgId: string) => Promise<{ classes: any; teachers: any; rooms: any; }>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

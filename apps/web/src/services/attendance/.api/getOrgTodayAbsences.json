@@ -1,8 +1,0 @@
-{
-  "name": "getOrgTodayAbsences",
-  "file": "src/services/attendance/database/analytics.ts",
-  "sig": "(orgId: string) => Promise<any>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

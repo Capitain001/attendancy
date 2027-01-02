@@ -1,8 +1,0 @@
-{
-  "name": "getOrgsIdentities",
-  "file": "src/services/organization/database/organization.queries.ts",
-  "sig": "(orgIds: string[]) => Promise<any>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

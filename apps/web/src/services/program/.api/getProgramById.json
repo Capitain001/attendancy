@@ -1,8 +1,0 @@
-{
-  "name": "getProgramById",
-  "file": "src/services/program/database/program.queries.ts",
-  "sig": "({ orgId, programId }: { orgId: string programId: string }) => Promise<{ name: string; id: string; isActive: boolean; classes: { level: Level; name: string; academicYear: { name: string; id: string; }; id: string; }[]; programTrack: { name: string; id: string; department: { ...; }; }; isLocked: boolean; description: string | null; } | null>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

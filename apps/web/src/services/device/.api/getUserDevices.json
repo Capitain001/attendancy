@@ -1,8 +1,0 @@
-{
-  "name": "getUserDevices",
-  "file": "src/services/device/database/device.queries.ts",
-  "sig": "(userId: string) => Promise<any>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

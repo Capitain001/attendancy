@@ -1,8 +1,0 @@
-{
-  "name": "getFunctionProfiles",
-  "file": "src/services/function/database/function.queries.ts",
-  "sig": "({ functionId, orgId }: { functionId: string; orgId: string }) => Promise<{ function: { name: string; isMain: boolean; }; id: string; user: { id: string; status: UserStatus; avatar_url: string | null; phone: string | null; email: string; details: JsonValue; ... 4 more ...; dateOfBirth: Date | null; }; assignedAt: Date; assignedBy: string | null; }[]>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

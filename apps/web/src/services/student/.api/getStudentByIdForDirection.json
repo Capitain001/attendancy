@@ -1,8 +1,0 @@
-{
-  "name": "getStudentByIdForDirection",
-  "file": "src/services/student/database/student.queries.ts",
-  "sig": "(studentId: string, orgId: string) => Promise<{ studentId: string; classId: any; enrolledAt: any; class: any; groups: any; user: any; } | null>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

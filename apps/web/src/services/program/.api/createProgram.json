@@ -1,8 +1,0 @@
-{
-  "name": "createProgram",
-  "file": "src/services/program/database/program.mutations.ts",
-  "sig": "({ data, orgId }: { data: CreateProgramOutput orgId: string }) => Promise<{ name: string; id: string; classes: { name: string; academicYear: { name: string; id: string; }; id: string; programTrack: { name: string; id: string; }; }[]; programTrack: { name: string; id: string; department: { ...; }; }; description: string | null; programTrackId: string; }>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

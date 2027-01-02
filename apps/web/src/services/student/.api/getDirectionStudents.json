@@ -1,8 +1,0 @@
-{
-  "name": "getDirectionStudents",
-  "file": "src/services/student/database/student.queries.ts",
-  "sig": "(orgId: string, classId?: string) => Promise<any>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

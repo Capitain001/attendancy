@@ -1,8 +1,0 @@
-{
-  "name": "createDepartment",
-  "file": "src/services/department/database/department.mutations.ts",
-  "sig": "(data: CreateDepartmentOutput & { orgId: string }) => Promise<{ name: string; id: string; _count: { teachers: number; programTracks: number; ues: number; }; }>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

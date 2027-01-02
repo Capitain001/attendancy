@@ -1,8 +1,0 @@
-{
-  "name": "createAttendance",
-  "file": "src/services/attendance/database/attendance.mutations.ts",
-  "sig": "(scheduleId: string, studentId: string, enrollmentId: string, orgId: string, status: AttendanceStatus = \"PENDING\") => Promise<any>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

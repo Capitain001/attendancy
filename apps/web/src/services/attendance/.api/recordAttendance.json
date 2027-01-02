@@ -1,8 +1,0 @@
-{
-  "name": "recordAttendance",
-  "file": "src/services/attendance/database/attendance.mutations.ts",
-  "sig": "(scheduleId: string, studentId: string, coords?: { lat: number; lng: number }) => Promise<any>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

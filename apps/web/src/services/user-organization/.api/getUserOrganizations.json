@@ -1,8 +1,0 @@
-{
-  "name": "getUserOrganizations",
-  "file": "src/services/user-organization/database/user-organization.queries.ts",
-  "sig": "(orgId: string) => Promise<any>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

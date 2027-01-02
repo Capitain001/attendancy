@@ -1,8 +1,0 @@
-{
-  "name": "getScheduleForNotify",
-  "file": "src/services/schedule/database/schedule.mutations.ts",
-  "sig": "(scheduleId: string, orgId: string) => Promise<{ teacherId: string; startTime: Date; confirmed: boolean; course: { name: string; }; teacher: { userId: string; }; } | null>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

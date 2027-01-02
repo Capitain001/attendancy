@@ -1,8 +1,0 @@
-{
-  "name": "getAttendanceReport",
-  "file": "src/services/attendance/database/analytics.ts",
-  "sig": "(orgId: string, opts: { classId?: string; startDate?: Date; endDate?: Date } = {}) => Promise<{ studentId: string; firstName: any; lastName: any; classId: any; className: any; absent: number; denominator: AttendanceStatus; rate: number | null; }[]>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

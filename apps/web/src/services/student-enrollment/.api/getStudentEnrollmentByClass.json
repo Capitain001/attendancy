@@ -1,8 +1,0 @@
-{
-  "name": "getStudentEnrollmentByClass",
-  "file": "src/services/student-enrollment/database/student-enrollment.queries.ts",
-  "sig": "(studentId: string, classId: string, orgId: string) => Promise<any>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

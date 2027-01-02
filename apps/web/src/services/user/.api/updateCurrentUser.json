@@ -1,8 +1,0 @@
-{
-  "name": "updateCurrentUser",
-  "file": "src/services/user/database/user.mutations.ts",
-  "sig": "(userId: string, data: UpdateCurrentUserOutput, orgId: string) => Promise<{ id: string; }>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

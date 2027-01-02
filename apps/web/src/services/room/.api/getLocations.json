@@ -1,8 +1,0 @@
-{
-  "name": "getLocations",
-  "file": "src/services/room/database/room.queries.ts",
-  "sig": "(orgId: string) => Promise<{ name: string; id: string; address: string; radius: number; active: boolean; }[]>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

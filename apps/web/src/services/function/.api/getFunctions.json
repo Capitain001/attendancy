@@ -1,8 +1,0 @@
-{
-  "name": "getFunctions",
-  "file": "src/services/function/database/function.queries.ts",
-  "sig": "(orgId: string) => Promise<{ name: string; id: string; _count: { users: number; }; description: string | null; isMain: boolean; icon: string | null; }[]>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

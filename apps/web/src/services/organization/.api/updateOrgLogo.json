@@ -1,8 +1,0 @@
-{
-  "name": "updateOrgLogo",
-  "file": "src/services/organization/database/organization.mutations.ts",
-  "sig": "(orgId: string, logo: string) => Promise<unknown>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

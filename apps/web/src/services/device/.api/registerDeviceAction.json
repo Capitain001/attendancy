@@ -1,9 +1,0 @@
-{
-  "name": "registerDeviceAction",
-  "file": "src/services/device/actions/device.rpc.ts",
-  "sig": "(input: RegisterDeviceInput) => Promise<{ data: { device: { id: any; revokedAt: any; }; session: unknown; publicKeyMismatch: boolean; }; error?: undefined; } | { error: string; }>",
-  "calls": [],
-  "auth": {},
-  "rules": [],
-  "why_ref": ""
-}

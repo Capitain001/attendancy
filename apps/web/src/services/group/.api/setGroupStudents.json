@@ -1,8 +1,0 @@
-{
-  "name": "setGroupStudents",
-  "file": "src/services/group/database/group.mutations.ts",
-  "sig": "(data: SetGroupStudentsOutput & { orgId: string }) => Promise<{ id: string; }>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

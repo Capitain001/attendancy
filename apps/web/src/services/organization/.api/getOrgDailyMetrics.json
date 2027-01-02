@@ -1,8 +1,0 @@
-{
-  "name": "getOrgDailyMetrics",
-  "file": "src/services/organization/database/organization.queries.ts",
-  "sig": "(orgId: string) => Promise<{ activeSessions: any; todaySchedules: any; todayAbsences: any; completedSchedules: any; }>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

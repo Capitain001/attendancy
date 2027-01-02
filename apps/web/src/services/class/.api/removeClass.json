@@ -1,8 +1,0 @@
-{
-  "name": "removeClass",
-  "file": "src/services/class/database/class.mutations.ts",
-  "sig": "(classId: string, orgId: string) => Promise<{ id: string; }>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

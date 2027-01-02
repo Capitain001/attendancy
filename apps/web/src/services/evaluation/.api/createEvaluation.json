@@ -1,8 +1,0 @@
-{
-  "name": "createEvaluation",
-  "file": "src/services/evaluation/database/evaluation.mutations.ts",
-  "sig": "(data: CreateEvaluationOutput & { orgId: string }) => Promise<unknown>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

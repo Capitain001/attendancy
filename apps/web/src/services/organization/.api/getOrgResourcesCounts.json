@@ -1,8 +1,0 @@
-{
-  "name": "getOrgResourcesCounts",
-  "file": "src/services/organization/database/organization.queries.ts",
-  "sig": "(orgId: string) => Promise<{ courses: any; classes: any; rooms: any; teachers: any; students: any; }>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

@@ -1,8 +1,0 @@
-{
-  "name": "getRoomById",
-  "file": "src/services/room/database/room.queries.ts",
-  "sig": "(id: string, orgId: string) => Promise<{ name: string; id: string; location: { name: string; id: string; address: string; } | null; locationId: string | null; capacity: number | null; equipment: string[]; } | null>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}

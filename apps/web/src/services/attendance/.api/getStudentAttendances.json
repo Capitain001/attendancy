@@ -1,8 +1,0 @@
-{
-  "name": "getStudentAttendances",
-  "file": "src/services/attendance/database/attendance.queries.ts",
-  "sig": "(studentId: string, orgId: string, options: { completedOnly?: boolean } = {}) => Promise<any>",
-  "composes": [],
-  "rules": [],
-  "why_ref": ""
-}
