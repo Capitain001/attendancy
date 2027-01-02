@@ -6,7 +6,6 @@ import { ERROR_CODES } from '@/config'
 import { prisma } from '@/lib/prisma'
 import { invalidateEvent } from '@/cache/server/graph'
 import { tryConstraint } from '@/utils/server/prisma'
-import { updateUserAccess } from '@/modules/user/access'
 import type { OrgDetails } from '../types'
 import type { UpdateOrgIdentityInput } from '../validation'
 import type { UserStatus } from '@/generated/prisma/browser'
@@ -152,13 +151,6 @@ export async function setMemberStatusWithAudit(params: {
       return { userId, status }
     })
   )
-
-  // Best-effort : met à jour les métadonnées Supabase pour que l'auth soit cohérente.
-  try {
-    await updateUserAccess(userId, { status })
-  } catch (err) {
-    console.warn('[setMemberStatusWithAudit] projection Supabase échouée:', err)
-  }
 
   await invalidateEvent('ORG_UPDATED', orgId)
   return result

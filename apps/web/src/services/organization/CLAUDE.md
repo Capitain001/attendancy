@@ -46,6 +46,8 @@ du setup initial (Settings, Usage, UserOrganization, Direction, Subscription).
   champ slug dans `updateOrgIdentitySchema`.
 - `setMemberStatusWithAudit` touche UNIQUEMENT `UserOrganization.status` —
   jamais `User.deletedAt` ni `Attendance`.
+- Une désactivation coupe l'accès en cours : `setMemberStatusAction` appelle
+  `revokeActiveOrganizationAccess`. Aucun `status` n'est écrit dans `app_metadata`.
 
 ## Fichiers
 

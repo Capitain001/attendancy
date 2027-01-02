@@ -4,12 +4,12 @@
 import { buildError } from '@/utils/server/error'
 import { redirect } from 'next/navigation'
 import * as v from 'valibot'
-import { ERRORS, ORG_INFO_URL, ORG_PROFILE_URL } from '@/config'
+import { ERRORS, ORG_PROFILE_URL } from '@/config'
 import { redirectUser } from '@/config/redirects'
 import { PERSONAL_ROLES, type PersonalRole } from '@/modules/auth/constants'
 import { getAuthorization } from '@/modules/auth/persmission/autorization'
 import { getRoleProfileKey, getUserInfo } from '@/modules/user'
-import { setUserAccess } from '@/modules/user/access'
+import { revokeActiveOrganizationAccess, setUserAccess } from '@/modules/user/access'
 import { logAuditAsync } from '@/services/audit'
 import { authAccess } from '@/services/auth'
 import { getOrganizationSnapshot } from '@/services/user-organization/server'
@@ -108,23 +108,6 @@ export async function setOrgDetailsAction(details: OrgDetails) {
   }
 }
 
-export async function setCurrentOrganizationAction(organizationId: string): Promise<void> {
-  const user = await getUserInfo()
-  if (!user?.id) redirect('/login')
-
-  const organization = await getOrganizationSnapshot(user.id, organizationId)
-  if (!organization) redirect(`${ORG_INFO_URL}?error=unavailable`)
-  if (!organization.slug) redirect('/auth/org/setup')
-
-  try {
-    await setUserAccess({ organization })
-  } catch {
-    redirect(`${ORG_INFO_URL}?error=switch`)
-  }
-
-  redirect(redirectUser({ ...user, organization }))
-}
-
 export async function selectOrganizationProfileAction(
   organizationId: string,
   role: Role,
@@ -193,18 +176,28 @@ export async function setMemberStatusAction(params: {
   if (!auth.data) return { error: auth.error }
   const { user, orgId } = auth.data
 
+  let data: Awaited<ReturnType<typeof setMemberStatusWithAudit>>
   try {
-    return {
-      data: await setMemberStatusWithAudit({
-        orgId,
-        userId: params.userId,
-        role: params.role,
-        status: params.status,
-        actorUserId: user.id,
-        profileId: params.profileId,
-      }),
-    }
+    data = await setMemberStatusWithAudit({
+      orgId,
+      userId: params.userId,
+      role: params.role,
+      status: params.status,
+      actorUserId: user.id,
+      profileId: params.profileId,
+    })
   } catch (e) {
     return buildError(e)
   }
+
+  if (params.status === 'INACTIVE') {
+    try {
+      await revokeActiveOrganizationAccess({ userId: params.userId, orgId })
+    } catch (e) {
+      console.error('[setMemberStatusAction] accès non coupé :', e)
+      return { error: 'Membre désactivé, mais son accès en cours n’a pas été coupé. Relancez la désactivation.' }
+    }
+  }
+
+  return { data }
 }

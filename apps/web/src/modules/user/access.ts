@@ -103,6 +103,26 @@ export async function syncUserOrganizationProfile({
   await updateUserAccess(currentUser.id, { organization, ...(status && { status }) });
 }
 
+/**
+ * Coupe l'accès en cours d'un membre qui n'est plus actif dans `orgId` (désactivation, suspension).
+ * Retire `organization` seulement si c'est son organisation active ; sinon rien n'est écrit.
+ * `status` décrit le compte entier : il n'est pas touché.
+ *
+ * @throws si la lecture ou l'écriture échoue : l'accès n'est alors pas coupé
+ */
+export async function revokeActiveOrganizationAccess({
+  userId,
+  orgId,
+}: {
+  userId: string;
+  orgId: string;
+}) {
+  const access = await getUserAccess(userId);
+  if (access.organization?.id !== orgId) return;
+
+  await updateUserAccess(userId, { organization: null });
+}
+
 /** Lit les accès (`app_metadata`) d'un utilisateur cible, avant une fusion. */
 export async function getUserAccess(targetUserId: string) {
   const supabase = await createAdminClient();

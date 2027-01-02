@@ -16,6 +16,7 @@ import {
 } from "../validation";
 import { suspendOrgUser, activateOrgUser, reintegrateUserOrganization } from "../database";
 import { logAuditAsync } from "@/services/audit";
+import { revokeActiveOrganizationAccess } from "@/modules/user/access";
 
 export async function suspendOrgUserAction(input: SuspendOrgUserInput) {
   const auth = await authAccess({ requiredRole: "DIRECTION" });
@@ -44,6 +45,15 @@ export async function suspendOrgUserAction(input: SuspendOrgUserInput) {
       resourceId: parsed.output.userId,
       actor: { name: user.name, email: user.email },
     });
+
+    try {
+      await revokeActiveOrganizationAccess({ userId: parsed.output.userId, orgId });
+    } catch (error) {
+      console.error("[suspendOrgUserAction] accès non coupé :", error);
+      // `suspendOrgUser` exige un membre ACTIVE : la reprise passe par une réactivation
+      return { error: "Membre suspendu, mais son accès en cours n’a pas été coupé. Réactivez-le puis suspendez-le à nouveau." };
+    }
+
     return { data: result };
   } catch (error) {
     return buildError(error);
